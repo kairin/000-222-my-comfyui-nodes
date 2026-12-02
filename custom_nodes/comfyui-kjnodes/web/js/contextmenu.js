@@ -41,7 +41,7 @@ function addNode(name, nextTo, options) {
 			}
 		}
 	}
-	
+
 	if (options.select) {
 		app.canvas.selectNode(node, false);
 	}

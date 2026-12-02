@@ -1,0 +1,255 @@
+import base64
+import binascii
+import io
+import os
+import re
+import stat
+from pathlib import Path
+
+import numpy as np
+import requests
+import torch
+from PIL import Image, UnidentifiedImageError
+
+ARK_IMAGE_URL = "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations"
+
+
+def read_api_key():
+    key = os.environ.get("ARK_API_KEY", "").strip()
+    if key:
+        return key
+
+    path = Path.home() / ".dotfiles/.comfy/.bytedance/.seedream/.api-token-seedream"
+    try:
+        with path.open(encoding="utf-8") as handle:
+            info = os.fstat(handle.fileno())
+            if (
+                not stat.S_ISREG(info.st_mode)
+                or info.st_uid != os.getuid()
+                or info.st_mode & 0o077
+            ):
+                raise RuntimeError(
+                    "The Ark key file must be owned by the ComfyUI user and private (chmod 600)."
+                )
+            key = handle.read().strip()
+    except FileNotFoundError:
+        pass
+    except (OSError, UnicodeError):
+        raise RuntimeError(f"Could not read the Ark key file at {path}.") from None
+
+    if key:
+        return key
+    raise RuntimeError(
+        f"Set ARK_API_KEY for ComfyUI or put your key in {path} with mode 600."
+    )
+
+
+def encode_references(images):
+    if images.ndim != 4 or images.shape[-1] not in (3, 4) or not 1 <= len(images) <= 10:
+        raise ValueError("Connect a batch of 1 to 10 RGB or RGBA reference images.")
+
+    _, height, width, _ = images.shape
+    if not (
+        min(width, height) > 14
+        and width * height <= 36_000_000
+        and 1 / 16 <= width / height <= 16
+    ):
+        raise ValueError(
+            "Ark reference images require sides over 14 px, at most 36 MP, and an aspect ratio from 1:16 to 16:1."
+        )
+
+    references = []
+    for image in images:
+        pixels = image.detach().to(device="cpu", dtype=torch.float32).clamp(0, 1)
+        pixels = (pixels * 255).round().to(torch.uint8).numpy()
+        with io.BytesIO() as buffer:
+            Image.fromarray(pixels).save(buffer, format="PNG")
+            if buffer.tell() > 30_000_000:
+                raise ValueError("An encoded Ark reference image exceeds 30 MB.")
+            encoded = base64.b64encode(buffer.getbuffer()).decode("ascii")
+        references.append(f"data:image/png;base64,{encoded}")
+    return references
+
+
+def ark_error(response, payload, key):
+    error = payload.get("error") if isinstance(payload, dict) else None
+    code = error.get("code") if isinstance(error, dict) else None
+    request_id = response.headers.get("x-tt-logid") or response.headers.get(
+        "x-request-id"
+    )
+    details = [
+        value
+        for value in (code, request_id)
+        if isinstance(value, str)
+        and key not in value
+        and re.fullmatch(r"[a-zA-Z0-9_.:-]{1,128}", value)
+    ]
+    suffix = f" ({', '.join(details)})" if details else ""
+    return RuntimeError(
+        f"BytePlus ModelArk image request failed with HTTP {response.status_code}{suffix}."
+    )
+
+
+def generate_image(body, key):
+    try:
+        response = requests.post(
+            ARK_IMAGE_URL,
+            headers={"Authorization": f"Bearer {key}"},
+            json=body,
+            timeout=(10, 180),
+            allow_redirects=False,
+        )
+    except requests.Timeout:
+        raise RuntimeError(
+            "BytePlus ModelArk did not respond in time. Check Ark usage before retrying."
+        ) from None
+    except requests.RequestException:
+        raise RuntimeError("Could not connect to BytePlus ModelArk.") from None
+
+    with response:
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        if response.status_code != 200 or (
+            isinstance(payload, dict) and payload.get("error")
+        ):
+            raise ark_error(response, payload, key)
+
+    images = payload.get("data") if isinstance(payload, dict) else None
+    if (
+        not isinstance(images, list)
+        or len(images) != 1
+        or not isinstance(images[0], dict)
+    ):
+        raise RuntimeError(
+            "BytePlus ModelArk did not return the expected single image."
+        )
+    encoded = images[0].get("b64_json")
+    if not isinstance(encoded, str) or not encoded:
+        raise RuntimeError("BytePlus ModelArk returned no image data.")
+    try:
+        with Image.open(io.BytesIO(base64.b64decode(encoded, validate=True))) as image:
+            if body["background"] == "transparent" and not (
+                "A" in image.getbands() or "transparency" in image.info
+            ):
+                raise RuntimeError(
+                    "Ark returned an image with no alpha channel for the transparent request."
+                )
+            rgba = (
+                torch.from_numpy(
+                    np.asarray(image.convert("RGBA"), dtype=np.float32)
+                ).unsqueeze(0)
+                / 255
+            )
+    except (
+        binascii.Error,
+        UnidentifiedImageError,
+        OSError,
+        Image.DecompressionBombError,
+    ):
+        raise RuntimeError(
+            "Could not decode the image returned by BytePlus ModelArk."
+        ) from None
+
+    return rgba[..., :3].contiguous(), rgba, 1 - rgba[..., 3]
+
+
+class ArkImageGenerate:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {
+                "endpoint_id": (
+                    "STRING",
+                    {"default": "", "tooltip": "Your BytePlus ModelArk endpoint ID."},
+                ),
+                "prompt": ("STRING", {"multiline": True, "dynamicPrompts": True}),
+                "size": (
+                    "STRING",
+                    {
+                        "default": "2K",
+                        "tooltip": "A supported size tier or widthxheight.",
+                    },
+                ),
+                "background": (["transparent", "opaque", "auto"],),
+                "watermark": ("BOOLEAN", {"default": True}),
+                "variation": (
+                    "INT",
+                    {
+                        "default": 0,
+                        "min": 0,
+                        "max": 2**53 - 1,
+                        "control_after_generate": True,
+                        "tooltip": "Change this value to request a new image with the same settings. Ark receives no seed.",
+                    },
+                ),
+            },
+            "optional": {
+                "reference_images": (
+                    "IMAGE",
+                    {"tooltip": "First reference image or an existing image batch."},
+                ),
+                "reference_image_2": (
+                    "IMAGE",
+                    {"tooltip": "Second reference at its own dimensions."},
+                ),
+                "reference_image_3": (
+                    "IMAGE",
+                    {"tooltip": "Third reference at its own dimensions."},
+                ),
+            },
+        }
+
+    RETURN_TYPES = ("IMAGE", "IMAGE", "MASK")
+    RETURN_NAMES = ("image", "rgba", "mask")
+    FUNCTION = "generate"
+    CATEGORY = "image/BytePlus ModelArk"
+    DESCRIPTION = (
+        "Calls your BytePlus ModelArk account directly. Connect rgba to Save Image to keep transparency. "
+        "Mask follows Load Image convention (white means transparent)."
+    )
+
+    def generate(
+        self,
+        endpoint_id,
+        prompt,
+        size,
+        background,
+        watermark,
+        variation,
+        reference_images=None,
+        reference_image_2=None,
+        reference_image_3=None,
+    ):
+        if not endpoint_id.strip() or not prompt.strip() or not size.strip():
+            raise ValueError("Enter the Ark endpoint ID, a prompt, and a size.")
+        key = read_api_key()
+        body = {
+            "model": endpoint_id.strip(),
+            "prompt": prompt,
+            "size": size.strip(),
+            "response_format": "b64_json",
+            "output_format": "png",
+            "background": background,
+            "watermark": watermark,
+        }
+        batches = [
+            images
+            for images in (reference_images, reference_image_2, reference_image_3)
+            if images is not None
+        ]
+        if batches:
+            if sum(len(images) for images in batches) > 10:
+                raise ValueError("Ark accepts up to 10 reference images per request.")
+            references = []
+            for images in batches:
+                references.extend(encode_references(images))
+            body["image"] = references[0] if len(references) == 1 else references
+        return generate_image(body, key)
+
+
+NODE_CLASS_MAPPINGS = {"SparkArkImageGenerate": ArkImageGenerate}
+NODE_DISPLAY_NAME_MAPPINGS = {
+    "SparkArkImageGenerate": "Ark Image Generate (Own API Key)"
+}

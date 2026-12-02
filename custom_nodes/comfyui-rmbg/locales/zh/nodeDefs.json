@@ -232,7 +232,7 @@
    "display_name": "SAM2Segment (RMBG)",
    "inputs": {
      "image": { "name": "图像" },
-     "prompt": { "name": "提示" },  
+     "prompt": { "name": "提示" },
      "sam_model": { "name": "SAM模型" },
      "dino_model": { "name": "DINO模型" },
      "threshold": { "name": "阈值" },

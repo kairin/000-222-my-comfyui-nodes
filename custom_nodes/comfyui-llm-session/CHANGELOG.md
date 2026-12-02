@@ -218,9 +218,9 @@ All notable changes to ComfyUI-LLM-Session will be documented in this file.
 
 - Add configurable console streaming support across session nodes
 
-  - Added \stream_to_console` as the last UI option for `LLM Session Chat` and `LLM Dialogue Cycle` 
-  - Enabled streaming in `LLM Session Chat (Simple)` and `LLM Dialogue Cycle (Simple)` only via JSON config (`"stream_to_console": true`) 
-  - Kept default behavior unchanged when streaming is not enabled 
+  - Added \stream_to_console` as the last UI option for `LLM Session Chat` and `LLM Dialogue Cycle`
+  - Enabled streaming in `LLM Session Chat (Simple)` and `LLM Dialogue Cycle (Simple)` only via JSON config (`"stream_to_console": true`)
+  - Kept default behavior unchanged when streaming is not enabled
   - Reused existing history/summarization/cache flow while adding streaming generation paths`
 
 - Support GGUF model discovery from extra `LLM` paths via `extra_model_paths.yaml`
@@ -242,7 +242,7 @@ All notable changes to ComfyUI-LLM-Session will be documented in this file.
 
 - Fixed issue where non-Qwen3-VL vision models were always loaded in text-only mode even when a valid mmproj file was specified.
 
-  - Added vision chat handler support for`Qwen2.5-VL`, `LLaVA`,  `Llama`, `GLM-4.6V`, and `Gemma-3` 
+  - Added vision chat handler support for`Qwen2.5-VL`, `LLaVA`,  `Llama`, `GLM-4.6V`, and `Gemma-3`
   - Enable vision mode automatically when supported model + mmproj are present
 
 - Improved mmproj auto-detection logic

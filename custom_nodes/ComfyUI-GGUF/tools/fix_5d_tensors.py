@@ -42,7 +42,7 @@ if __name__ == "__main__":
     # prep fix
     if args.fix is None:
         args.fix = f"./fix_5d_tensors_{arch}.safetensors"
- 
+
     if not os.path.isfile(args.fix):
         raise OSError(f"No 5D tensor fix file: {args.fix}")
 

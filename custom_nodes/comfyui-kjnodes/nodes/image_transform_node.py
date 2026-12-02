@@ -103,23 +103,23 @@ class ImageTransformKJ(io.ComfyNode):
             search_aliases=["resize", "crop", "pad", "upscale", "keep proportion", "bbox", "bounding box", "transform", "rotate", "mirror"],
             is_experimental=True,
             description="""
-Interactive image transform node: crop, resize, pad, and rotate.  
-Connect an image input — the preview appears automatically.  
+Interactive image transform node: crop, resize, pad, and rotate.
+Connect an image input — the preview appears automatically.
 
-Cropping:  
-Click + drag to draw a crop region.  
-Drag inside to move, drag edges/corners to resize.  
-Right-click to delete a region.  
-Ctrl to snap to grid.  
-Shift + resize to constrain aspect ratio.  
-Alt + resize to resize symmetrically.  
+Cropping:
+Click + drag to draw a crop region.
+Drag inside to move, drag edges/corners to resize.
+Right-click to delete a region.
+Ctrl to snap to grid.
+Shift + resize to constrain aspect ratio.
+Alt + resize to resize symmetrically.
 
-Padding:  
+Padding:
 Shift + drag to adjust padding position.
 
-Rotate button enables rotation cross (drag to rotate, right-click to reset).  
-Set target_width/height to resize output (0 = keep original).  
-Use keep_proportion to control how the image fits the target.  
+Rotate button enables rotation cross (drag to rotate, right-click to reset).
+Set target_width/height to resize output (0 = keep original).
+Use keep_proportion to control how the image fits the target.
 Use extra_padding to add padding with color or edge fill (clamp/repeat/mirror).""",
             inputs=[
                 io.MatchType.Input("image", io.MatchType.Template("img_or_mask", [io.Image, io.Mask]), tooltip="The image or mask to transform."),

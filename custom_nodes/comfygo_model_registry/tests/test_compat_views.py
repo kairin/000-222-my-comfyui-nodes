@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import pathlib
 
-from custom_nodes.comfygo_model_registry import compat_views
-from custom_nodes.comfygo_model_registry import models
+from custom_nodes.comfygo_model_registry import compat_views, models
 
 
 def test_create_view_rejects_symlinked_views_root(

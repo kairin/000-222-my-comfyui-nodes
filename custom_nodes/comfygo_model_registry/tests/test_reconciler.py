@@ -5,9 +5,7 @@ from __future__ import annotations
 import hashlib
 import pathlib
 
-from custom_nodes.comfygo_model_registry import models
-from custom_nodes.comfygo_model_registry import reconciler
-from custom_nodes.comfygo_model_registry import compat_views
+from custom_nodes.comfygo_model_registry import compat_views, models, reconciler
 
 
 def _sha256(path: pathlib.Path) -> str:

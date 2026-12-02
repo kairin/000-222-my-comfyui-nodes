@@ -1,6 +1,6 @@
 # Acceptable Silent Errors
 
-**Date**: 2026-03-22  
+**Date**: 2026-03-22
 **Purpose**: Document `except Exception: pass` patterns that are intentionally kept silent
 
 This document lists error handling locations where silent failure is acceptable and intentional. These patterns should NOT be modified to add logging unless there is a specific bug report or user impact.

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import pathlib
-from typing import Optional
 
 from . import models
 
@@ -24,7 +23,7 @@ _KIND_MAP: dict[str, models.ModelKind] = {
 }
 
 
-def parse_descriptor(path: pathlib.Path) -> Optional[models.Descriptor]:
+def parse_descriptor(path: pathlib.Path) -> models.Descriptor | None:
     """Parse and validate a comfygo-model.json file.
 
     Returns a Descriptor on success, or None if the file is missing,

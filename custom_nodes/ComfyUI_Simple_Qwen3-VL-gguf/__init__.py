@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*- 
+# -*- coding: utf-8 -*-
 
 from .qwen3vl_node import Qwen3VL_GGUF_Node
 from .qwen3vl_node import MasterPromptLoader

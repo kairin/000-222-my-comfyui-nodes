@@ -206,7 +206,7 @@
       "invert_output": { "name": "Invert Output" },
       "background": { "name": "Background" },
       "background_color": { "name": "Background Color" }
-    }, 
+    },
     "outputs": {
       "2": { "name": "MASK IMAGE" }
     }
@@ -309,7 +309,7 @@
       "4": { "name": "HEIGHT" }
     }
   },
-    
+
   "AILab_ImageCombiner": {
     "display_name": "Image Combiner (RMBG) 🖼️",
     "inputs": {
@@ -502,4 +502,4 @@
       "1": { "name": "MASK" }
     }
   }
-} 
+}

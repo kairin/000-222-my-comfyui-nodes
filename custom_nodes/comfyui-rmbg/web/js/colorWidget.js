@@ -28,7 +28,7 @@ const AILabColorWidget = {
         widget.y = 0;
         widget.name = key;
         widget.type = 'COLORCODE';
-        
+
         const defaultColor = '#222222';
         widget.options = { default: defaultColor };
 
@@ -129,7 +129,7 @@ app.registerExtension({
             COLORCODE: (node, inputName, inputData) => {
                 return {
                     widget: node.addCustomWidget(
-                        AILabColorWidget.COLORCODE(inputName, inputData) 
+                        AILabColorWidget.COLORCODE(inputName, inputData)
                     ),
                     minWidth: 150,
                     minHeight: 22,

@@ -5,15 +5,15 @@ A sophisticated ComfyUI custom node engineered for advanced image background rem
 ## News & Updates
 - **2026/01/01**: Update ComfyUI-RMBG to **v3.0.0** ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v300-20260101) )
 ![V3 0 0_nodes](example_workflows/V3.0.0_nodes.jpg)
-- **2025/12/09**: Update ComfyUI-RMBG to **v2.9.6** ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v296-20251209) )  
+- **2025/12/09**: Update ComfyUI-RMBG to **v2.9.6** ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v296-20251209) ) 
 ![v2.9.6_Image Compare](https://github.com/user-attachments/assets/e4ee824d-207e-4f46-b2db-0110e99c84c7)
-- **2025/11/25**: Update ComfyUI-RMBG to **v2.9.5** SAM3 Segmentaion bug fixed( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v295-20251125) )  
+- **2025/11/25**: Update ComfyUI-RMBG to **v2.9.5** SAM3 Segmentaion bug fixed( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v295-20251125) ) 
 - **2025/11/24**: Update ComfyUI-RMBG to **v2.9.4** SAM3 Segmentaion ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v294-20251124) )
 ![v2.9.4_sam3](https://github.com/user-attachments/assets/70409f85-8814-47c4-8679-1e2389e5c78a)
 - **2025/10/05**: Update ComfyUI-RMBG to **v2.9.3** ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v293-20251005) )
-![v2.9._color](https://github.com/user-attachments/assets/422a7ad2-1522-4ea4-98d4-34fe1989f4e8)  
+![v2.9._color](https://github.com/user-attachments/assets/422a7ad2-1522-4ea4-98d4-34fe1989f4e8) 
 - **2025/09/30**: Update ComfyUI-RMBG to **v2.9.2** ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v292-20250930) )
-- Add new BiRefNet_toonOut Model 
+- Add new BiRefNet_toonOut Model
 ![v2.9.2_BiRefNet_toonOut](https://github.com/user-attachments/assets/c5c2387a-7d55-4b8c-b284-1b7534f5dd5e)
 - Updated Imagestitch
 ![v2.9.2_imagestitch](https://github.com/user-attachments/assets/07bd919e-3ddf-4526-af6a-e4fa3e9f69ab)
@@ -29,7 +29,7 @@ A sophisticated ComfyUI custom node engineered for advanced image background rem
 
   - Added `SAM2Segment` node for text-prompted segmentation with the latest Facebook Research SAM2 technology.
   - Enhanced color widget support across all nodes
-  
+
 - **2025/08/06**: Update ComfyUI-RMBG to **v2.7.1** ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v271-20250806) )
 ![v2.7.0_ImageStitch](https://github.com/user-attachments/assets/3f31fe25-a453-4f86-bf3d-dc12a8affd39)
 
@@ -56,7 +56,7 @@ A sophisticated ComfyUI custom node engineered for advanced image background rem
   - Added `MaskOverlay`, `ObjectRemover`, `ImageMaskResize` new nodes.
   - Added 2 BiRefNet models: `BiRefNet_lite-matting` and `BiRefNet_dynamic`
   - Added batch image support for `Segment_v1` and `Segment_V2` nodes
-    
+
 - **2025/06/01**: Update ComfyUI-RMBG to **v2.4.0** ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v240-20250601) )
 ![ComfyUI-RMBG_V2 4 0 new nodes](https://github.com/user-attachments/assets/7ab023e7-70b4-4b97-910a-e608c03841cf)
   - Added `CropObject`, `ImageCompare`, `ColorInput` nodes and new Segment V2 (see update.md for details)
@@ -127,7 +127,7 @@ https://github.com/user-attachments/assets/7faa00d3-bbe2-42b8-95ed-2c830a1ff04f
   - Precise facial feature extraction and segmentation
   - Multiple feature selection for combined segmentation
   - Same parameter controls as other RMBG nodes
-    
+
 - **2025/01/05**: Update ComfyUI-RMBG to **v1.5.0** with new Fashion and accessories Segment custom node ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v150-20250105) )
 ![RMBGv_1 5 0](https://github.com/user-attachments/assets/a250c1a6-8425-4902-b902-a6e1a8bfe959)
 
@@ -139,7 +139,7 @@ https://github.com/user-attachments/assets/7faa00d3-bbe2-42b8-95ed-2c830a1ff04f
   - Added intelligent clothes segmentation with 18 different categories
   - Support multiple item selection and combined segmentation
   - Same parameter controls as other RMBG nodes
-  
+
 - **2024/12/29**: Update ComfyUI-RMBG to **v1.3.2** with background handling ( [update.md](https://github.com/1038lab/ComfyUI-RMBG/blob/main/update.md#v132-20241229) )
   - Enhanced background handling to support RGBA output when "Alpha" is selected.
   - Ensured RGB output for all other background color selections.
@@ -173,7 +173,7 @@ https://github.com/user-attachments/assets/7faa00d3-bbe2-42b8-95ed-2c830a1ff04f
   - Multiple models: RMBG-2.0, INSPYRENET, BEN, BEN2
   - Various background options
   - Batch processing support
-  
+
 - Object Segmentation (Segment Node)
   - Text-prompted object detection
   - Support both tag-style and natural language inputs
@@ -240,7 +240,7 @@ install requirment.txt in the ComfyUI-RMBG folder
 - Manually download BiRefNet models by visiting the [link](https://huggingface.co/1038lab/BiRefNet), then download the files and place them in the `/ComfyUI/models/RMBG/BiRefNet` folder.
 - Manually download SDMatte safetensors models by visiting the [link](https://huggingface.co/1038lab/SDMatte), then download the files and place them in the `/ComfyUI/models/RMBG/SDMatte` folder.
 
-## Usage  
+## Usage
 ### RMBG Node
 ![RMBG](https://github.com/user-attachments/assets/cd0eb92e-8f2e-4ae4-95f1-899a6d83cab6)
 
@@ -330,7 +330,7 @@ BIREFNET is a powerful model for image segmentation, offering:
 - BiRefNet-HR-matting model (high resolution matting)
 - BiRefNet_lite model (lightweight version for faster processing)
 - BiRefNet_lite-2K model (lightweight version for 2K resolution)
-  
+
 ## SAM
 SAM is a powerful model for object detection and segmentation, offering:
 - High accuracy in complex environments
@@ -426,6 +426,3 @@ If this custom node helps you or you like my work, please give me ⭐ on this re
 
 ## License
 GPL-3.0 License
-
-
-

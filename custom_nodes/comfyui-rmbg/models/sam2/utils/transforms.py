@@ -33,7 +33,7 @@ class SAM2Transforms(nn.Module):
         #         Normalize(self.mean, self.std),
         #     )
         # )
-        
+
         seq = nn.Sequential(
             Resize((self.resolution, self.resolution)),
             Normalize(self.mean, self.std),

@@ -239,13 +239,13 @@
     "display_name": "SAM2Segment (RMBG)",
     "inputs": {
       "image": { "name": "画像" },
-      "prompt": { "name": "プロンプト" }, 
+      "prompt": { "name": "プロンプト" },
       "sam_model": { "name": "SAMモデル" },
       "dino_model": { "name": "DINOモデル" },
       "threshold": { "name": "しきい値" },
       "mask_blur": { "name": "マスクぼかし" },
       "mask_offset": { "name": "マスクオフセット" },
-      "invert_output": { "name": "出力を反転" },  
+      "invert_output": { "name": "出力を反転" },
       "background": { "name": "背景" },
       "background_color": { "name": "背景色" }
     },
@@ -413,7 +413,7 @@
       "0": { "name": "画像" },
       "1": { "name": "マスク" }
     }
-  },  
+  },
   "AILab_ImageCompare": {
     "display_name": "画像比較 (RMBG) 🖼️🖼️",
     "inputs": {

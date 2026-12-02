@@ -315,7 +315,7 @@ class SAM3Segment:
         final_images = torch.cat(result_images, dim=0)
         final_masks = torch.cat(result_masks, dim=0)
         final_mask_images = torch.cat(result_mask_images, dim=0)
-        
+
         # If no segments found in Separate mode, return at least one empty result
         if final_images.shape[0] == 0:
             # Use the first input image to get dimensions
@@ -324,10 +324,9 @@ class SAM3Segment:
             final_images = pil2tensor(empty_img)
             final_masks = empty_mask
             final_mask_images = empty_mask_img
-        
+
         return final_images, final_masks, final_mask_images
 
 
 NODE_CLASS_MAPPINGS = {"SAM3Segment": SAM3Segment}
 NODE_DISPLAY_NAME_MAPPINGS = {"SAM3Segment": "SAM3 Segmentation (RMBG)"}
-

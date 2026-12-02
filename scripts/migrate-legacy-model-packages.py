@@ -17,7 +17,6 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import Any
 
-
 SCHEMA = "comfygo.model.v1"
 
 

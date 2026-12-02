@@ -47,43 +47,43 @@ def get_log_level(module_name: Optional[str] = None) -> str:
 def is_log_enabled(level: str, module_name: Optional[str] = None) -> bool:
     """
     Check if logging at the given level is enabled.
-    
+
     Level hierarchy (by importance):
     - minimal: Most important (always enabled)
     - timing: Medium importance
     - debug: Least important (only when debug level is set)
-    
+
     When effective level is:
     - debug: All levels enabled
     - timing: timing and minimal enabled
     - minimal: only minimal enabled
     """
     effective_level = get_log_level(module_name)
-    
+
     # minimal is always enabled (most important)
     if level == LOG_LEVEL_MINIMAL:
         return True
-    
+
     # timing is enabled when effective level is timing or debug
     if level == LOG_LEVEL_TIMING:
         return effective_level in (LOG_LEVEL_TIMING, LOG_LEVEL_DEBUG)
-    
+
     # debug is only enabled when effective level is debug
     if level == LOG_LEVEL_DEBUG:
         return effective_level == LOG_LEVEL_DEBUG
-    
+
     return False
 
 
 def get_module_logger(module_name: str) -> Callable[[str, str], None]:
     """
     Get a logger function for a specific module.
-    
+
     Returns a function that takes (message, level) and logs appropriately.
-    
+
     Args:
         module_name: Name of the module (used for log prefix)
-    
+
     Returns:
         A callable that accepts (message: str, level: str) -> None
     """
@@ -101,36 +101,36 @@ def get_module_logger(module_name: str) -> Callable[[str, str], None]:
         except Exception:
             # Never fail during logging
             pass
-    
+
     return log
 
 
 def _should_log(message_level: str, module_name: Optional[str] = None) -> bool:
     """
     Internal helper to check if a message at the given level should be logged.
-    
+
     This is different from is_log_enabled - it checks if the effective log level
     allows messages at message_level to be output.
-    
+
     Level hierarchy (by importance):
     - minimal: Most important (always output)
     - timing: Medium importance (output when effective level is timing or debug)
     - debug: Least important (only output when effective level is debug)
     """
     effective_level = get_log_level(module_name)
-    
+
     # minimal messages are always output
     if message_level == LOG_LEVEL_MINIMAL:
         return True
-    
+
     # timing messages are output when effective level is timing or debug
     if message_level == LOG_LEVEL_TIMING:
         return effective_level in (LOG_LEVEL_TIMING, LOG_LEVEL_DEBUG)
-    
+
     # debug messages are only output when effective level is debug
     if message_level == LOG_LEVEL_DEBUG:
         return effective_level == LOG_LEVEL_DEBUG
-    
+
     return False
 
 
@@ -142,7 +142,7 @@ def log_error_safely(
 ) -> None:
     """
     Log an error safely without raising exceptions.
-    
+
     Args:
         module_name: Name of the module for log prefix
         error: The exception that occurred
@@ -155,7 +155,7 @@ def log_error_safely(
         timestamp = datetime.now().strftime("%H:%M:%S")
         error_type = type(error).__name__
         error_msg = str(error)
-        
+
         if context:
             print(f"[{timestamp}][{module_name}] ERROR: {context} - {error_type}: {error_msg}")
         else:
@@ -173,7 +173,7 @@ def log_with_exception_info(
 ) -> None:
     """
     Log with full exception information (type, message, traceback).
-    
+
     Args:
         module_name: Name of the module for log prefix
         context: Context message describing what was being attempted
@@ -184,7 +184,7 @@ def log_with_exception_info(
         return
     try:
         timestamp = datetime.now().strftime("%H:%M:%S")
-        
+
         if exc_info is None:
             exc_type, exc_value, exc_tb = sys.exc_info()
         elif isinstance(exc_info, tuple) and len(exc_info) == 3:
@@ -193,7 +193,7 @@ def log_with_exception_info(
             exc_type, exc_value, exc_tb = type(exc_info), exc_info, None
         else:
             exc_type, exc_value, exc_tb = type(exc_info), exc_info, None
-        
+
         if exc_value:
             print(f"[{timestamp}][{module_name}] {context}: {exc_type.__name__}: {exc_value}")
             if level == LOG_LEVEL_DEBUG and exc_tb:
@@ -209,30 +209,30 @@ def log_with_exception_info(
 def create_fallback_logger(module_name: str, fallback_level: str = LOG_LEVEL_MINIMAL) -> Callable[[Exception, str], None]:
     """
     Create a fallback logger for use in except blocks.
-    
+
     This is designed for the pattern:
         try:
             # some operation
         except Exception as e:
             log_error(e, "operation description")
-    
+
     Args:
         module_name: Name of the module for log prefix
         fallback_level: Log level for fallback messages
-    
+
     Returns:
         A callable that accepts (error: Exception, context: str) -> None
     """
     def log_fallback(error: Exception, context: str = "") -> None:
         log_error_safely(module_name, error, context, fallback_level)
-    
+
     return log_fallback
 
 
 def init_logging_from_config(log_level: Optional[str] = None) -> None:
     """
     Initialize logging based on configuration.
-    
+
     Args:
         log_level: Log level string (minimal/timing/debug)
     """
@@ -250,14 +250,14 @@ def handle_exception_safely(
 ) -> Optional[Exception]:
     """
     Handle an exception safely with logging.
-    
+
     Args:
         module_name: Name of the module for log prefix
         error: The exception that occurred
         operation: Description of what was being attempted
         should_raise: If True, re-raise the exception after logging
         log_level: Log level for the error message
-    
+
     Returns:
         The exception if should_raise is False, None if should_raise is True
         (return value is for convenience in except blocks)

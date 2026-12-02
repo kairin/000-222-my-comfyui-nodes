@@ -37,7 +37,7 @@
 #    - CropObject: Crops an image to the object in the image.
 #    - ImageCompare: Compares two images and returns a mask of the differences.
 #    - ImageResize: Full feature Image and mask Resize.
-#    - UnbatchImages: Unbatch images into individual image. 
+#    - UnbatchImages: Unbatch images into individual image.
 #
 # 5. Input Nodes:
 #    - ColorInput: A node for inputting colors in various formats.
@@ -96,14 +96,14 @@ class AILab_PreviewBase:
 
     def save_image(self, image, filename_prefix, prompt=None, extra_pnginfo=None):
         results = []
-      
+
         try:
             if isinstance(image, torch.Tensor):
                 if len(image.shape) == 4:  # Batch of images
                     for i in range(image.shape[0]):
                         full_output_path, file = self.get_unique_filename(filename_prefix)
                         img = Image.fromarray(np.clip(image[i].cpu().numpy() * 255, 0, 255).astype(np.uint8))
-                        img.save(full_output_path)        
+                        img.save(full_output_path)
                         results.append({"filename": file, "subfolder": "", "type": self.type})
                 else:
                     full_output_path, file = self.get_unique_filename(filename_prefix)
@@ -137,7 +137,7 @@ class AILab_Preview(AILab_PreviewBase):
             },
             "hidden": {"prompt": "PROMPT", "extra_pnginfo": "EXTRA_PNGINFO"},
         }
-    
+
     RETURN_TYPES = ("IMAGE", "MASK")
     RETURN_NAMES = ("IMAGE", "MASK")
     FUNCTION = "preview"
@@ -146,18 +146,18 @@ class AILab_Preview(AILab_PreviewBase):
 
     def preview(self, image=None, mask=None, prompt=None, extra_pnginfo=None):
         results = []
-        
+
         if image is not None:
             image_result = self.save_image(image, "image_preview", prompt, extra_pnginfo)
             if "ui" in image_result and "images" in image_result["ui"]:
                 results.extend(image_result["ui"]["images"])
-        
+
         if mask is not None:
             preview = mask.reshape((-1, 1, mask.shape[-2], mask.shape[-1])).movedim(1, -1).expand(-1, -1, -1, 3)
             mask_result = self.save_image(preview, "mask_preview", prompt, extra_pnginfo)
             if "ui" in mask_result and "images" in mask_result["ui"]:
                 results.extend(mask_result["ui"]["images"])
-        
+
         return {
             "ui": {"images": results},
             "result": (image if image is not None else None, mask if mask is not None else None)
@@ -178,7 +178,7 @@ class AILab_MaskOverlay(AILab_PreviewBase):
             "image": "Input image (RGBA will be converted to RGB)",
             "mask": "Input mask"
         }
-        
+
         return {
             "required": {
                 "mask_opacity": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01, "tooltip": tooltips["mask_opacity"]}),
@@ -186,7 +186,7 @@ class AILab_MaskOverlay(AILab_PreviewBase):
              },
             "optional": {
                 "image": ("IMAGE", {"tooltip": tooltips["image"]}),
-                "mask": ("MASK", {"tooltip": tooltips["mask"]}),                
+                "mask": ("MASK", {"tooltip": tooltips["mask"]}),
             },
             "hidden": {"prompt": "PROMPT", "extra_pnginfo": "EXTRA_PNGINFO"},
         }
@@ -215,9 +215,9 @@ class AILab_MaskOverlay(AILab_PreviewBase):
         """Execute image and mask composition"""
         if image is not None:
             image = self.ensure_rgb(image)
-        
+
         preview = None
-        
+
         if mask is not None and image is None:
             preview = mask.reshape((-1, 1, mask.shape[-2], mask.shape[-1])).movedim(1, -1).expand(-1, -1, -1, 3)
         elif mask is None and image is not None:
@@ -235,16 +235,16 @@ class AILab_MaskOverlay(AILab_PreviewBase):
                 preview, = ImageCompositeMasked.execute(image, mask_image, 0, 0, True, mask_adjusted)
             else:
                 preview, = ImageCompositeMasked.composite(image, mask_image, 0, 0, True, mask_adjusted)
-        
+
         if preview is None:
             preview = empty_image(64, 64)
-            
+
         if mask is None:
             mask = torch.zeros((1, 64, 64))
 
         # Save preview for display
         result = self.save_image(preview, filename_prefix, prompt, extra_pnginfo)
-        
+
         # Return both the image and mask for further processing
         return {
             "ui": result["ui"] if "ui" in result else {},
@@ -328,7 +328,7 @@ class AILab_ImageMaskConvert:
             empty_image = torch.zeros(1, 3, 64, 64)
             empty_mask = torch.zeros(1, 64, 64)
             return (empty_image, empty_mask)
-            
+
         # Case 2: Only mask input
         if image is None and mask is not None:
             if mask.ndim == 4:
@@ -347,7 +347,7 @@ class AILab_ImageMaskConvert:
                 print(f"Invalid mask shape: {mask.shape}")
                 empty_image = torch.zeros(1, 3, 64, 64)
                 return (empty_image, mask)
-            
+
         # Case 3: Only image input
         if image is not None and mask is None:
             mask_list = []
@@ -387,7 +387,7 @@ class AILab_MaskEnhancer:
             "fill_holes": "Enable to fill holes in the mask.",
             "invert_output": "Enable to invert the mask output (useful for certain effects)."
         }
-        
+
         return {
             "required": {
                 "mask": ("MASK", {"tooltip": tooltips["mask"]}),
@@ -416,31 +416,31 @@ class AILab_MaskEnhancer:
             cv2.drawContours(filled_mask, [contour], 0, 255, -1)  # -1 means fill
         return Image.fromarray(filled_mask)
 
-    def process_mask(self, mask, sensitivity=1.0, mask_blur=0, mask_offset=0, smooth=0.0, 
+    def process_mask(self, mask, sensitivity=1.0, mask_blur=0, mask_offset=0, smooth=0.0,
                     fill_holes=False, invert_output=False):
         processed_masks = []
-        
+
         for mask_item in mask:
             m = mask_item * (1 + (1 - sensitivity))
             m = torch.clamp(m, 0, 1)
-            
+
             if smooth > 0:
                 mask_np = m.cpu().numpy()
                 binary_mask = (mask_np > 0.5).astype(np.float32)
                 blurred_mask = ndimage.gaussian_filter(binary_mask, sigma=smooth)
                 final_mask = (blurred_mask > 0.5).astype(np.float32)
                 m = torch.from_numpy(final_mask)
-            
+
             if fill_holes:
                 mask_pil = tensor2pil(m)
                 mask_pil = self.fill_mask_region(mask_pil)
                 m = pil2tensor(mask_pil).squeeze(0)
-            
+
             if mask_blur > 0:
                 mask_pil = tensor2pil(m)
                 mask_pil = mask_pil.filter(ImageFilter.GaussianBlur(radius=mask_blur))
                 m = pil2tensor(mask_pil).squeeze(0)
-            
+
             if mask_offset != 0:
                 mask_pil = tensor2pil(m)
                 if mask_offset > 0:
@@ -450,12 +450,12 @@ class AILab_MaskEnhancer:
                     for _ in range(-mask_offset):
                         mask_pil = mask_pil.filter(ImageFilter.MinFilter(3))
                 m = pil2tensor(mask_pil).squeeze(0)
-            
+
             if invert_output:
                 m = 1.0 - m
-            
+
             processed_masks.append(m.unsqueeze(0))
-        
+
         return (torch.cat(processed_masks, dim=0),)
 
 # Mask combiner node
@@ -481,13 +481,13 @@ class AILab_MaskCombiner:
     def combine_masks(self, mask_1, mode="combine", mask_2=None, mask_3=None, mask_4=None):
         try:
             masks = [m for m in [mask_1, mask_2, mask_3, mask_4] if m is not None]
-            
+
             if len(masks) <= 1:
                 return (masks[0] if masks else torch.zeros((1, 64, 64), dtype=torch.float32),)
-                
+
             ref_shape = masks[0].shape
             masks = [self._resize_if_needed(m, ref_shape) for m in masks]
-            
+
             if mode == "combine":
                 result = torch.maximum(masks[0], masks[1])
                 for mask in masks[2:]:
@@ -496,26 +496,26 @@ class AILab_MaskCombiner:
                 result = torch.minimum(masks[0], masks[1])
             else:
                 result = torch.abs(masks[0] - masks[1])
-                
+
             return (torch.clamp(result, 0, 1),)
         except Exception as e:
             print(f"Error in combine_masks: {str(e)}")
             print(f"Mask shapes: {[m.shape for m in masks]}")
             raise e
-    
+
     def _resize_if_needed(self, mask, target_shape):
         try:
             if mask.shape == target_shape:
                 return mask
-                
+
             if len(mask.shape) == 2:
                 mask = mask.unsqueeze(0)
             elif len(mask.shape) == 4:
                 mask = mask.squeeze(1)
-            
+
             target_height = target_shape[-2] if len(target_shape) >= 2 else target_shape[0]
             target_width = target_shape[-1] if len(target_shape) >= 2 else target_shape[1]
-            
+
             resized_masks = []
             for i in range(mask.shape[0]):
                 mask_np = mask[i].cpu().numpy()
@@ -523,9 +523,9 @@ class AILab_MaskCombiner:
                 img_resized = img.resize((target_width, target_height), Image.LANCZOS)
                 mask_resized = np.array(img_resized).astype(np.float32) / 255.0
                 resized_masks.append(torch.from_numpy(mask_resized))
-            
+
             return torch.stack(resized_masks)
-            
+
         except Exception as e:
             print(f"Error in _resize_if_needed: {str(e)}")
             print(f"Input mask shape: {mask.shape}, Target shape: {target_shape}")
@@ -539,9 +539,9 @@ class AILab_BaseImageLoader:
     def get_image_files(cls):
         input_dir = folder_paths.get_input_directory()
         os.makedirs(input_dir, exist_ok=True)
-        return [f for f in os.listdir(input_dir) if os.path.isfile(os.path.join(input_dir, f)) and 
+        return [f for f in os.listdir(input_dir) if os.path.isfile(os.path.join(input_dir, f)) and
                 f.lower().endswith(cls.IMAGE_EXTENSIONS)]
-    
+
     @classmethod
     def get_folder_list(cls):
         input_dir = folder_paths.get_input_directory()
@@ -572,7 +572,7 @@ class AILab_BaseImageLoader:
 
         if image_path_or_URL:
             image_path_or_URL = image_path_or_URL.strip()
-            
+
             if image_path_or_URL.startswith(('http://', 'https://')):
                 return self.download_image(image_path_or_URL)
             else:
@@ -678,7 +678,7 @@ class AILab_BaseImageLoader:
             target_pixels = int(megapixels * 1024 * 1024)
             final_height = int((target_pixels / aspect_ratio) ** 0.5)
             final_width = int(aspect_ratio * final_height)
-            
+
             if final_width != orig_width or final_height != orig_height:
                 image = image.resize((final_width, final_height), resampling)
             return image, final_width, final_height
@@ -715,7 +715,7 @@ class AILab_BaseImageLoader:
             image = image.resize((target_w, target_h), resampling)
 
         return image, target_w, target_h
-    
+
     def calculate_target_dimensions(self, orig_width, orig_height, megapixels=0.0, scale_by=1.0, size=0, resize_mode="longest_side"):
         if megapixels > 0:
             aspect_ratio = orig_width / orig_height
@@ -830,19 +830,19 @@ class AILab_LoadImageSimple(AILab_BaseImageLoader):
                 empty_image = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
                 empty_mask = torch.zeros((1, 64, 64), dtype=torch.float32)
                 return (empty_image, empty_mask, 64, 64)
-            
+
             width, height = img.size
             output_image = self.process_image_to_tensor(img)
-            
+
             mask = None
             if 'A' in img.getbands():
                 mask_np = np.array(img.getchannel('A')).astype(np.float32) / 255.0
                 mask = torch.from_numpy(mask_np).unsqueeze(0)
             else:
                 mask = torch.ones((1, height, width), dtype=torch.float32)
-            
+
             return (output_image, mask, width, height)
-            
+
         except Exception as e:
             empty_image = torch.zeros((1, 64, 64, 3), dtype=torch.float32)
             empty_mask = torch.zeros((1, 64, 64), dtype=torch.float32)
@@ -934,7 +934,7 @@ class AILab_LoadImageAdvanced(AILab_BaseImageLoader):
             img = self.get_image(image_path_or_URL, image)
             if img is None:
                 raise ValueError("Image is None")
-    
+
             metadata_text = self.get_metadata(img)
 
             resampling = {
@@ -995,26 +995,26 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
         return hashlib.sha256(str(kwargs).encode('utf-8')).hexdigest()
 
     def load_image_batch(self, path_or_urls="", upscale_method="lanczos", megapixels=0.0,
-                         scale_by=1.0, resize_mode="longest_side", size=0, 
+                         scale_by=1.0, resize_mode="longest_side", size=0,
                          batch_size=0, start_from=1, sort_method="sequential", extra_pnginfo=None):
-        
+
         image_list = []
-        
+
         input_path = path_or_urls.strip()
-        
+
         if not input_path:
                 raise ValueError("No input provided. Please specify a path/URL list.")
-        
+
         potential_paths = [path.strip() for path in re.split(r'[,\n]+', input_path) if path.strip()]
 
         if not potential_paths:
             raise ValueError("Input is empty or contains only whitespace.")
 
         first_path = potential_paths[0]
-        
+
         if first_path.startswith(('http://', 'https://')):
             image_list = [path.strip() for path in re.split(r'[,\n]\s*(?=http)', input_path) if path.strip()]
-        
+
         elif os.path.isdir(first_path):
             image_list = [
                 os.path.join(first_path, f)
@@ -1022,13 +1022,13 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
                 if os.path.isfile(os.path.join(first_path, f)) and f.lower().endswith(self.IMAGE_EXTENSIONS)
             ]
             image_list.sort()
-        
+
         elif os.path.isfile(first_path):
             image_list = [p for p in potential_paths if os.path.isfile(p)]
-        
+
         else:
             relative_path_check = os.path.join(folder_paths.get_input_directory(), first_path)
-            
+
             if os.path.isdir(relative_path_check):
                 image_list = [
                     os.path.join(relative_path_check, f)
@@ -1036,17 +1036,17 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
                     if os.path.isfile(os.path.join(relative_path_check, f)) and f.lower().endswith(self.IMAGE_EXTENSIONS)
                 ]
                 image_list.sort()
-            
+
             elif os.path.isfile(relative_path_check):
-                image_list = [os.path.join(folder_paths.get_input_directory(), p) for p in potential_paths 
+                image_list = [os.path.join(folder_paths.get_input_directory(), p) for p in potential_paths
                               if os.path.isfile(os.path.join(folder_paths.get_input_directory(), p))]
-            
+
             else:
                 raise ValueError(f"Input is not a valid URL, directory, or file path: {first_path}")
 
         if not image_list:
             raise ValueError("No valid images found from the provided input.")
-        
+
         if sort_method == "reverse":
             image_list.reverse()
         elif sort_method == "random":
@@ -1061,7 +1061,7 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
 
         if batch_size > 0:
             image_list = image_list[:batch_size]
-        
+
         if not image_list:
             raise ValueError("No images left after applying start_from/batch_size filters.")
 
@@ -1083,16 +1083,16 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
             first_img, megapixels=megapixels, scale_by=scale_by, size=size,
             resize_mode=resize_mode, resampling=resampling
         )
-        
+
         img_tensor = self.process_image_to_tensor(resized_first_img)
-        
+
         mask = None
         if 'A' in resized_first_img.getbands():
             mask_np = np.array(resized_first_img.getchannel('A')).astype(np.float32) / 255.0
             mask = torch.from_numpy(mask_np).unsqueeze(0)
         else:
             mask = torch.ones((1, master_height, master_width), dtype=torch.float32)
-        
+
         output_images.append(img_tensor)
         output_masks.append(mask)
 
@@ -1100,17 +1100,17 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
             img = self.get_image(img_path_or_url)
             resized_img = img.resize((master_width, master_height), resampling)
             img_tensor = self.process_image_to_tensor(resized_img)
-            
+
             mask = None
             if 'A' in resized_img.getbands():
                 mask_np = np.array(resized_img.getchannel('A')).astype(np.float32) / 255.0
                 mask = torch.from_numpy(mask_np).unsqueeze(0)
             else:
                 mask = torch.ones((1, master_height, master_width), dtype=torch.float32)
-            
+
             output_images.append(img_tensor)
             output_masks.append(mask)
-        
+
         if not output_images:
             raise ValueError("All images in the batch failed to load or process.")
 
@@ -1124,7 +1124,7 @@ class AILab_ImageCombiner:
             "required": {
                 "foreground": ("IMAGE",),
                 "background": ("IMAGE",),
-                "mode": (["normal", "multiply", "screen", "overlay", "add", "subtract"], 
+                "mode": (["normal", "multiply", "screen", "overlay", "add", "subtract"],
                               {"default": "normal"}),
                 "foreground_opacity": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.01}),
                 "foreground_scale": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 5.0, "step": 0.05}),
@@ -1140,29 +1140,29 @@ class AILab_ImageCombiner:
     RETURN_TYPES = ("IMAGE", "INT", "INT")
     RETURN_NAMES = ("IMAGE", "WIDTH", "HEIGHT")
     FUNCTION = "combine_images"
-    
-    def combine_images(self, foreground, background, mode="normal", foreground_opacity=1.0, 
+
+    def combine_images(self, foreground, background, mode="normal", foreground_opacity=1.0,
                       foreground_scale=1.0, position_x=50, position_y=50, foreground_mask=None):
         if len(foreground.shape) == 3:
             foreground = foreground.unsqueeze(0)
         if len(background.shape) == 3:
             background = background.unsqueeze(0)
-        
+
         batch_size = foreground.shape[0]
         output_images = []
-        
+
         for b in range(batch_size):
             fg_pil = tensor2pil(foreground[b])
             bg_pil = tensor2pil(background[b])
-            
+
             if fg_pil.mode != 'RGBA':
                 fg_pil = fg_pil.convert('RGBA')
-            
+
             if foreground_scale != 1.0:
                 new_width = int(fg_pil.width * foreground_scale)
                 new_height = int(fg_pil.height * foreground_scale)
                 fg_pil = fg_pil.resize((new_width, new_height), Image.LANCZOS)
-            
+
             if foreground_mask is not None:
                 mask_tensor = foreground_mask[b] if len(foreground_mask.shape) > 2 else foreground_mask
                 mask_pil = Image.fromarray(np.uint8(mask_tensor.cpu().numpy() * 255))
@@ -1171,25 +1171,25 @@ class AILab_ImageCombiner:
                 r, g, b, a = fg_pil.split()
                 a = ImageChops.multiply(a, mask_pil)
                 fg_pil = Image.merge('RGBA', (r, g, b, a))
-            
+
             fg_w, fg_h = fg_pil.size
             bg_w, bg_h = bg_pil.size
-            
+
             x = int(bg_w * position_x / 100 - fg_w / 2)
             y = int(bg_h * position_y / 100 - fg_h / 2)
-            
+
             new_fg = Image.new('RGBA', (bg_w, bg_h), (0, 0, 0, 0))
             new_fg.paste(fg_pil, (x, y), fg_pil)
             fg_pil = new_fg
-            
+
             if bg_pil.mode != 'RGBA':
                 bg_pil = bg_pil.convert('RGBA')
-            
+
             if foreground_opacity < 1.0:
                 r, g, b, a = fg_pil.split()
                 a = Image.eval(a, lambda x: int(x * foreground_opacity))
                 fg_pil = Image.merge('RGBA', (r, g, b, a))
-            
+
             if mode == "normal":
                 result = bg_pil.copy()
                 result = Image.alpha_composite(result, fg_pil)
@@ -1197,7 +1197,7 @@ class AILab_ImageCombiner:
                 alpha = fg_pil.split()[3]
                 fg_rgb = fg_pil.convert('RGB')
                 bg_rgb = bg_pil.convert('RGB')
-                
+
                 if mode == "multiply":
                     blended = ImageChops.multiply(fg_rgb, bg_rgb)
                 elif mode == "screen":
@@ -1210,24 +1210,24 @@ class AILab_ImageCombiner:
                     blended = blend_overlay(fg_rgb, bg_rgb)
                 else:
                     blended = fg_rgb
-                
+
                 blended = blended.convert('RGBA')
                 r, g, b, _ = blended.split()
                 blended = Image.merge('RGBA', (r, g, b, alpha))
                 result = bg_pil.copy()
                 result = Image.alpha_composite(result, blended)
-            
+
             if result.mode != 'RGB':
                 white_bg = Image.new('RGB', result.size, 'white')
                 result = Image.alpha_composite(white_bg.convert('RGBA'), result)
                 result = result.convert('RGB')
-            
+
             output_images.append(pil2tensor(result))
-        
+
         final_image = torch.cat(output_images, dim=0)
         width = final_image.shape[2]
         height = final_image.shape[1]
-        
+
         return (final_image, width, height)
 
 # Mask extractor node
@@ -1292,7 +1292,7 @@ class AILab_MaskExtractor:
             image_np = np.array(pil_image).astype(np.float32) / 255.0
             mask_np = self._prepare_mask(mask, image_np.shape)
             result_np = np.zeros_like(image_np)
-            
+
             if mode == "extract_masked_area":
                 result_np = image_np * mask_np
                 if background == "Alpha":
@@ -1308,7 +1308,7 @@ class AILab_MaskExtractor:
                 elif background == "Color":
                     r, g, b = self.hex_to_rgb(background_color)
                     result_np = result_np + (1 - mask_np) * np.array([r, g, b])
-            
+
             elif mode == "apply_mask":
                 result_np = image_np * mask_np
                 if background == "Alpha":
@@ -1324,7 +1324,7 @@ class AILab_MaskExtractor:
                 elif background == "Color":
                     r, g, b = self.hex_to_rgb(background_color)
                     result_np = result_np + (1 - mask_np) * np.array([r, g, b])
-            
+
             elif mode == "invert_mask":
                 result_np = image_np * (1 - mask_np)
                 if background == "Alpha":
@@ -1340,7 +1340,7 @@ class AILab_MaskExtractor:
                 elif background == "Color":
                     r, g, b = self.hex_to_rgb(background_color)
                     result_np = result_np + (1 - mask_np) * np.array([r, g, b])
-            
+
             result_pil = Image.fromarray(np.clip(result_np * 255, 0, 255).astype(np.uint8))
             return (pil2tensor(result_pil),)
         except Exception as e:
@@ -1653,7 +1653,7 @@ class AILab_ImageStitch:
             ).movedim(1, -1)
         final_height, final_width = result.shape[1:3]
         return (result, final_width, final_height)
-   
+
 
 # Image Crop node
 class AILab_ImageCrop:
@@ -1776,7 +1776,7 @@ class AILab_ICLoRAConcat:
         elif base_image is not None and base_mask is None:
             # raise ValueError("base_mask is required when base_image is provided")
             base_mask = torch.full((1, object_image.shape[1], object_image.shape[2]), 1, dtype=torch.float32, device="cpu")
-            
+
         object_mask = ensure_mask_shape(object_mask)
         base_mask = ensure_mask_shape(base_mask)
 
@@ -1808,19 +1808,19 @@ class AILab_ICLoRAConcat:
                 min_c = min(object_image.shape[-1], base_image.shape[-1])
                 object_image = object_image[..., :min_c]
                 base_image = base_image[..., :min_c]
-            
+
             image = torch.cat((object_image, base_image), dim=2)
             batch = object_mask.shape[0]
             out_h = base_h
             out_w = new_obj_w + base_w
             object_mask_resized = object_mask
             base_mask_resized = base_mask
-            
+
             if object_mask_resized.shape[-2:] != (base_h, new_obj_w):
                 object_mask_resized = upscale_mask(object_mask_resized, new_obj_w, base_h)
             if base_mask_resized.shape[-2:] != (base_h, base_w):
                 base_mask_resized = upscale_mask(base_mask_resized, base_w, base_h)
-            
+
             OBJECT_MASK = torch.zeros((batch, out_h, out_w), dtype=object_mask_resized.dtype, device=object_mask_resized.device)
             BASE_MASK = torch.zeros((batch, out_h, out_w), dtype=base_mask_resized.dtype, device=base_mask_resized.device)
             OBJECT_MASK[:, :, :new_obj_w] = object_mask_resized
@@ -1851,19 +1851,19 @@ class AILab_ICLoRAConcat:
                 min_c = min(object_image.shape[-1], base_image.shape[-1])
                 object_image = object_image[..., :min_c]
                 base_image = base_image[..., :min_c]
-            
+
             image = torch.cat((object_image, base_image), dim=1)
             batch = object_mask.shape[0]
             out_h = new_obj_h + base_h
             out_w = base_w
             object_mask_resized = object_mask
             base_mask_resized = base_mask
-            
+
             if object_mask_resized.shape[-2:] != (new_obj_h, base_w):
                 object_mask_resized = upscale_mask(object_mask_resized, base_w, new_obj_h)
             if base_mask_resized.shape[-2:] != (base_h, base_w):
                 base_mask_resized = upscale_mask(base_mask_resized, base_w, base_h)
-            
+
             OBJECT_MASK = torch.zeros((batch, out_h, out_w), dtype=object_mask_resized.dtype, device=object_mask_resized.device)
             BASE_MASK = torch.zeros((batch, out_h, out_w), dtype=base_mask_resized.dtype, device=base_mask_resized.device)
             OBJECT_MASK[:, :new_obj_h, :] = object_mask_resized
@@ -2071,19 +2071,19 @@ class AILab_ImageCompare:
             for label in labels:
                 img = pil_map[label]
                 w, h = img.size
-                
+
                 if w == 0 or h == 0:
                     resized_pils.append(Image.new("RGB", (1, 1), self.bg_color))
                     continue
-                
+
                 if label == base_label:
                     resized_pils.append(img)
                     continue
-                
+
                 scale = base_h / h
                 new_h = base_h
                 new_w = max(1, int(round(w * scale)))
-                
+
                 if img.size != (new_w, new_h):
                     img = resize_image(img, new_w, new_h)
                 resized_pils.append(img)
@@ -2151,7 +2151,7 @@ class AILab_ColorInput:
     def get_color(self, preset, color):
         if not color:
             return (COLOR_PRESETS[preset],)
-            
+
         try:
             fixed_color = color_format(color)
             if not all(c in '0123456789ABCDEFabcdef' for c in fixed_color[1:]):
@@ -2175,20 +2175,20 @@ class AILab_ImageResize:
         B, H, W, C = image.shape
         padded_width = W + pad_left + pad_right
         padded_height = H + pad_top + pad_bottom
-        
+
         pad_color = color_format(pad_color)
         r, g, b = self.hex_to_rgb(pad_color)
         bg_color = torch.tensor([r, g, b], dtype=image.dtype, device=image.device)
-        
+
         out_image = torch.zeros((B, padded_height, padded_width, C), dtype=image.dtype, device=image.device)
         out_masks = None
-        
+
         if pad_mode == "pillarbox_blur":
             for b in range(B):
                 scale_fill = max(padded_width / float(W), padded_height / float(H)) if (W > 0 and H > 0) else 1.0
                 bg_w = max(1, int(round(W * scale_fill)))
                 bg_h = max(1, int(round(H * scale_fill)))
-                
+
                 src_b = image[b].movedim(-1, 0).unsqueeze(0)
                 bg = common_upscale(src_b, bg_w, bg_h, "bilinear", crop="disabled").squeeze(0)
                 y0 = max(0, (bg_h - padded_height) // 2)
@@ -2207,11 +2207,11 @@ class AILab_ImageResize:
                 sigma = max(1.0, 0.006 * float(min(padded_height, padded_width)))
                 kernel_size = int(round(sigma * 2)) * 2 + 1
                 bg = gaussian_blur(bg, kernel_size=[kernel_size, kernel_size], sigma=sigma)
-                
+
                 dim = 0.35
                 bg = torch.clamp(bg * dim, 0.0, 1.0)
                 out_image[b] = bg.movedim(0, -1)
-            
+
             out_image[:, pad_top:pad_top+H, pad_left:pad_left+W, :] = image
         elif pad_mode == "edge":
             out_image[:, pad_top:pad_top+H, pad_left:pad_left+W, :] = image
@@ -2238,7 +2238,7 @@ class AILab_ImageResize:
 
         if mask is not None:
             out_masks = torch.nn.functional.pad(
-                mask, 
+                mask,
                 (pad_left, pad_right, pad_top, pad_bottom),
                 mode='replicate'
             )
@@ -2280,18 +2280,18 @@ class AILab_ImageResize:
 
     def resize(self, image, custom_width, custom_height, megapixels, scale_by, resize_mode, resize_value, upscale_method, device, divisible_by, output_mode, crop_position, pad_color, mask=None):
         B, orig_height, orig_width, C = image.shape
-        
+
         target_device = torch.device("cpu")
         if device == "gpu":
             if upscale_method == "lanczos":
                 raise Exception("Lanczos is not supported on the GPU")
             target_device = model_management.get_torch_device()
-        
+
         out_image = image.clone().to(target_device)
         out_mask = mask.clone().to(target_device) if mask is not None else None
-        
+
         target_width, target_height = orig_width, orig_height
-        
+
         is_megapixels_used = megapixels > 0
         if is_megapixels_used:
             aspect_ratio = orig_width / orig_height
@@ -2318,7 +2318,7 @@ class AILab_ImageResize:
         elif scale_by != 1.0:
             target_width = int(orig_width * scale_by)
             target_height = int(orig_height * scale_by)
-        
+
         final_width, final_height = target_width, target_height
 
         if not is_megapixels_used and scale_by != 1.0:
@@ -2327,17 +2327,17 @@ class AILab_ImageResize:
 
         if output_mode == "crop":
             old_width, old_height = orig_width, orig_height
-            
+
             old_aspect = old_width / old_height
             new_aspect = final_width / final_height
-            
+
             if old_aspect > new_aspect:
                 crop_w = round(old_height * new_aspect)
                 crop_h = old_height
             else:
                 crop_w = old_width
                 crop_h = round(old_width / new_aspect)
-            
+
             x, y = 0, 0
             if crop_position == "center":
                 x = (old_width - crop_w) // 2
@@ -2354,7 +2354,7 @@ class AILab_ImageResize:
             elif crop_position == "right":
                 x = old_width - crop_w
                 y = (old_height - crop_h) // 2
-            
+
             out_image = out_image.narrow(-2, x, crop_w).narrow(-3, y, crop_h)
             if out_mask is not None:
                 out_mask = out_mask.narrow(-1, x, crop_w).narrow(-2, y, crop_h)
@@ -2362,14 +2362,14 @@ class AILab_ImageResize:
         if output_mode in ["pad", "pad_edge", "pad_edge_pixel", "pillarbox_blur"]:
             orig_aspect = out_image.shape[2] / out_image.shape[1]
             new_aspect = final_width / final_height
-            
+
             if orig_aspect > new_aspect:
                 resize_width = final_width
                 resize_height = int(final_width / orig_aspect)
             else:
                 resize_height = final_height
                 resize_width = int(final_height * orig_aspect)
-            
+
             out_image = common_upscale(out_image.movedim(-1, 1), resize_width, resize_height, upscale_method, crop="disabled").movedim(1, -1)
             if out_mask is not None:
                 out_mask = F.interpolate(out_mask.unsqueeze(1), size=(resize_height, resize_width), mode='bicubic', align_corners=False).squeeze(1)
@@ -2401,7 +2401,7 @@ class AILab_ImageResize:
                 pad_right = remaining_w - pad_left
                 pad_top = remaining_h // 2
                 pad_bottom = remaining_h - pad_top
-            
+
             pad_mode_mapped = {
                 "pad_edge": "edge",
                 "pad_edge_pixel": "edge_pixel",
@@ -2410,12 +2410,12 @@ class AILab_ImageResize:
                 out_image, pad_left, pad_right, pad_top, pad_bottom, pad_color, pad_mode_mapped, mask=out_mask
             )
             final_width, final_height = out_image.shape[2], out_image.shape[1]
-            
+
         elif output_mode == "stretch" or output_mode == "crop":
             out_image = common_upscale(out_image.movedim(-1, 1), final_width, final_height, upscale_method, crop="disabled").movedim(1, -1)
             if out_mask is not None:
                 out_mask = F.interpolate(out_mask.unsqueeze(1), size=(final_height, final_width), mode='bicubic', align_corners=False).squeeze(1)
-                
+
         if divisible_by > 1:
             final_width = final_width - (final_width % divisible_by)
             final_height = final_height - (final_height % divisible_by)
@@ -2442,13 +2442,13 @@ class AILab_ImageToList:
                 "resize_mode": (["off", "crop", "fit"], {"default": "crop"}),
             }
         }
-    
+
     RETURN_TYPES = ("IMAGE", "INT", "INT", "INT")
     RETURN_NAMES = ("IMAGE", "WIDTH", "HEIGHT", "BATCH_SIZE")
     OUTPUT_IS_LIST = (True, False, False, False)
     FUNCTION = "collect_images"
     CATEGORY = "🧪AILab/🖼️IMAGE"
-    
+
     def resize_and_center_crop(self, img, target_h, target_w):
         b, h, w, c = img.shape
         scale = max(target_h / h, target_w / w)
@@ -2465,7 +2465,7 @@ class AILab_ImageToList:
         else:
             cropped = resized[:, :, top:bottom, left:right]
         return cropped.permute(0, 2, 3, 1)
-    
+
     def collect_images(self, resize_mode="off", **kwargs):
         images = []
         for i in range(1, 7):
@@ -2473,18 +2473,18 @@ class AILab_ImageToList:
             img = kwargs.get(key)
             if img is not None:
                 images.append(img)
-        
+
         if not images:
             return ([], 0, 0, 0)
-        
+
         base_img = images[0]
         _, base_h, base_w, _ = base_img.shape
-        
+
         batch_size = len(images)
-        
+
         if resize_mode == "off":
             return (images, base_w, base_h, batch_size)
-        
+
         resized_images = []
         for img in images:
             if resize_mode == "fit":
@@ -2494,7 +2494,7 @@ class AILab_ImageToList:
             elif resize_mode == "crop":
                 resized = self.resize_and_center_crop(img, base_h, base_w)
             resized_images.append(resized)
-        
+
         return (resized_images, base_w, base_h, batch_size)
 
 # Mask to Batch List
@@ -2584,13 +2584,13 @@ class AILab_ImageMaskToList:
                 "resize_mode": (["off", "crop", "fit"], {"default": "crop"}),
             }
         }
-    
+
     RETURN_TYPES = ("IMAGE", "MASK", "INT", "INT", "INT")
     RETURN_NAMES = ("IMAGE", "MASK", "WIDTH", "HEIGHT", "BATCH_SIZE")
     OUTPUT_IS_LIST = (True, True, False, False, False)
     FUNCTION = "collect_images_and_masks"
     CATEGORY = "🧪AILab/🖼️IMAGE"
-    
+
     def resize_and_center_crop_image(self, img, target_h, target_w):
         b, h, w, c = img.shape
         scale = max(target_h / h, target_w / w)
@@ -2607,7 +2607,7 @@ class AILab_ImageMaskToList:
         else:
             cropped = resized[:, :, top:bottom, left:right]
         return cropped.permute(0, 2, 3, 1)
-    
+
     def resize_and_center_crop_mask(self, mask, target_h, target_w):
         b, h, w = mask.shape
         scale = max(target_h / h, target_w / w)
@@ -2621,46 +2621,46 @@ class AILab_ImageMaskToList:
         right = left + target_w
         cropped = resized[:, :, top:bottom, left:right]
         return cropped.squeeze(1)
-    
+
     def create_empty_mask(self, height, width, batch_size=1, device=None):
 
         if device is None:
             device = torch.device('cpu')
         return torch.zeros((batch_size, height, width), dtype=torch.float32, device=device)
-    
+
     def collect_images_and_masks(self, resize_mode="off", **kwargs):
         image_mask_pairs = []
-        
+
         for i in range(1, 7):
             image_key = f"image_{i}"
             mask_key = f"mask_{i}"
-            
+
             image = kwargs.get(image_key)
             mask = kwargs.get(mask_key)
-            
+
             if image is not None:
                 if mask is None:
                     _, h, w, _ = image.shape
                     mask = self.create_empty_mask(h, w, batch_size=image.shape[0], device=image.device)
-                
+
                 image_mask_pairs.append((image, mask))
-        
+
         if not image_mask_pairs:
             return ([], [], 0, 0, 0)
 
         base_image, base_mask = image_mask_pairs[0]
         _, base_h, base_w, _ = base_image.shape
-        
+
         batch_size = len(image_mask_pairs)
-        
+
         if resize_mode == "off":
             processed_images = [pair[0] for pair in image_mask_pairs]
             processed_masks = [pair[1] for pair in image_mask_pairs]
             return (processed_images, processed_masks, base_w, base_h, batch_size)
-        
+
         processed_images = []
         processed_masks = []
-        
+
         for image, mask in image_mask_pairs:
             if resize_mode == "fit":
                 img_nchw = image.permute(0, 3, 1, 2)
@@ -2668,15 +2668,15 @@ class AILab_ImageMaskToList:
                 resized_image = resized_image.permute(0, 2, 3, 1)
             elif resize_mode == "crop":
                 resized_image = self.resize_and_center_crop_image(image, base_h, base_w)
-            
+
             if resize_mode == "fit":
                 resized_mask = F.interpolate(mask.unsqueeze(1), size=(base_h, base_w), mode='nearest').squeeze(1)
             elif resize_mode == "crop":
                 resized_mask = self.resize_and_center_crop_mask(mask, base_h, base_w)
-            
+
             processed_images.append(resized_image)
             processed_masks.append(resized_mask)
-        
+
         return (processed_images, processed_masks, base_w, base_h, batch_size)
 
 #Load Image Batch
@@ -2707,7 +2707,7 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
     RETURN_NAMES = ("IMAGE", "MASK", "WIDTH", "HEIGHT")
     FUNCTION = "load_image_batch"
     OUTPUT_NODE = False
-    OUTPUT_IS_LIST = (True, True, True, True) 
+    OUTPUT_IS_LIST = (True, True, True, True)
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
@@ -2716,26 +2716,26 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
         return hashlib.sha256(str(kwargs).encode('utf-8')).hexdigest()
 
     def load_image_batch(self, path_or_urls="", upscale_method="lanczos", megapixels=0.0,
-                         scale_by=1.0, resize_mode="longest_side", size=0, 
+                         scale_by=1.0, resize_mode="longest_side", size=0,
                          batch_size=0, start_from=1, sort_method="sequential", extra_pnginfo=None):
-        
+
         image_list = []
-        
+
         input_path = path_or_urls.strip()
-        
+
         if not input_path:
                 raise ValueError("No input provided. Please specify a path/URL list.")
-        
+
         potential_paths = [path.strip() for path in re.split(r'[,\n]+', input_path) if path.strip()]
 
         if not potential_paths:
             raise ValueError("Input is empty or contains only whitespace.")
 
         first_path = potential_paths[0]
-        
+
         if first_path.startswith(('http://', 'https://')):
             image_list = [path.strip() for path in re.split(r'[,\n]\s*(?=http)', input_path) if path.strip()]
-        
+
         elif os.path.isdir(first_path):
             image_list = [
                 os.path.join(first_path, f)
@@ -2743,13 +2743,13 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
                 if os.path.isfile(os.path.join(first_path, f)) and f.lower().endswith(self.IMAGE_EXTENSIONS)
             ]
             image_list.sort()
-        
+
         elif os.path.isfile(first_path):
             image_list = [p for p in potential_paths if os.path.isfile(p)]
-        
+
         else:
             relative_path_check = os.path.join(folder_paths.get_input_directory(), first_path)
-            
+
             if os.path.isdir(relative_path_check):
                 image_list = [
                     os.path.join(relative_path_check, f)
@@ -2757,17 +2757,17 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
                     if os.path.isfile(os.path.join(relative_path_check, f)) and f.lower().endswith(self.IMAGE_EXTENSIONS)
                 ]
                 image_list.sort()
-            
+
             elif os.path.isfile(relative_path_check):
-                image_list = [os.path.join(folder_paths.get_input_directory(), p) for p in potential_paths 
+                image_list = [os.path.join(folder_paths.get_input_directory(), p) for p in potential_paths
                               if os.path.isfile(os.path.join(folder_paths.get_input_directory(), p))]
-            
+
             else:
                 raise ValueError(f"Input is not a valid URL, directory, or file path: {first_path}")
 
         if not image_list:
             raise ValueError("No valid images found from the provided input.")
-        
+
         if sort_method == "reverse":
             image_list.reverse()
         elif sort_method == "random":
@@ -2782,7 +2782,7 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
 
         if batch_size > 0:
             image_list = image_list[:batch_size]
-        
+
         if not image_list:
             raise ValueError("No images left after applying start_from/batch_size filters.")
 
@@ -2805,21 +2805,21 @@ class AILab_LoadImageBatch(AILab_BaseImageLoader):
                 img, megapixels=megapixels, scale_by=scale_by, size=size,
                 resize_mode=resize_mode, resampling=resampling
             )
-            
+
             img_tensor = self.process_image_to_tensor(resized_img)
-            
+
             mask = None
             if 'A' in resized_img.getbands():
                 mask_np = np.array(resized_img.getchannel('A')).astype(np.float32) / 255.0
                 mask = torch.from_numpy(mask_np).unsqueeze(0)
             else:
                 mask = torch.ones((1, height, width), dtype=torch.float32)
-            
+
             output_images.append(img_tensor)
             output_masks.append(mask)
             output_widths.append(width)
             output_heights.append(height)
-        
+
         if not output_images:
             raise ValueError("All images in the batch failed to load or process.")
 
@@ -2844,7 +2844,7 @@ class AILab_UnbatchImages:
     def unbatch_images(self, images):
         if images is None or images.shape[0] == 0:
             raise ValueError("Input batch is empty. Upstream node (e.g., LoadImageBatch) likely failed to load any images.")
-        
+
         batch_size = images.shape[0]
         outputs = []
 
@@ -2854,7 +2854,7 @@ class AILab_UnbatchImages:
                 outputs.append(image)
             else:
                 outputs.append(outputs[-1])
-        
+
         return tuple(outputs)
 
 # Node class mappings

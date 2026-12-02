@@ -10,8 +10,7 @@ import argparse
 import pathlib
 import sys
 
-from . import reconciler
-from . import scanner
+from . import reconciler, scanner
 
 
 def build_parser() -> argparse.ArgumentParser:

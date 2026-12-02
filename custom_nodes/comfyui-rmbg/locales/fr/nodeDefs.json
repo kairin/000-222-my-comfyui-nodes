@@ -232,13 +232,13 @@
     "display_name": "SAM2Segment (RMBG)",
     "inputs": {
       "image": { "name": "Image" },
-      "prompt": { "name": "Invite" }, 
+      "prompt": { "name": "Invite" },
       "sam_model": { "name": "Modèle SAM" },
       "dino_model": { "name": "Modèle DINO" },
       "threshold": { "name": "Seuil" },
       "mask_blur": { "name": "Flou du masque" },
       "mask_offset": { "name": "Décalage du masque" },
-      "invert_output": { "name": "Inverser la sortie" },  
+      "invert_output": { "name": "Inverser la sortie" },
       "background": { "name": "Arrière-plan" },
       "background_color": { "name": "Couleur de fond" }
     },
@@ -472,7 +472,7 @@
       "blur": { "name": "模糊" },
       "mask_only": { "name": "仅遮罩" }
     },
-    "outputs": {  
+    "outputs": {
       "0": { "name": "条件" },
       "1": { "name": "latant" },
       "2": { "name": "遮罩" }

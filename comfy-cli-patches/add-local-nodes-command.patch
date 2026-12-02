@@ -16,7 +16,7 @@ index 1a5dfec..db0b61a 100644
  app.add_typer(custom_nodes.app, name="node", help="Manage custom nodes.")
 +app.add_typer(local_nodes_command.app, name="local-nodes", help="Sync vendored local custom nodes.")
  app.add_typer(custom_nodes.manager_app, name="manager", help="Manage ComfyUI-Manager.")
- 
+
  app.add_typer(pr_command.app, name="pr-cache", help="Manage PR cache.")
 diff --git a/comfy_cli/command/local_nodes.py b/comfy_cli/command/local_nodes.py
 new file mode 100644

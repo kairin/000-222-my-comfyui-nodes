@@ -268,8 +268,3 @@ class ChatTurnService:
                     pass
 
         return "\n".join(transcript_lines)
-
-
-
-
-

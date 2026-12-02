@@ -27,7 +27,7 @@ Disallowed:
 ```text
 [ComfyUI Nodes / Entry]
 llm_session_nodes.py
-  | 
+  |
   | uses
   ├--------------------------┐
   |                          |

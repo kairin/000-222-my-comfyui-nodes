@@ -7,10 +7,8 @@ identical state.
 from __future__ import annotations
 
 import pathlib
-from typing import Optional
 
-from . import compat_views
-from . import models
+from . import compat_views, models
 
 
 class ReconcileReport:
@@ -151,7 +149,7 @@ def _find_matching_view(
     category: str,
     model_name: str,
     component_name: str,
-) -> Optional[models.CompatibilityView]:
+) -> models.CompatibilityView | None:
     """Find a view with matching category/model_name/component_name."""
     for v in views:
         if (

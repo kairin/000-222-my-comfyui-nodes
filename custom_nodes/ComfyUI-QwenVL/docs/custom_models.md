@@ -1,6 +1,6 @@
 # 🧩 ComfyUI-QwenVL — Custom Models Guide
 
-You can add your own HuggingFace or local fine-tuned QwenVL models  
+You can add your own HuggingFace or local fine-tuned QwenVL models
 without modifying the main code.
 
 ---
@@ -14,7 +14,7 @@ ComfyUI/custom_nodes/ComfyUI-QwenVL/
 
 ````
 
-When ComfyUI starts, it will automatically detect and merge this file  
+When ComfyUI starts, it will automatically detect and merge this file
 with the default `config.json`.
 
 ---

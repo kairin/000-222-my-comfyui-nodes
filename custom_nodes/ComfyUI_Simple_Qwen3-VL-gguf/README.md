@@ -22,10 +22,10 @@ Place the second project `llama.cpp\` in the `llama-cpp-python\vendor\` folder
 - `path_to_comfyui\python_embeded\python -m pip install -e .`
 (If you have embedded Python, this is usually the case).
 
-  *Warning: If you compiled with the `-e` flag, don't delete the folder you compiled from, it's needed.* 
-  
+  *Warning: If you compiled with the `-e` flag, don't delete the folder you compiled from, it's needed.*
+
   *Warning: Compilation can take a long time, somewhere between 30-60 minutes.*
-  
+
 5. Wait for the package to build from source.
 (You can find ready-made WHL packages for your configuration)
 
@@ -47,16 +47,16 @@ Place the second project `llama.cpp\` in the `llama-cpp-python\vendor\` folder
 - `model_path`: *STRING*, default: `$COMFYUI_MODELS_DIR/Qwen3VL-8B-Instruct-Q8_0.gguf` - The path to the model is written here
 - `mmproj_path`: *STRING*, default: `$COMFYUI_MODELS_DIR/mmproj-Qwen3VL-8B-Instruct-F16.gguf` - The path to the mmproj model is written here; it is required and usually located in the same place as the model.
 - `output_max_tokens`: *INT*, default: 2048, min: 64, max: 4096 - The max number of tokens to output. A smaller number saves memory, but may result in a truncated response.
-- `image_max_tokens`: *INT*, default: 4096, min: 1024, max: 1024000 - The max number of tokens to image. A smaller number saves memory, but the image requires a lot of tokens, so you can't set them too few. 
+- `image_max_tokens`: *INT*, default: 4096, min: 1024, max: 1024000 - The max number of tokens to image. A smaller number saves memory, but the image requires a lot of tokens, so you can't set them too few.
 - `ctx`: *INT*, default: 8192, min: 0, max: 1024000. - A smaller number saves memory.
-Rule: `image_max_tokens + text_max_tokens + output_max_tokens <= ctx` 
+Rule: `image_max_tokens + text_max_tokens + output_max_tokens <= ctx`
 - `n_batch`: *INT*, default: 512, min: 64, max: 1024000 - Number of tokens processed simultaneously. A smaller number saves memory. Setting `n_batch = ctx` will speed up the work
 Rule: `n_batch <= ctx`
 - `gpu_layers`: *INT*, default: -1, min: -1, max: 100 - Allows you to transfer some layers to the CPU. If there is not enough memory, you can use the CPU, but this will significantly slow down the work. -1 means all layers in GPU. 0 means all layers in CPU.
-- `temperature`: *FLOAT*, default: 0.7, min: 0.0, max: 1.0 
+- `temperature`: *FLOAT*, default: 0.7, min: 0.0, max: 1.0
 - `seed`: *INT*, default: 42
 - `unload_all_models`: *BOOLEAN*, default: false - If Trie clear memory before start, code from `ComfyUI-Unload-Model`
-- `top_p`: *FLOAT*, default: 0.92, min: 0.0, max: 1.0 
+- `top_p`: *FLOAT*, default: 0.92, min: 0.0, max: 1.0
 - `repeat_penalty`: *FLOAT*, default: 1.2, min: 1.0, max: 2.0
 - `top_k`: *INT*, default: 0, min: 0, max: 32768 - for QwenVL recommended 0, for llava recommended 40
 - `pool_size`: *INT*, default: 4194304, min: 1048576, max: 10485760 - if the ggml memory pool is not enough, then you should increase it
@@ -93,7 +93,7 @@ Recommended parameter for `joecaption`:
 - `top_p` = 0.9
 - `repeat_penalty` = 1.2
 - `n_batch` = 512
-- `top_k` = 40 
+- `top_k` = 40
 ---
 4. Qwen3-VL-30B
 - https://huggingface.co/unsloth/Qwen3-VL-30B-A3B-Instruct-GGUF/tree/main

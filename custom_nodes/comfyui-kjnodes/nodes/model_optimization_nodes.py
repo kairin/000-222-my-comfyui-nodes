@@ -430,7 +430,7 @@ class ModelPatchTorchSettings:
     EXPERIMENTAL = True
     CATEGORY = "KJNodes/experimental"
 
-    def patch(self, model, enable_fp16_accumulation):        
+    def patch(self, model, enable_fp16_accumulation):
         model_clone = model.clone()
 
         def patch_enable_fp16_accum(model):
@@ -458,7 +458,7 @@ class ModelPatchTorchSettings:
 class PatchModelPatcherOrder:
     @classmethod
     def INPUT_TYPES(s):
-        return {"required": { 
+        return {"required": {
                     "model": ("MODEL",),
                     "patch_order": (["object_patch_first", "weight_patch_first"], {"default": "weight_patch_first", "tooltip": "Patch the comfy patch_model function to load weight patches (LoRAs) before compiling the model"}),
                     "full_load": (["enabled", "disabled", "auto"], {"default": "auto", "tooltip": "Disabling may help with memory issues when loading large models, when changing this you should probably force model reload to avoid issues!"}),
@@ -479,7 +479,7 @@ class TorchCompileModelFluxAdvancedV2:
 
     @classmethod
     def INPUT_TYPES(s):
-        return {"required": { 
+        return {"required": {
                     "model": ("MODEL",),
                     "backend": (["inductor", "cudagraphs"],),
                     "fullgraph": ("BOOLEAN", {"default": False, "tooltip": "Enable full graph mode"}),
@@ -519,7 +519,7 @@ class TorchCompileModelFluxAdvancedV2:
                 for i, block in enumerate(diffusion_model.single_blocks):
                     compile_key_list.append(f"diffusion_model.single_blocks.{i}")
 
-            set_torch_compile_wrapper(model=m, keys=compile_key_list, backend=backend, mode=mode, dynamic=dynamic, fullgraph=fullgraph)           
+            set_torch_compile_wrapper(model=m, keys=compile_key_list, backend=backend, mode=mode, dynamic=dynamic, fullgraph=fullgraph)
         except Exception as e:
             raise RuntimeError("Failed to compile model") from e
 
@@ -566,7 +566,7 @@ class TorchCompileModelWanVideoV2:
             else:
                 compile_key_list =["diffusion_model"]
 
-            set_torch_compile_wrapper(model=m, keys=compile_key_list, backend=backend, mode=mode, dynamic=dynamic, fullgraph=fullgraph)           
+            set_torch_compile_wrapper(model=m, keys=compile_key_list, backend=backend, mode=mode, dynamic=dynamic, fullgraph=fullgraph)
         except Exception as e:
             raise RuntimeError("Failed to compile model") from e
 
@@ -763,7 +763,7 @@ class TorchCompileVAE:
 
     @classmethod
     def INPUT_TYPES(s):
-        return {"required": { 
+        return {"required": {
                     "vae": ("VAE",),
                     "backend": (["inductor", "cudagraphs"],),
                     "fullgraph": ("BOOLEAN", {"default": False, "tooltip": "Enable full graph mode"}),
@@ -826,7 +826,7 @@ class TorchCompileControlNet:
 
     @classmethod
     def INPUT_TYPES(s):
-        return {"required": { 
+        return {"required": {
                     "controlnet": ("CONTROL_NET",),
                     "backend": (["inductor", "cudagraphs"],),
                     "fullgraph": ("BOOLEAN", {"default": False, "tooltip": "Enable full graph mode"}),
@@ -1298,7 +1298,7 @@ class WanVideoNAG:
             model_clone.add_object_patch(f"diffusion_model.blocks.{idx}.cross_attn.forward", patched_attn)
 
         return (model_clone,)
-    
+
 class SkipLayerGuidanceWanVideo:
     @classmethod
     def INPUT_TYPES(s):
@@ -1331,7 +1331,7 @@ class SkipLayerGuidanceWanVideo:
                         "vec": args["vec"][1].unsqueeze(0),
                         "pe": args["pe"][1].unsqueeze(0)
                     }
-                    
+
                     block_out = original_block(new_args)
 
                     out = {
@@ -1372,14 +1372,14 @@ class SkipLayerGuidanceWanVideo:
 
             model_options["patches_replace"]["dit"][block] = skip
             m.model_options["transformer_options"] = model_options
-            
+
 
         return (m, )
 
 class CFGZeroStarAndInit:
     @classmethod
     def INPUT_TYPES(s):
-        return {"required": { 
+        return {"required": {
                     "model": ("MODEL",),
                     "use_zero_init": ("BOOLEAN", {"default": True}),
                     "zero_init_steps": ("INT", {"default": 0, "min": 0, "tooltip": "for zero init, starts from 0 so first step is always zeroed out if use_zero_init enabled"}),
@@ -1409,10 +1409,10 @@ class CFGZeroStarAndInit:
 
             if (current_step_index <= zero_init_steps) and use_zero_init:
                 return cond * 0
-                        
+
             uncond = args["uncond"]
             cond_scale = args["cond_scale"]
-                
+
             batch_size = cond.shape[0]
 
             positive_flat = cond.view(batch_size, -1)

@@ -141,5 +141,3 @@ Note:
 - `tests/services/test_turn_execution_service.py` - P0/P1 tests
 - `docs/error-handling-audit.md` - Status update
 - `docs/acceptable-silent-errors.md` (new) - P3 documentation
-
-

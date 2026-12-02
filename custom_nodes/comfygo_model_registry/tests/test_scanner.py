@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 import pathlib
 
-from custom_nodes.comfygo_model_registry import models
-from custom_nodes.comfygo_model_registry import scanner
+from custom_nodes.comfygo_model_registry import models, scanner
 
 
 def _make_diffusers_folder(

@@ -92,7 +92,7 @@ def _atomic_restore_json(path: str) -> Optional[str]:
         try:
             os.replace(bak, path)
             return path
-        except Exception as e:            
+        except Exception as e:
             log_error_safely("HistoryStore", e, f"Failed to restore from backup file: {bak}", LOG_LEVEL_MINIMAL)
     return None
 
@@ -242,7 +242,7 @@ def _try_load_history_file(
             return HistoryLoadAttempt(history=hist, path=path)
         except Exception as e:
             return HistoryLoadAttempt(history=None, path=path, error=e)
-        
+
 
 def load_history(
     *,
@@ -269,7 +269,7 @@ def load_history(
         hist = new_history(session_id, system_prompt, model_sig=model_sig, now_iso=now_iso)
         atomic_write_json(path, hist)
         return hist, path
-    
+
     primary_attempt = _try_load_history_file(path, system_prompt, model_sig)
     primary_exists = os.path.exists(path)
     if primary_attempt.history is not None:
@@ -317,7 +317,7 @@ def load_history(
                 LOG_LEVEL_MINIMAL,
             )
             raise
-    
+
     hist = new_history(session_id, system_prompt, model_sig=model_sig, now_iso=now_iso)
     atomic_write_json(path, hist)
     return hist, path

@@ -211,9 +211,9 @@ class Ideogram4PromptBuilderKJ(io.ComfyNode):
             description="""
 Visual prompt builder for Ideogram 4's structured JSON caption format.
 
-Drag on the canvas to draw regions; select a region to set its type (obj/text),  
-description, text, and color palette. Set the background and optional style fields  
-as widgets. Outputs the assembled caption JSON string.  
+Drag on the canvas to draw regions; select a region to set its type (obj/text),
+description, text, and color palette. Set the background and optional style fields
+as widgets. Outputs the assembled caption JSON string.
 
 bbox is normalized to a 0-1000 grid as [ymin, xmin, ymax, xmax]; width/height set
 the canvas aspect ratio.

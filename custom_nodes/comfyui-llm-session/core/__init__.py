@@ -30,5 +30,3 @@ __all__ = [
     "set_global_log_level",
     "set_module_log_level",
 ]
-
-

@@ -11,9 +11,7 @@ from __future__ import annotations
 import os
 import pathlib
 
-from . import compat_views
-from . import reconciler
-from . import scanner
+from . import compat_views, reconciler, scanner
 
 # ComfyUI will import this module and call the mappings below.
 NODE_CLASS_MAPPINGS: dict[str, type] = {}

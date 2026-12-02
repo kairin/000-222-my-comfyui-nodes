@@ -625,7 +625,7 @@ normalized_chat_format_map = {
     "minicpm-v-4_0": "minicpm-v-4.0",
     "minicpmv40": "minicpm-v-4.0",
     "minicpm-v-4.5": "minicpm-v-4.5",
-    "minicpm-v-4_5": "minicpm-v-4.5", 
+    "minicpm-v-4_5": "minicpm-v-4.5",
     "minicpmv45": "minicpm-v-4.5",
     "minicpm-v-4.6": "minicpm-v-4.6",
     "minicpm-v-4_6": "minicpm-v-4.6",
@@ -1053,49 +1053,49 @@ def _resolve_model_and_mmproj(roots: list[str], model: str, mmproj: str) -> tupl
 def encode_image_base64(pil_image: Image.Image, max_pixels: int = 262144) -> str:
     """
     Convert PIL image to base64 encoded string
-    
+
     Args:
         pil_image: PIL Image object
         max_pixels: Maximum pixels for token saving
-    
+
     Returns:
         Base64 encoded image string
     """
     # Resize image
     width, height = pil_image.size
     total_pixels = width * height
-    
+
     if total_pixels > max_pixels:
         scale = (max_pixels / total_pixels) ** 0.5
         new_width = int(width * scale)
         new_height = int(height * scale)
         pil_image = pil_image.resize((new_width, new_height), Image.LANCZOS)
-    
+
     # JPEG compress and base64 encode
     buffered = io.BytesIO()
     pil_image.save(buffered, format="JPEG", optimize=True, quality=85)
     img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
-    
+
     return img_str
 
 def tensor2pil(image_tensor) -> List[Image.Image]:
     """
     Convert ComfyUI tensor to PIL Image list
-    
+
     Args:
         image_tensor: ComfyUI image tensor (B, H, W, C)
-    
+
     Returns:
         List of PIL Image objects
     """
     batch_count = image_tensor.size(0) if len(image_tensor.shape) > 3 else 1
-    
+
     if batch_count > 1:
         out = []
         for i in range(batch_count):
             out.extend(tensor2pil(image_tensor[i]))
         return out
-    
+
     # Convert to numpy array (0-255)
     np_image = np.clip(255.0 * image_tensor.cpu().numpy().squeeze(), 0, 255).astype(np.uint8)
     return [Image.fromarray(np_image)]
@@ -1103,17 +1103,17 @@ def tensor2pil(image_tensor) -> List[Image.Image]:
 def detect_language(text: str) -> str:
     """
     Detect language from text (simple)
-    
+
     Args:
         text: Input text
-    
+
     Returns:
         'zh', 'ja', or 'en'
     """
     # Check for CJK character ranges
     has_chinese = False
     has_japanese = False
-    
+
     for char in text:
         # Japanese-specific characters (Hiragana/Katakana)
         if '\u3040' <= char <= '\u309f' or '\u30a0' <= char <= '\u30ff':
@@ -1121,38 +1121,38 @@ def detect_language(text: str) -> str:
         # Chinese characters (Hanzi/Kanji - shared but check for Japanese context)
         elif '\u4e00' <= char <= '\u9fff':
             has_chinese = True
-    
+
     # Japanese has priority if Hiragana/Katakana detected
     if has_japanese:
         return 'ja'
     if has_chinese:
         return 'zh'
-    
+
     return 'en'
 
 def _detect_history_language(history: Dict[str, Any]) -> str:
     """
     Detect primary language from conversation history
-    
+
     Args:
         history: Conversation history dictionary
-    
+
     Returns:
         'zh', 'ja', or 'en'
     """
     turns = history.get("turns", [])
     if not turns:
         return "en"
-    
+
     # Check last few turns (up to 3)
     recent_text = ""
     for turn in turns[-3:]:
         recent_text += turn.get("user", {}).get("text", "") + " "
         recent_text += turn.get("assistant", {}).get("text", "") + " "
-    
+
     if not recent_text.strip():
         return "en"
-    
+
     return detect_language(recent_text)
 
 # ============================================================================
@@ -2013,7 +2013,7 @@ class GGUFModelManager:
         if not family_aliases:
             print("mmproj auto-detect failed: no aliases found for model family.\n"
             f"family: {model_family}")
-            return None                
+            return None
 
         mmproj_files = []
         for f in os.listdir(model_dir):
@@ -2143,7 +2143,7 @@ class GGUFModelManager:
                             print(f"{msg}; falling back to text-only mode.")
                     else:
                         mmproj_path = self._normalize_path(mmproj_path)
-                
+
                 if mmproj_path is not None:
                     print(f"[GGUFModelManager] Using mmproj: {mmproj_path}")
                     try:

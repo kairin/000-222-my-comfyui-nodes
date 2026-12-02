@@ -10,7 +10,7 @@ class Fluid:
         self.shape = shape
         self.dimensions = len(shape)
 
-        # Prototyping is simplified by dynamically 
+        # Prototyping is simplified by dynamically
         # creating advected quantities as needed.
         self.quantities = quantities
         for q in quantities:
@@ -21,7 +21,7 @@ class Fluid:
 
         laplacian = operator(shape, difference(2, pressure_order))
         self.pressure_solver = factorized(laplacian)
-        
+
         self.advect_order = advect_order
 
     def step(self):

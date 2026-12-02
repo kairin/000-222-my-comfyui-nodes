@@ -6,7 +6,7 @@
 **Version:** 1.2.3
 **License:** GPL-3.0
 
-**ComfyUI 上だけで動作するローカル LLM 実行環境**です。  
+**ComfyUI 上だけで動作するローカル LLM 実行環境**です。
 Ollama などの外部ランタイムを必要とせず、ComfyUI のノードとして完結します。
 
 llama.cpp を通じて GGUF モデルをサポートしており、Qwen、Llama、Mistral NeMo、Gemma、Phi-3 Mini など、主要なオープン LLM を利用できます。
@@ -136,7 +136,7 @@ Do not output the explanation yet.
 ### Turn 2 Prompt (プロンプトを入れ替えてください)
 
 ```
-それでは、先ほど用意していただいた説明をお願いします。 
+それでは、先ほど用意していただいた説明をお願いします。
 明確な日本語で書き、内容を段落に分けてください。
 ```
 

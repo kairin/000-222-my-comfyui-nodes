@@ -11,7 +11,7 @@ Note: The "Force/Set CLIP Device" is **NOT** part of this node pack. Do not inst
 
 ## Installation
 
-> [!IMPORTANT]  
+> [!IMPORTANT]
 > Make sure your ComfyUI is on a recent-enough version to support custom ops when loading the UNET-only.
 
 To install the custom node normally, git clone this repository into your custom nodes folder (`ComfyUI/custom_nodes`) and install the only dependency for inference (`pip install --upgrade gguf`)

@@ -14,10 +14,10 @@ class VRAMCleanup:
     Generic VRAM cleanup node for preventing memory issues in workflows
     Prevents memory accumulation and crashes in multi-model workflows
     """
-    
+
     def __init__(self):
         pass
-    
+
     @classmethod
     def INPUT_TYPES(cls):
         return {
@@ -31,25 +31,25 @@ class VRAMCleanup:
                 ], {"default": "Cache Only"}),
             }
         }
-    
+
     RETURN_TYPES = ("*",)  # Pass through the input
     RETURN_NAMES = ("output",)
     FUNCTION = "cleanup_vram_memory"
     CATEGORY = "🔞 Qwen3.5-Uncensored"
     OUTPUT_NODE = True
-    
+
     def cleanup_vram_memory(self, input, cleanup_mode):
         """
         Generic VRAM cleanup for preventing memory issues in workflows
         """
         try:
             print(f"🧹 VRAM Cleanup: Starting {cleanup_mode} cleanup...")
-            
+
             # Get current memory state
             if torch.cuda.is_available():
                 initial_memory = torch.cuda.memory_allocated()
                 print(f"📊 Initial VRAM: {initial_memory / 1024**3:.2f} GB")
-            
+
             # Mode-specific cleanup
             if cleanup_mode == "Cache Only":
                 self._cache_only()
@@ -59,32 +59,32 @@ class VRAMCleanup:
                 self._full_cleanup()
             elif cleanup_mode == "T2V + Qwen Fix":
                 self._t2v_qwen_fix()
-            
+
             # Report final memory state
             if torch.cuda.is_available():
                 final_memory = torch.cuda.memory_allocated()
                 freed_memory = initial_memory - final_memory
                 print(f"📉 Final VRAM: {final_memory / 1024**3:.2f} GB")
                 print(f"💾 Freed: {freed_memory / 1024**3:.2f} GB")
-            
+
             print("✅ VRAM Cleanup completed successfully!")
-            
+
         except Exception as e:
             print(f"❌ VRAM Cleanup failed: {str(e)}")
             raise e
-        
+
         return (input,)  # Pass through the input
-    
+
     def _cache_only(self):
         """Simple cache cleanup only"""
         try:
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
                 print("  Cache cleared")
-            
+
         except Exception as e:
             print(f"⚠️ Cache cleanup warning: {e}")
-    
+
     def _text_encoder(self):
         """Targeted cleanup for WAN text encoder"""
         try:
@@ -94,12 +94,12 @@ class VRAMCleanup:
                     if i == 1:
                         torch.cuda.synchronize()
                     print(f"  Text encoder clear {i+1}/3")
-                
+
                 print("  Text encoder cleanup completed")
-            
+
         except Exception as e:
             print(f"⚠️ Text encoder cleanup warning: {e}")
-    
+
     def _full_cleanup(self):
         """Complete cleanup - unload all models"""
         try:
@@ -111,17 +111,17 @@ class VRAMCleanup:
                 except Exception as unload_error:
                     print(f"  Model unload failed: {unload_error}")
                     print("  Continuing with cache cleanup only...")
-                
+
                 for _ in range(5):
                     torch.cuda.empty_cache()
-                
+
                 torch.cuda.synchronize()
                 gc.collect()
                 print("  Full cleanup completed")
-            
+
         except Exception as e:
             print(f"⚠️ Full cleanup warning: {e}")
-    
+
     def _t2v_qwen_fix(self):
         """Special fix for T2V + Qwen conflict - uses Easy Use method"""
         try:
@@ -133,13 +133,13 @@ class VRAMCleanup:
                 except Exception as unload_error:
                     print(f"  Model unload failed: {unload_error}")
                     print("  Continuing with cache cleanup only...")
-                
+
                 for i in range(3):
                     torch.cuda.empty_cache()
                     if i == 1:
                         torch.cuda.synchronize()
                     print(f"  T2V residue clear {i+1}/3")
-                
+
                 try:
                     temp_tensor = torch.randn(1500, 1500, device='cuda')
                     del temp_tensor
@@ -148,11 +148,11 @@ class VRAMCleanup:
                     print("  Memory pressure applied")
                 except:
                     pass
-                
+
                 torch.cuda.synchronize()
                 gc.collect()
                 print("  T2V + Qwen fix completed")
-            
+
         except Exception as e:
             print(f"⚠️ T2V + Qwen fix warning: {e}")
 

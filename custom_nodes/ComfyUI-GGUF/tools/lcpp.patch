@@ -4,21 +4,21 @@ index de3c706f..0267c1fa 100644
 +++ b/ggml/include/ggml.h
 @@ -223,7 +223,7 @@
  #define GGML_MAX_OP_PARAMS      64
- 
+
  #ifndef GGML_MAX_NAME
 -#   define GGML_MAX_NAME        64
 +#   define GGML_MAX_NAME        128
  #endif
- 
+
  #define GGML_DEFAULT_N_THREADS  4
 @@ -2449,6 +2449,7 @@ extern "C" {
- 
+
      // manage tensor info
      GGML_API void gguf_add_tensor(struct gguf_context * ctx, const struct ggml_tensor * tensor);
 +    GGML_API void gguf_set_tensor_ndim(struct gguf_context * ctx, const char * name, int n_dim);
      GGML_API void gguf_set_tensor_type(struct gguf_context * ctx, const char * name, enum ggml_type type);
      GGML_API void gguf_set_tensor_data(struct gguf_context * ctx, const char * name, const void * data, size_t size);
- 
+
 diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
 index b16c462f..6d1568f1 100644
 --- a/ggml/src/ggml.c
@@ -26,7 +26,7 @@ index b16c462f..6d1568f1 100644
 @@ -22960,6 +22960,14 @@ void gguf_add_tensor(
      ctx->header.n_tensors++;
  }
- 
+
 +void gguf_set_tensor_ndim(struct gguf_context * ctx, const char * name, const int n_dim) {
 +    const int idx = gguf_find_tensor(ctx, name);
 +    if (idx < 0) {
@@ -59,7 +59,7 @@ index 24e1f1f0..25db4c69 100644
 +    LLM_ARCH_LUMINA2,
      LLM_ARCH_UNKNOWN,
  };
- 
+
 @@ -258,6 +269,17 @@ static const std::map<llm_arch, const char *> LLM_ARCH_NAMES = {
      { LLM_ARCH_GRANITE,         "granite"      },
      { LLM_ARCH_GRANITE_MOE,     "granitemoe"   },
@@ -77,7 +77,7 @@ index 24e1f1f0..25db4c69 100644
 +    { LLM_ARCH_LUMINA2,         "lumina2"      },
      { LLM_ARCH_UNKNOWN,         "(unknown)"    },
  };
- 
+
 @@ -1531,6 +1553,17 @@ static const std::map<llm_arch, std::map<llm_tensor, const char *>> LLM_TENSOR_N
              { LLM_TENSOR_ATTN_K_NORM,     "blk.%d.attn_k_norm" },
          },
@@ -99,7 +99,7 @@ index 24e1f1f0..25db4c69 100644
 @@ -5403,6 +5436,25 @@ static void llm_load_hparams(
      // get general kv
      ml.get_key(LLM_KV_GENERAL_NAME, model.name, false);
- 
+
 +    // Disable LLM metadata for image models
 +    switch (model.arch) {
 +        case LLM_ARCH_FLUX:
@@ -121,11 +121,11 @@ index 24e1f1f0..25db4c69 100644
 +
      // get hparams kv
      ml.get_key(LLM_KV_VOCAB_SIZE, hparams.n_vocab, false) || ml.get_arr_n(LLM_KV_TOKENIZER_LIST, hparams.n_vocab);
- 
+
 @@ -18016,6 +18068,134 @@ static void llama_tensor_dequantize_internal(
      workers.clear();
  }
- 
+
 +static ggml_type img_tensor_get_type(quantize_state_internal & qs, ggml_type new_type, const ggml_tensor * tensor, llama_ftype ftype) {
 +    // Special function for quantizing image model tensors
 +    const std::string name = ggml_get_name(tensor);
@@ -256,7 +256,7 @@ index 24e1f1f0..25db4c69 100644
 +
  static ggml_type llama_tensor_get_type(quantize_state_internal & qs, ggml_type new_type, const ggml_tensor * tensor, llama_ftype ftype) {
      const std::string name = ggml_get_name(tensor);
- 
+
 @@ -18513,7 +18693,9 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
          if (llama_model_has_encoder(&model)) {
              n_attn_layer *= 3;
@@ -266,7 +266,7 @@ index 24e1f1f0..25db4c69 100644
 +            GGML_ASSERT((qs.n_attention_wv == n_attn_layer) && "n_attention_wv is unexpected");
 +        }
      }
- 
+
      size_t total_size_org = 0;
 @@ -18547,6 +18729,51 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
              ctx_outs[i_split] = gguf_init_empty();
@@ -318,12 +318,12 @@ index 24e1f1f0..25db4c69 100644
 +            }
 +        }
      }
- 
+
      // Set split info if needed
 @@ -18647,6 +18874,110 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
          // do not quantize relative position bias (T5)
          quantize &= name.find("attn_rel_b.weight") == std::string::npos;
- 
+
 +        // rules for image models
 +        bool image_model = false;
 +        if (model.arch == LLM_ARCH_FLUX) {
@@ -433,7 +433,7 @@ index 24e1f1f0..25db4c69 100644
          size_t new_size;
 @@ -18655,6 +18986,9 @@ static void llama_model_quantize_internal(const std::string & fname_inp, const s
              new_type = default_type;
- 
+
              // get more optimal quantization type based on the tensor shape, layer, etc.
 +            if (image_model) {
 +                new_type = img_tensor_get_type(qs, new_type, tensor, ftype);
@@ -446,6 +446,6 @@ index 24e1f1f0..25db4c69 100644
                  new_type = params->output_tensor_type;
              }
 +            }
- 
+
              // If we've decided to quantize to the same type the tensor is already
              // in then there's nothing to do.

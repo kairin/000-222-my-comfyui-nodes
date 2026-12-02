@@ -85,28 +85,28 @@ def get_alternative_cache_key(model_name, preset_prompt, custom_prompt, image_ha
     """Generate alternative cache key for fixed seed mode to find random prompts"""
     # Only for fixed seed mode (when user wants consistent prompts)
     # We consider any seed that the user keeps fixed as "fixed seed mode"
-    
+
     print(f"[{module_name} DEBUG] Searching through cache for model={model_name}, preset={preset_prompt}")
-    
+
     # Try to find any cached prompt with same model/preset/custom/image but different seed
     for cached_key, cached_data in PROMPT_CACHE.items():
         cached_model = cached_data.get("model")
-        cached_preset = cached_data.get("preset") 
+        cached_preset = cached_data.get("preset")
         cached_seed = cached_data.get("seed")
-        
+
         print(f"[{module_name} DEBUG] Checking entry: model={cached_model}, preset={cached_preset}, seed={cached_seed}")
-        
-        if (cached_model == model_name and 
+
+        if (cached_model == model_name and
             cached_preset == preset_prompt and
             cached_seed != seed):  # Different seed
-            
+
             # Generate the cache key that would have been created for this cached data
             # to check if image/video hashes match
             cached_image_hash = cached_data.get("image_hash")
             cached_video_hash = cached_data.get("video_hash")
-            
+
             print(f"[{module_name} DEBUG] Found potential match with hashes: image={cached_image_hash}, video={cached_video_hash}")
-            
+
             # If the cached data doesn't have hash info, try to match by other criteria
             if cached_image_hash is None and cached_video_hash is None:
                 # Fallback: if both current and cached have no image/video, consider it a match
@@ -174,12 +174,12 @@ def tensor_to_pil(tensor):
     try:
         if tensor.dim() == 4:
             tensor = tensor[0]
-        
+
         # More aggressive memory management
         if tensor.is_floating_point():
             # Scale to 0-255 range more efficiently
             tensor = tensor.clamp(0, 1)
-        
+
         # Reduce sample size for memory efficiency
         array = tensor.cpu().numpy()
         if tensor.numel() > 0:
@@ -188,7 +188,7 @@ def tensor_to_pil(tensor):
             sample_pixels = array.flatten()[:sample_size].tolist() if array.size > 0 else []
         else:
             sample_pixels = []
-        
+
         content = f"{tensor.shape}_{tensor.dtype}_{sample_pixels[:10]}"
         return hashlib.md5(content.encode()).hexdigest()[:16]
     except:
@@ -207,7 +207,7 @@ def get_image_hash(image):
             sample_pixels = image.flatten()[:100].tolist() if image.numel() > 0 else []
         else:
             sample_pixels = image.flatten().tolist() if image.numel() > 0 else []
-        
+
         content = f"{shape}_{dtype}_{sample_pixels[:10]}"  # Limit sample size
         return hashlib.md5(content.encode()).hexdigest()[:16]
     except:
@@ -410,12 +410,12 @@ def check_pytorch_memory():
         import torch
         print(f"[QwenVL] PyTorch {torch.__version__}")
         print(f"[QwenVL] CUDA Available: {torch.cuda.is_available()}")
-        
+
         if torch.cuda.is_available():
             current_fraction = torch.cuda.get_per_process_memory_fraction()
             print(f"[QwenVL] Current Memory Fraction: {current_fraction:.3f} ({current_fraction*100:.1f}% of GPU)")
             print(f"[QwenVL] GPU Memory: {torch.cuda.get_device_properties(0).total_memory / 1024**3:.1f} GB")
-            
+
             # Allow user to set new fraction
             try:
                 prompt = f"[QwenVL] Enter new memory fraction (0.1-0.9"
@@ -465,26 +465,26 @@ def get_device_info():
         allocated = torch.cuda.memory_allocated(0) / 1024**3
         reserved = torch.cuda.memory_reserved(0) / 1024**3
         free = total - allocated - reserved
-        
+
         gpu = {
             "available": True,
             "total_memory": total,
             "allocated_memory": allocated,
-            "reserved_memory": reserved, 
+            "reserved_memory": reserved,
             "free_memory": free,
         }
         device_type = "nvidia_gpu"
         recommended = "cuda"
-        
+
         # Detailed memory debugging
         print(f"[QwenVL] GPU Memory Debug:")
         print(f"  Total VRAM: {total / 1024**3:.2f} GB")
-        print(f"  Allocated: {allocated / 1024**3:.2f} GB")  
+        print(f"  Allocated: {allocated / 1024**3:.2f} GB")
         print(f"  Reserved: {reserved / 1024**3:.2f} GB")
         print(f"  Free: {free / 1024**3:.2f} GB")
         print(f"  Model requires: 0.74 GB")
         print(f"  Available ratio: {(free / total) * 100:.1f}%")
-        
+
     elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
         device_type = "apple_silicon"
         recommended = "mps"
@@ -692,13 +692,13 @@ def enforce_memory(model_name, quantization, device_info):
     needed = mapping.get(quantization, 0)
     if not needed:
         return quantization  # Always return quantization
-    
+
     if device_info["recommended_device"] in {"cpu", "mps"}:
         needed *= 1.5
         available = device_info["system_memory"]["available"]
     else:
         available = device_info["gpu"]["free_memory"]
-    
+
     # More conservative memory management
     if needed * 1.5 > available:  # More conservative threshold
         if quantization == Quantization.FP16:
@@ -708,7 +708,7 @@ def enforce_memory(model_name, quantization, device_info):
             print("[QwenVL] ⚠️  Auto-switch to 4-bit due to VRAM pressure")
             return Quantization.Q4
         raise RuntimeError(f"Insufficient memory for {quantization.value} mode. Required: {needed * 1.5:.1f}GB, Available: {available / 1024**3:.1f}GB")
-    
+
     # Conservative memory check with safety margin
     if needed * 1.3 > available:  # Reduced from 1.5 to 1.3
         if quantization == Quantization.FP16:
@@ -768,33 +768,33 @@ class QwenVLBase:
         keep_model_loaded,
     ):
         quant = Quantization.from_value(quant_value)  # Skip enforce_memory for now
-        
+
         # Safety check: ensure quant is not None
         if quant is None:
             print(f"[QwenVL] Invalid quantization value: {quant_value}, falling back to FP16")
             quant = Quantization.FP16
-        
+
         # Check if BitsAndBytes quantization is being used
         is_bnb_quantization = quant in [Quantization.Q4, Quantization.Q8]
-        
+
         # Check if this is a pre-quantized FP8 model
         is_prequantized_fp8 = is_fp8_model(model_name) or HF_ALL_MODELS.get(model_name, {}).get("quantized", False)
-        
+
         # Determine if we need to force SDPA (for FP8 or BitsAndBytes models)
         force_sdpa = is_prequantized_fp8 or is_bnb_quantization
-        
+
         # Resolve attention mode with force_sdpa flag
         attn_impl = resolve_attention_mode(attention_mode, force_sdpa=force_sdpa)
-        
+
         # Additional info messages for forced SDPA
         if force_sdpa and attention_mode in ["auto", "sage", "flash_attention_2"]:
             if is_prequantized_fp8:
                 print("[QwenVL] FP8 model detected - forcing SDPA attention")
             elif is_bnb_quantization:
                 print("[QwenVL] BitsAndBytes quantization detected - forcing SDPA attention")
-        
+
         print(f"[QwenVL] Attention backend selected: {attn_impl}")
-        
+
         device_requested = self.device_info["recommended_device"] if device_choice == "auto" else device_choice
         device = normalize_device_choice(device_requested)
         signature = (model_name, quant.value, attn_impl, device, use_compile)
@@ -804,13 +804,13 @@ class QwenVLBase:
         self.clear()
         model_path = ensure_model(model_name)
         quant_config, dtype = quantization_config(model_name, quant)
-        
+
         # Handle attention mode for loading
         # SageAttention requires loading with SDPA first, then patching
         actual_attn_impl = attn_impl
         if attn_impl == "sage":
             actual_attn_impl = "sdpa"
-        
+
         # MEMORY DEBUGGING: Check memory before loading
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -818,16 +818,16 @@ class QwenVLBase:
             reserved_before = torch.cuda.memory_reserved() / 1024**3
             total_memory = torch.cuda.get_device_properties(0).total_memory / 1024**3
             print(f"[QwenVL] 📊 Memory BEFORE load - Allocated: {allocated_before:.1f}GB, Reserved: {reserved_before:.1f}GB, Total: {total_memory:.1f}GB")
-            
+
             # Check what's using memory
             if allocated_before > 2.0:
                 print(f"[QwenVL] ⚠️  WARNING: {allocated_before:.1f}GB already allocated before loading!")
-        
+
         # DEBUG: Print quantization config details
         print(f"[QwenVL] 🔍 DEBUG - Model: {model_name}, Quant: {quant}, Quant config: {quant_config}")
         print(f"[QwenVL] 🔍 DEBUG - Device: {device}, Dtype: {dtype}")
         print(f"[QwenVL] 🔍 DEBUG - Attention impl: {actual_attn_impl}")
-        
+
         # Quantization is back - enforce_memory was the problem
 
         # BitsAndBytes-quantized models are dispatched by accelerate and CANNOT
@@ -871,7 +871,7 @@ class QwenVLBase:
                 except Exception as e:
                     print(f"[QwenVL] ❌ Failed to move to GPU: {e}")
                     print("[QwenVL] Keeping model on CPU (will be very slow)")
-        
+
         # Apply SageAttention patching if needed
         if attn_impl == "sage":
             try:
@@ -882,13 +882,13 @@ class QwenVLBase:
                 print(f"[QwenVL] SageAttention patching failed: {e}")
                 print("[QwenVL] Falling back to SDPA attention")
                 # Model is already loaded with SDPA, so we can continue
-        
+
         # MEMORY CLEANUP: Clear cache after model loading
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
             torch.cuda.synchronize()
             print(f"[QwenVL] GPU memory after load: {torch.cuda.memory_allocated() / 1024**3:.1f}GB / {torch.cuda.get_device_properties(0).total_memory / 1024**3:.1f}GB")
-                
+
         self.model.config.use_cache = True
         if hasattr(self.model, "generation_config"):
             self.model.generation_config.use_cache = True
@@ -952,7 +952,7 @@ class QwenVLBase:
             if frames:
                 conversation[0]["content"].append({"type": "video", "video": frames})
         conversation[0]["content"].append({"type": "text", "text": prompt_text})
-        
+
         # --- Qwen3.5 Heretic Logic: Template ---
         is_qwen35 = getattr(self, "is_qwen35", False)
         chat_kwargs = {}
@@ -966,15 +966,15 @@ class QwenVLBase:
             add_generation_prompt=True,
             **chat_kwargs
         )
-        
+
         # Process images/videos more efficiently
         images = [item["image"] for item in conversation[0]["content"] if item["type"] == "image"]
         video_frames = [frame for item in conversation[0]["content"] if item["type"] == "video" for frame in item["video"]]
         videos = [video_frames] if video_frames else None
-        
+
         # Use smaller batch size for memory efficiency
         processed = self.processor(text=chat, images=images or None, videos=videos, return_tensors="pt")
-        
+
         # Move to device more efficiently
         model_device = next(self.model.parameters()).device
         model_inputs = {
@@ -984,7 +984,7 @@ class QwenVLBase:
         stop_tokens = [self.tokenizer.eos_token_id]
         if hasattr(self.tokenizer, "eot_id") and self.tokenizer.eot_id is not None:
             stop_tokens.append(self.tokenizer.eot_id)
-        
+
         # Memory-efficient generation parameters
         kwargs = {
             "max_new_tokens": max_tokens,
@@ -1001,7 +1001,7 @@ class QwenVLBase:
                 print("[QwenVL] Qwen3.5 detected: Forcing top_k=20 for recommended tuning.")
         else:
             kwargs["do_sample"] = False
-            
+
         # Generate with memory monitoring
         try:
             outputs = self.model.generate(**model_inputs, **kwargs)
@@ -1011,12 +1011,12 @@ class QwenVLBase:
             gc.collect()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
-            
+
             # Retry with smaller max_tokens
             reduced_tokens = max(256, max_tokens // 2)
             kwargs["max_new_tokens"] = reduced_tokens
             print(f"[QwenVL] Retrying with reduced tokens: {reduced_tokens}")
-            
+
             try:
                 outputs = self.model.generate(**model_inputs, **kwargs)
             except torch.cuda.OutOfMemoryError:
@@ -1027,7 +1027,7 @@ class QwenVLBase:
                     if torch.is_tensor(model_inputs[key]):
                         model_inputs[key] = model_inputs[key].cpu()
                 outputs = self.model.generate(**model_inputs, **kwargs)
-        
+
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         input_len = model_inputs["input_ids"].shape[-1]
@@ -1036,9 +1036,9 @@ class QwenVLBase:
 
     def run(self, model_name, quantization, preset_prompt, custom_prompt, image, video, frame_count, max_tokens, temperature, top_p, num_beams, repetition_penalty, seed, keep_model_loaded, attention_mode, use_torch_compile, device, keep_last_prompt=False):
         torch.manual_seed(seed)
-        
+
         global LAST_SAVED_PROMPT
-        
+
         # Simple keep last prompt logic
         if keep_last_prompt:
             print(f"[QwenVL] Keep last prompt enabled - using last saved prompt")
@@ -1048,30 +1048,30 @@ class QwenVLBase:
             else:
                 print(f"[QwenVL] No previous prompt found, returning empty")
                 return ("",)
-        
+
         # Always generate when keep last prompt is disabled
         print(f"[QwenVL] Keep last prompt disabled - generating new prompt")
-        
+
         prompt_template = SYSTEM_PROMPTS.get(preset_prompt, preset_prompt)
-        
+
         # Generate cache key with all inputs including seed
         image_hash = get_image_hash(image)
         video_hash = get_video_hash(video)
         cache_key = get_cache_key(model_name, preset_prompt, custom_prompt, image_hash, video_hash, seed)
-        
+
         # Check cache first (only for random mode)
         if cache_key in PROMPT_CACHE:
             cached_text = PROMPT_CACHE[cache_key].get("text", "")
             if cached_text:
                 print(f"[QwenVL] Using cached prompt for seed {seed}: {cache_key[:8]}...")
                 return (cached_text,)
-        
+
         if custom_prompt and custom_prompt.strip():
             # Combine user input with template - custom prompt first for priority
             prompt = f"{custom_prompt.strip()}\n\n{prompt_template}"
         else:
             prompt = prompt_template
-            
+
         self.load_model(
             model_name,
             quantization,
@@ -1093,7 +1093,7 @@ class QwenVLBase:
                 repetition_penalty,
                 model_name=model_name,
             )
-            
+
             # Cache the generated text
             PROMPT_CACHE[cache_key] = {
                 "text": text,
@@ -1105,13 +1105,13 @@ class QwenVLBase:
                 "video_hash": video_hash
             }
             save_prompt_cache()  # Save cache to file
-            
+
             print(f"[QwenVL] Cached new prompt for seed {seed}: {cache_key[:8]}...")
-            
+
             # Save the generated prompt for future bypass mode
             LAST_SAVED_PROMPT = text
             print(f"[QwenVL] Saved prompt for bypass mode: {text[:50]}...")
-            
+
             return (text,)
         finally:
             if not keep_model_loaded:

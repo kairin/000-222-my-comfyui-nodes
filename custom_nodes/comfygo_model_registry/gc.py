@@ -13,10 +13,8 @@ import json
 import os
 import pathlib
 from datetime import date
-from typing import Optional
 
-from . import models
-from . import scanner
+from . import models, scanner
 
 
 @dataclasses.dataclass
@@ -80,9 +78,9 @@ class GCReport:
     warnings: list[str] = dataclasses.field(default_factory=list)
     errors: list[str] = dataclasses.field(default_factory=list)
     apply_requested: bool = False
-    apply_filter: Optional[str] = None
-    selected_target: Optional[ManagedFolder] = None
-    quarantined: Optional[str] = None  # destination path of quarantined folder
+    apply_filter: str | None = None
+    selected_target: ManagedFolder | None = None
+    quarantined: str | None = None  # destination path of quarantined folder
 
 
 # Reserved ComfyUI category folder names that GC must skip. GC reuses the

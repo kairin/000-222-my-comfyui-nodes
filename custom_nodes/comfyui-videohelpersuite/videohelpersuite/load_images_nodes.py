@@ -15,7 +15,7 @@ from .utils import BIGMAX, calculate_file_hash, get_sorted_dir_files_from_direct
 def is_changed_load_images(directory: str, image_load_cap: int = 0, skip_first_images: int = 0, select_every_nth: int = 1, **kwargs):
     if not os.path.isdir(directory):
             return False
-        
+
     dir_files = get_sorted_dir_files_from_directory(directory, skip_first_images, select_every_nth, FolderOfImages.IMG_EXTENSIONS)
     if image_load_cap != 0:
         dir_files = dir_files[:image_load_cap]
@@ -140,7 +140,7 @@ class LoadImagesFromDirectoryUpload:
                 "unique_id": "UNIQUE_ID"
             },
         }
-    
+
     RETURN_TYPES = ("IMAGE", "MASK", "INT")
     RETURN_NAMES = ("IMAGE", "MASK", "frame_count")
     FUNCTION = "load_images"
@@ -150,7 +150,7 @@ class LoadImagesFromDirectoryUpload:
     def load_images(self, directory: str, **kwargs):
         directory = folder_paths.get_annotated_filepath(strip_path(directory))
         return load_images(directory, **kwargs)
-    
+
     @classmethod
     def IS_CHANGED(s, directory: str, **kwargs):
         directory = folder_paths.get_annotated_filepath(strip_path(directory))
@@ -179,7 +179,7 @@ class LoadImagesFromDirectoryPath:
                 "unique_id": "UNIQUE_ID"
             },
         }
-    
+
     RETURN_TYPES = ("IMAGE", "MASK", "INT")
     RETURN_NAMES = ("IMAGE", "MASK", "frame_count")
     FUNCTION = "load_images"
@@ -192,7 +192,7 @@ class LoadImagesFromDirectoryPath:
             raise Exception("directory is not valid: " + directory)
 
         return load_images(directory, **kwargs)
-    
+
     @classmethod
     def IS_CHANGED(s, directory: str, **kwargs):
         if directory is None:

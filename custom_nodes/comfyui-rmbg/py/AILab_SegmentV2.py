@@ -76,7 +76,7 @@ def get_or_download_model_file(filename, url, dirname):
         download_url_to_file(url, local_path)
     return local_path
 
-def process_mask(mask_image: Image.Image, invert_output: bool = False, 
+def process_mask(mask_image: Image.Image, invert_output: bool = False,
                 mask_blur: int = 0, mask_offset: int = 0) -> Image.Image:
     if invert_output:
         mask_np = np.array(mask_image)
@@ -90,7 +90,7 @@ def process_mask(mask_image: Image.Image, invert_output: bool = False,
             mask_image = mask_image.filter(filter_type(size))
     return mask_image
 
-def apply_background_color(image: Image.Image, mask_image: Image.Image, 
+def apply_background_color(image: Image.Image, mask_image: Image.Image,
                          background: str = "Alpha",
                          background_color: str = "#222222") -> Image.Image:
     rgba_image = image.copy().convert('RGBA')
@@ -163,7 +163,7 @@ class SegmentV2:
         self.sam_model_cache = {}
 
     def segment_v2(self, image, prompt, sam_model, dino_model, threshold=0.30,
-                   mask_blur=0, mask_offset=0, background="Alpha", 
+                   mask_blur=0, mask_offset=0, background="Alpha",
                    background_color="#222222", invert_output=False):
         device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -272,8 +272,8 @@ class SegmentV2:
             empty_mask = torch.zeros((batch_size, 1, height, width), dtype=torch.float32, device="cpu")
             empty_mask_rgb = empty_mask.reshape((-1, 1, height, width)).movedim(1, -1).expand(-1, -1, -1, 3)
             return (image, empty_mask, empty_mask_rgb)
-        return (torch.cat(result_images, dim=0), 
-                torch.cat(result_masks, dim=0), 
+        return (torch.cat(result_images, dim=0),
+                torch.cat(result_masks, dim=0),
                 torch.cat(result_mask_images, dim=0))
 
 NODE_CLASS_MAPPINGS = {
