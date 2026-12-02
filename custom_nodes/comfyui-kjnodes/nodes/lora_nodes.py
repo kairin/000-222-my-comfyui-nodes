@@ -33,7 +33,7 @@ def extract_lora(diff, key, rank, algorithm, lora_type, lowrank_iters=7, adaptiv
         U = U @ torch.diag(S)
         Vh = V.t()
     else:
-        #torch.linalg.svdvals() 
+        #torch.linalg.svdvals()
         U, S, Vh = torch.linalg.svd(diff_float)
         # Flexible rank selection logic like locon: https://github.com/KohakuBlueleaf/LyCORIS/blob/main/tools/extract_locon.py
         if "adaptive" in lora_type:
@@ -57,10 +57,10 @@ def extract_lora(diff, key, rank, algorithm, lora_type, lowrank_iters=7, adaptiv
                 lora_rank = max(1, min(lora_rank, len(S)))
             else:
                 pass  # Will print after capping
-            
+
             # Cap adaptive rank by the specified max rank
             lora_rank = min(lora_rank, rank)
-            
+
             # Calculate and print actual fro percentage retained after capping
             if lora_type == "adaptive_fro":
                 S_squared = S.pow(2)
@@ -75,7 +75,7 @@ def extract_lora(diff, key, rank, algorithm, lora_type, lowrank_iters=7, adaptiv
 
         lora_rank = max(1, lora_rank)
         lora_rank = min(out_dim, in_dim, lora_rank)
-        
+
         U = U[:, :lora_rank]
         S = S[:lora_rank]
         U = U @ torch.diag(S)

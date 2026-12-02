@@ -117,7 +117,7 @@ def get_or_download_model_file(filename, url, dirname):
         download_url_to_file(url, local_path)
     return local_path
 
-def process_mask(mask_image: Image.Image, invert_output: bool = False, 
+def process_mask(mask_image: Image.Image, invert_output: bool = False,
                 mask_blur: int = 0, mask_offset: int = 0) -> Image.Image:
     if invert_output:
         mask_np = np.array(mask_image)
@@ -131,12 +131,12 @@ def process_mask(mask_image: Image.Image, invert_output: bool = False,
             mask_image = mask_image.filter(filter_type(size))
     return mask_image
 
-def apply_background_color(image: Image.Image, mask_image: Image.Image, 
+def apply_background_color(image: Image.Image, mask_image: Image.Image,
                          background: str = "Alpha",
                          background_color: str = "#222222") -> Image.Image:
     rgba_image = image.copy().convert('RGBA')
     rgba_image.putalpha(mask_image.convert('L'))
-    
+
     if background == "Color":
         def hex_to_rgba(hex_color):
             hex_color = hex_color.lstrip('#')
@@ -196,7 +196,7 @@ class SAM2Segment:
         if cache_key not in self.sam2_model_cache:
             model_info = SAM2_MODELS[model_name]
             device_obj = comfy.model_management.get_torch_device()
-            
+
             # Determine precision based on device preference
             if device == "Auto":
                 precision = "fp16" if hasattr(device_obj, 'type') and device_obj.type == 'cuda' else "fp32"
@@ -204,43 +204,43 @@ class SAM2Segment:
                 precision = "fp16" if hasattr(device_obj, 'type') and device_obj.type == 'cuda' else "fp32"
             else:  # CPU
                 precision = "fp32"
-            
+
             print(f"Loading {model_name} in {precision.upper()} precision")
-            
+
             model_path = get_or_download_model_file(model_info[precision]["filename"], model_info[precision]["model_url"], "sam2")
-            
+
             # Clear any existing Hydra instance
             if GlobalHydra().is_initialized():
                 GlobalHydra.instance().clear()
-            
+
             initialize_config_dir(config_dir=os.path.join(sam2_path, "configs"), job_name="sam2")
-            
+
             config_map = {
                 "sam2.1_hiera_tiny": "sam2.1/sam2.1_hiera_t.yaml",
-                "sam2.1_hiera_small": "sam2.1/sam2.1_hiera_s.yaml", 
+                "sam2.1_hiera_small": "sam2.1/sam2.1_hiera_s.yaml",
                 "sam2.1_hiera_base_plus": "sam2.1/sam2.1_hiera_b+.yaml",
                 "sam2.1_hiera_large": "sam2.1/sam2.1_hiera_l.yaml"
             }
-            
+
             config_file = config_map[model_name]
             sam_device = comfy.model_management.get_torch_device()
-            
+
             from sam2.build_sam import build_sam2
             from hydra import compose
             from omegaconf import OmegaConf
             from hydra.utils import instantiate
-            
+
             cfg = compose(config_name=config_file)
             OmegaConf.resolve(cfg)
             sam_model = instantiate(cfg.model, _recursive_=True)
-            
+
             state_dict = load_file(model_path)
-            
+
             # Apply precision to model
             dtype = {"fp16": torch.float16, "fp32": torch.float32}[precision]
             sam_model.load_state_dict(state_dict, strict=False)
             sam_model = sam_model.to(dtype).to(sam_device).eval()
-            
+
             # predictor = SAM2ImagePredictor(sam_model)
             with _sam2_no_jit():
                 predictor = SAM2ImagePredictor(sam_model)
@@ -249,7 +249,7 @@ class SAM2Segment:
         return self.sam2_model_cache[cache_key]
 
     def segment_v2(self, image, prompt, sam2_model, dino_model, device, threshold=0.35,
-                   mask_blur=0, mask_offset=0, background="Alpha", 
+                   mask_blur=0, mask_offset=0, background="Alpha",
                    background_color="#222222", invert_output=False):
         device_obj = comfy.model_management.get_torch_device()
 
@@ -257,11 +257,11 @@ class SAM2Segment:
         batch_size = image.shape[0] if len(image.shape) == 4 else 1
         if len(image.shape) == 3:
             image = image.unsqueeze(0)
-            
+
         result_images = []
         result_masks = []
         result_mask_images = []
-        
+
         for b in range(batch_size):
             img_pil = tensor2pil(image[b])
             img_np = np.array(img_pil.convert("RGB"))
@@ -309,7 +309,7 @@ class SAM2Segment:
             # Filter boxes by threshold
             filt_mask = logits.max(dim=1)[0] > threshold
             boxes_filt = boxes[filt_mask]
-            
+
             # Handle case with no detected boxes
             if boxes_filt.shape[0] == 0:
                 width, height = img_pil.size
@@ -336,11 +336,11 @@ class SAM2Segment:
                 precision = "fp16" if hasattr(device_obj, 'type') and device_obj.type == 'cuda' else "fp32"
             else:  # CPU
                 precision = "fp32"
-                
+
             autocast_condition = not comfy.model_management.is_device_mps(device_obj)
             with torch.autocast(comfy.model_management.get_autocast_device(device_obj), dtype=torch.float16 if precision == "fp16" else torch.float32) if autocast_condition else nullcontext():
                 predictor.set_image(img_pil)
-                
+
                 # Process each box individually and combine masks
                 all_masks = []
                 for box in boxes_xyxy:
@@ -352,7 +352,7 @@ class SAM2Segment:
                             multimask_output=False
                         )
                     all_masks.append(masks)
-            
+
             # Combine all masks into one
             if len(all_masks) == 1:
                 mask = all_masks[0]
@@ -361,11 +361,11 @@ class SAM2Segment:
                 for single_mask in all_masks:
                     combined_mask = np.maximum(combined_mask, single_mask)
                 mask = combined_mask
-            
+
             # Ensure mask is 2D
             if mask.ndim > 2:
                 mask = mask.squeeze()
-            
+
             mask = (mask * 255).astype(np.uint8)
             mask_pil = Image.fromarray(mask, mode="L")
 
@@ -376,11 +376,11 @@ class SAM2Segment:
                 result_image = result_image.convert("RGB")
             else:
                 result_image = result_image.convert("RGBA")
-            
+
             # Convert to tensors
             mask_tensor = torch.from_numpy(np.array(mask_image).astype(np.float32) / 255.0).unsqueeze(0)
             mask_image_vis = mask_tensor.reshape((-1, 1, mask_image.height, mask_image.width)).movedim(1, -1).expand(-1, -1, -1, 3)
-            
+
             result_images.append(pil2tensor(result_image))
             result_masks.append(mask_tensor)
             result_mask_images.append(mask_image_vis)
@@ -391,10 +391,10 @@ class SAM2Segment:
             empty_mask = torch.zeros((batch_size, 1, height, width), dtype=torch.float32, device="cpu")
             empty_mask_rgb = empty_mask.reshape((-1, 1, height, width)).movedim(1, -1).expand(-1, -1, -1, 3)
             return (image, empty_mask, empty_mask_rgb)
-            
+
         # Combine all batch results
-        return (torch.cat(result_images, dim=0), 
-                torch.cat(result_masks, dim=0), 
+        return (torch.cat(result_images, dim=0),
+                torch.cat(result_masks, dim=0),
                 torch.cat(result_mask_images, dim=0))
 
 NODE_CLASS_MAPPINGS = {

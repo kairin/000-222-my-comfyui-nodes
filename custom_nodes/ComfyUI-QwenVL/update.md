@@ -120,7 +120,7 @@ The **QwenVL (Advanced)** node now offers flexible GPU device management:
 ## 🐛 Bug Fixes
 
 ### QwenVL (Transformers) Stability
-- **Fixed:** Invalid CUDA device handling that caused crashes with incorrect device specifications (e.g., device `"0"` or malformed `device_map`)  
+- **Fixed:** Invalid CUDA device handling that caused crashes with incorrect device specifications (e.g., device `"0"` or malformed `device_map`)
   Related issue: https://github.com/1038lab/ComfyUI-QwenVL/issues/21
 - **Fixed:** Flash-Attention detection now restricted to Linux systems only, preventing Windows metadata errors
 - **Fixed:** Flash-Attention auto mode fallback mechanism to eliminate runtime errors when dependencies are unavailable
@@ -130,11 +130,11 @@ The **QwenVL (Advanced)** node now offers flexible GPU device management:
 ## 📚 Documentation & Dependencies
 
 ### New Documentation
-- **Added:** Comprehensive installation guide for vision-capable `llama-cpp-python`  
+- **Added:** Comprehensive installation guide for vision-capable `llama-cpp-python`
   See `docs/LLAMA_CPP_PYTHON_VISION_INSTALL.md` for:
   - JamePeng fork wheel installation instructions (wheel source: https://github.com/JamePeng/llama-cpp-python/releases/)
   - Handler verification steps
-  - Common numpy/OpenCV conflict resolution 
+  - Common numpy/OpenCV conflict resolution
 
 ### Dependencies
 - **Added:** `hf_xet` to `requirements.txt` for improved Hugging Face download performance and to eliminate Xet fallback warnings
@@ -147,55 +147,55 @@ This release introduces a full rework of the QwenVL runtime to significantly imp
 ![QwenVL_V1.1.0](https://github.com/user-attachments/assets/13e89746-a04e-41a3-9026-7079b29e149c)
 
 ### 🚀 Core Improvements
-- **Flash Attention Integration (Auto Detection)**  
+- **Flash Attention Integration (Auto Detection)**
   Automatically leverages next-generation attention optimization for faster inference on supported GPUs, while falling back to SDPA when needed.
-- **Attention Mode Selector**  
+- **Attention Mode Selector**
   Both QwenVL nodes expose the attention backend (auto / flash_attention_2 / sdpa) so users can quickly validate which mode performs best on their hardware without leaving the basic workflow view.
-- **Precision Optimization**  
+- **Precision Optimization**
   Smarter internal precision handling improves throughput and keeps performance consistent across high-end and low-VRAM cards.
-- **Runtime Acceleration**  
+- **Runtime Acceleration**
   The execution pipeline now keeps KV cache/device alignment always-on, cutting per-run overhead and reducing latency.
-- **Caching System**  
+- **Caching System**
   Models remain cached in memory between runs, drastically lowering reload times when prompts change.
-- **Video Frame Optimization**  
+- **Video Frame Optimization**
   Streamlined frame sampling and preprocessing accelerate video-focused workflows.
-- **Hardware Adaptation**  
+- **Hardware Adaptation**
   Smarter device detection ensures the best configuration across NVIDIA GPUs, Apple Silicon, and CPU fallback scenarios.
 
 ### 🧠 Developer Enhancements
-- Unified model and processor loading with cleaner logging and fewer bottlenecks.  
-- Refined quantization and memory handling for better stability across quant modes.  
+- Unified model and processor loading with cleaner logging and fewer bottlenecks.
+- Refined quantization and memory handling for better stability across quant modes.
 - Improved fallback behavior when advanced GPU optimizations are unavailable.
 
 ### 💡 Compatibility
-- Fully backward compatible with existing ComfyUI workflows.  
+- Fully backward compatible with existing ComfyUI workflows.
 - Retains both **QwenVL** and **QwenVL (Advanced)** nodes: the basic node now bundles the most useful speed controls, while the advanced node exposes every knob (quantization, attention, device, torch.compile) for deep tuning.
 
 ### 🔧 Recommended
-- PyTorch ≥ 2.8.0  
-- CUDA 12.4 or later  
+- PyTorch ≥ 2.8.0
+- CUDA 12.4 or later
 - Flash Attention 2.x (optional, for maximum performance)
 
 > Switching quantization or attention modes forces a one-time model reload and is expected behavior when comparing runtime profiles.
 ### Version 1.0.4 (2025/10/31)
 
 🆕 **Custom Model Support Added**
-- Users can now add their own **custom Qwen-VL or Hugging Face models**  
-  by creating a `custom_models.json` file in the plugin directory.  
+- Users can now add their own **custom Qwen-VL or Hugging Face models**
+  by creating a `custom_models.json` file in the plugin directory.
   These models will automatically appear in the model selection list.
 
-- Added automatic merging of user-defined models from `custom_models.json`,  
+- Added automatic merging of user-defined models from `custom_models.json`,
   following the same flexible mechanism as in *ComfyUI-JoyCaption*.
 
-- Added detailed documentation  
-  👉 [`docs/custom_models.md`](./docs/custom_models.md)  
+- Added detailed documentation
+  👉 [`docs/custom_models.md`](./docs/custom_models.md)
   and an editable example file [`custom_models_example.json`](./custom_models_example.json).
 
 ⚙️ **Dependency Update**
 
-- Updated **Transformers** version requirement:  
-  `transformers>=4.57.0` (was `>=4.40.0`)  
-  to ensure full compatibility with **Qwen3-VL** models.  
+- Updated **Transformers** version requirement:
+  `transformers>=4.57.0` (was `>=4.40.0`)
+  to ensure full compatibility with **Qwen3-VL** models.
   [Reference: Qwen3-VL](https://github.com/QwenLM/Qwen3-VL?tab=readme-ov-file#quickstart)
 
 ---

@@ -1,6 +1,6 @@
 # ComfyUI-RMBG
 # This custom node for ComfyUI provides functionality for face parsing using Segformer model.
-# 
+#
 # This integration script follows GPL-3.0 License.
 # When using or modifying this code, please respect both the original model licenses
 # and this integration's license terms.
@@ -55,7 +55,7 @@ class FaceSegment:
         self.processor = None
         self.model = None
         self.cache_dir = os.path.join(folder_paths.models_dir, "RMBG", "segformer_face")
-    
+
     @classmethod
     def INPUT_TYPES(cls):
         available_classes = [
@@ -76,7 +76,7 @@ class FaceSegment:
                 "images": ("IMAGE",),
             },
             "optional": {
-                **{cls_name: ("BOOLEAN", {"default": False}) 
+                **{cls_name: ("BOOLEAN", {"default": False})
                    for cls_name in available_classes},
                 "process_res": ("INT", {"default": 512, "min": 128, "max": 2048, "step": 32, "tooltip": tooltips["process_res"]}),
                 "mask_blur": ("INT", {"default": 0, "min": 0, "max": 64, "step": 1, "tooltip": tooltips["mask_blur"]}),
@@ -95,13 +95,13 @@ class FaceSegment:
     def check_model_cache(self):
         if not os.path.exists(self.cache_dir):
             return False, "Model directory not found"
-        
+
         required_files = [
             'config.json',
             'model.safetensors',
             'preprocessor_config.json'
         ]
-        
+
         missing_files = [f for f in required_files if not os.path.exists(os.path.join(self.cache_dir, f))]
         if missing_files:
             return False, f"Required model files missing: {', '.join(missing_files)}"
@@ -122,10 +122,10 @@ class FaceSegment:
             'model.safetensors': 'model.safetensors',
             'preprocessor_config.json': 'preprocessor_config.json'
         }
-        
+
         os.makedirs(self.cache_dir, exist_ok=True)
         print(f"Downloading face parsing model files...")
-        
+
         try:
             for save_name, repo_path in model_files.items():
                 print(f"Downloading {save_name}...")
@@ -135,7 +135,7 @@ class FaceSegment:
                     local_dir=self.cache_dir,
                     local_dir_use_symlinks=False
                 )
-                
+
                 if os.path.dirname(downloaded_path) != self.cache_dir:
                     target_path = os.path.join(self.cache_dir, save_name)
                     shutil.move(downloaded_path, target_path)
@@ -152,7 +152,7 @@ class FaceSegment:
                 download_status, download_message = self.download_model_files()
                 if not download_status:
                     raise RuntimeError(download_message)
-            
+
             # Load model if needed
             if self.processor is None:
                 self.processor = SegformerImageProcessor.from_pretrained(self.cache_dir)
@@ -175,7 +175,7 @@ class FaceSegment:
             selected_classes = [name for name, selected in class_selections.items() if selected]
             if not selected_classes:
                 selected_classes = ["Skin", "Nose", "Left-eye", "Right-eye", "Mouth"]
-            
+
             # Validate selected classes
             invalid_classes = [cls for cls in selected_classes if cls not in class_map]
             if invalid_classes:
@@ -189,20 +189,20 @@ class FaceSegment:
 
             batch_tensor = []
             batch_masks = []
-            
+
             for image in images:
                 orig_image = tensor2pil(image)
                 w, h = orig_image.size
-                
+
                 input_tensor = transform_image(orig_image)
 
                 if input_tensor.shape[0] == 4:
                     input_tensor = input_tensor[:3]
-                
+
                 input_tensor = transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])(input_tensor)
-                
+
                 input_tensor = input_tensor.unsqueeze(0).to(device)
-                
+
                 with torch.no_grad():
                     outputs = self.model(input_tensor)
                     logits = outputs.logits.cpu()
@@ -268,13 +268,13 @@ class FaceSegment:
                 # Convert mask to RGB image format for visualization
                 mask_image = mask_tensor.reshape((-1, 1, mask_tensor.shape[-2], mask_tensor.shape[-1])).movedim(1, -1).expand(-1, -1, -1, 3)
                 mask_images.append(mask_image)
-            
+
             mask_image_output = torch.cat(mask_images, dim=0)
-            
+
             # Prepare final output
             batch_tensor = torch.cat(batch_tensor, dim=0)
             batch_masks = torch.cat(batch_masks, dim=0)
-            
+
             return (batch_tensor, batch_masks, mask_image_output)
 
         except Exception as e:
@@ -290,4 +290,4 @@ NODE_CLASS_MAPPINGS = {
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "FaceSegment": "Face Segment (RMBG)"
-} 
+}

@@ -58,7 +58,7 @@ class AILab_ColorToMask:
 
         black = torch.tensor([0.0, 0.0, 0.0], dtype=torch.float32)
         white = torch.tensor([1.0, 1.0, 1.0], dtype=torch.float32)
-        
+
         if invert:
             black, white = white, black
 

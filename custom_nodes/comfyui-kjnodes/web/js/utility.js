@@ -268,4 +268,3 @@ export function addWheelPassthrough(element) {
     }
   }, { passive: false });
 }
-

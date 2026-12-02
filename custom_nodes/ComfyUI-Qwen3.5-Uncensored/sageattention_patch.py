@@ -12,7 +12,7 @@ def set_sage_attention(model):
     Patches Qwen2Attention and Qwen3VLTextAttention modules to use SageAttention kernels.
     """
     from AILab_QwenVL import sage_attn_available, get_sage_attention_config
-    
+
     if not sage_attn_available():
         raise ImportError("SageAttention library is not installed or GPU doesn't support it.")
 

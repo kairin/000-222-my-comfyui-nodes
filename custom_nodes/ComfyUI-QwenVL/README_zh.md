@@ -51,12 +51,12 @@ ComfyUI-QwenVL 是一款自定义节点，它集成了来自阿里云的强大 Q
 
 1. 将此仓库克隆到您的 ComfyUI/custom\_nodes 目录：
 ```
-   cd ComfyUI/custom\_nodes  
+   cd ComfyUI/custom\_nodes
    git clone https://github.com/1038lab/ComfyUI-QwenVL.git\
 ```
 2. 安装所需的依赖项：
 ```
-   cd ComfyUI/custom\_nodes/ComfyUI-QwenVL  
+   cd ComfyUI/custom\_nodes/ComfyUI-QwenVL
    pip install \-r requirements.txt
 ```
 3. 重启 ComfyUI。

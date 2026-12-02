@@ -26,7 +26,7 @@ def main():
         if images:
             from llama_cpp.llama_chat_format import Llava15ChatHandler
             chat_handler = Llava15ChatHandler(
-                clip_model_path=config["mmproj_path"],  
+                clip_model_path=config["mmproj_path"],
             )
 
             content = [{"type": "text", "text": content_text_part}]
@@ -57,7 +57,7 @@ def main():
             max_tokens=config.get("max_tokens", 2048),
             temperature=config.get("temperature", 0.7),
             seed=config.get("seed", 42),
-            repeat_penalty=config.get("repeat_penalty", 1.2),   
+            repeat_penalty=config.get("repeat_penalty", 1.2),
             top_p=config.get("top_p", 0.92),
             top_k=config.get("top_k", 0),
             stop=["<|eot_id|>", "ASSISTANT", "ASSISTANT_END"]
@@ -82,4 +82,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    

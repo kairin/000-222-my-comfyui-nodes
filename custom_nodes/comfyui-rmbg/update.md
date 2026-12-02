@@ -1,6 +1,6 @@
 # ComfyUI-RMBG Update Log
 
-## V3.0.0 (2026/01/01)  
+## V3.0.0 (2026/01/01) 
 ### New nodes
 - Added `Florence2 Segmentation` node for Florence-2 tasks: polygon masks, phrase grounding (boxes), and region proposals.
 - Added `Florence2 To Coordinates` tool node to convert Florence-2 JSON into center coordinates, bounding boxes, and masks.
@@ -16,10 +16,10 @@
 - Added `ImageResize` Node: Comprehensive all-in-one image resizing tool with robust handling for most scenarios. Supports custom width and height, megapixel constraints, longest/shortest side resizing, padding, cropping, and additional flexible options.
 - Enhanced the `Compare` node by adding support for bg_color and text_color properties. These improvements are now applicable for both side-by-side image comparison and video comparison.
 ![image_compare_resize](https://github.com/user-attachments/assets/4c43b00e-8bba-44d7-a465-7398dcd7050e)
-- Updated `SAM3 Segmentation` node: added output mode (merged/separate), max segment, segment_pick, and device controls.  
-![image_compare_resize](https://github.com/user-attachments/assets/f270471b-ff33-4a27-9abb-cecb735b534d)  
+- Updated `SAM3 Segmentation` node: added output mode (merged/separate), max segment, segment_pick, and device controls. 
+![image_compare_resize](https://github.com/user-attachments/assets/f270471b-ff33-4a27-9abb-cecb735b534d) 
 
-### 🔧 PyTorch JIT Compatibility Fix  
+### 🔧 PyTorch JIT Compatibility Fix 
 - Removed global torch.load override; TorchScript handled locally in SAM2.
 - TorchScript is handled via a local fallback to avoid interfering with other nodes.
 - Improves overall compatibility and stability in mixed ComfyUI environments.
@@ -52,7 +52,7 @@
 - Bug fix: SAM3 Segmentation CPU mode no longer crashes from mixed cuda/cpu tensors when a GPU is present. (https://github.com/1038lab/ComfyUI-RMBG/issues/135)
 - Added missing dependency `decord` to requirements.txt. (https://github.com/1038lab/ComfyUI-RMBG/issues/136)
 ## V2.9.4 (2025/10/24)
-- Added `SAM3 segmentation` node with Meta’s latest SAM3 segmentation model  
+- Added `SAM3 segmentation` node with Meta’s latest SAM3 segmentation model
 ![v2.9.4_sam3](https://github.com/user-attachments/assets/70409f85-8814-47c4-8679-1e2389e5c78a)
 - `SAM3Segment`: RMBG-focused text segmentation using the official `SAM3` Model checkpoint
   - Sharper edges and faster inference versus SAM2 in our tests; supports FP32/FP16 autocast on CUDA
@@ -198,7 +198,7 @@ Choose the appropriate version based on your setup:
 
 ## v2.3.1 (2025/05/02)
 - Enhanced ICLoRA Concat node to fully support the native ComfyUI Load Image node, addressing previous limitations with mask scaling. ICLoRA Concat is now compatible with both the RMBG and native image loaders.
-  
+
 ## v2.3.0 (2025/05/01)
 - Added `Image Crop` node: Flexible cropping tool for images, supporting multiple anchor positions, offsets, and split output for precise region extraction.
 - Added `ICLoRA Concat` node: Enables mask-based image concatenation with customizable direction (left-right or top-bottom), size, and region, suitable for advanced image composition and layout.
@@ -242,7 +242,7 @@ The integration of internationalization (`i18n`) support significantly enhances 
 # Supported Languages
 | Custom Nodes `i18n` UI |
 | ---------- |
-| English, 中文, 日本語, Русский, 한국어, Français | 
+| English, 中文, 日本語, Русский, 한국어, Français |
 
  https://github.com/user-attachments/assets/62b80465-ba51-4c8f-b257-e3653ada0dc2
 
@@ -562,7 +562,7 @@ https://github.com/user-attachments/assets/40ec0b27-4fa2-4c99-9aea-5afad9ca62a5
   - Better detail preservation
   - Enhanced edge quality
   - More accurate segmentation
-    
+
 ![rmbg version compare](https://github.com/user-attachments/assets/8339aa8e-46db-4f11-aa7b-0a710f0a1711)
 
 - Added video batch processing
@@ -605,23 +605,3 @@ https://github.com/user-attachments/assets/259220d3-c148-4030-93d6-c17dd5bccee1
 - Model cache is checked before each operation
 - Memory is automatically cleaned when switching models
 - Video processing supports various formats and maintains quality
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

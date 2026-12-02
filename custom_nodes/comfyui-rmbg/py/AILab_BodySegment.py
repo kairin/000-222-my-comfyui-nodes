@@ -54,15 +54,15 @@ class BodySegment:
         self.model = None
         self.cache_dir = os.path.join(folder_paths.models_dir, "RMBG", "body_segment")
         self.model_file = "deeplabv3p-resnet50-human.onnx"
-    
+
     @classmethod
     def INPUT_TYPES(cls):
         available_classes = [
-            "Hair", "Glasses", "Top-clothes", "Bottom-clothes", 
+            "Hair", "Glasses", "Top-clothes", "Bottom-clothes",
             "Torso-skin", "Face", "Left-arm", "Right-arm",
             "Left-leg", "Right-leg", "Left-foot", "Right-foot"
         ]
-        
+
         tooltips = {
             "process_res": "Processing resolution (fixed at 512x512)",
             "mask_blur": "Blur amount for mask edges",
@@ -71,13 +71,13 @@ class BodySegment:
             "background": "Choose background type: Alpha (transparent) or Color (custom background color).",
             "background_color": "Choose background color (Alpha = transparent)"
         }
-        
+
         return {
             "required": {
                 "images": ("IMAGE",),
             },
             "optional": {
-                **{cls_name: ("BOOLEAN", {"default": False}) 
+                **{cls_name: ("BOOLEAN", {"default": False})
                    for cls_name in available_classes},
                 "mask_blur": ("INT", {"default": 0, "min": 0, "max": 64, "step": 1, "tooltip": tooltips["mask_blur"]}),
                 "mask_offset": ("INT", {"default": 0, "min": -64, "max": 64, "step": 1, "tooltip": tooltips["mask_offset"]}),
@@ -107,7 +107,7 @@ class BodySegment:
         model_id = "Metal3d/deeplabv3p-resnet50-human"
         os.makedirs(self.cache_dir, exist_ok=True)
         print("Downloading body segmentation model...")
-        
+
         try:
             downloaded_path = hf_hub_download(
                 repo_id=model_id,
@@ -115,7 +115,7 @@ class BodySegment:
                 local_dir=self.cache_dir,
                 local_dir_use_symlinks=False
             )
-            
+
             if os.path.dirname(downloaded_path) != self.cache_dir:
                 target_path = os.path.join(self.cache_dir, self.model_file)
                 shutil.move(downloaded_path, target_path)
@@ -132,7 +132,7 @@ class BodySegment:
                 download_status, download_message = self.download_model_files()
                 if not download_status:
                     raise RuntimeError(download_message)
-            
+
             # Load model if needed
             if self.model is None:
                 self.model = onnxruntime.InferenceSession(
@@ -154,11 +154,11 @@ class BodySegment:
 
             batch_tensor = []
             batch_masks = []
-            
+
             for image in images:
                 orig_image = tensor2pil(image)
                 w, h = orig_image.size
-                
+
                 # Resize to 512x512 (model requirement)
                 input_image = orig_image.resize((512, 512))
                 input_array = np.array(input_image).astype(np.float32) / 127.5 - 1
@@ -227,13 +227,13 @@ class BodySegment:
                 # Convert mask to RGB image format for visualization
                 mask_image = mask_tensor.reshape((-1, 1, mask_tensor.shape[-2], mask_tensor.shape[-1])).movedim(1, -1).expand(-1, -1, -1, 3)
                 mask_images.append(mask_image)
-            
+
             mask_image_output = torch.cat(mask_images, dim=0)
-            
+
             # Prepare final output
             batch_tensor = torch.cat(batch_tensor, dim=0)
             batch_masks = torch.cat(batch_masks, dim=0)
-            
+
             return (batch_tensor, batch_masks, mask_image_output)
 
         except Exception as e:
@@ -248,4 +248,4 @@ NODE_CLASS_MAPPINGS = {
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "BodySegment": "Body Segment (RMBG)"
-} 
+}

@@ -239,7 +239,7 @@ class AILab_SDMatte:
 
     def load_sdmatte_model(self, model_name, device="Auto"):
         cache_key = f"{model_name}_{device}"
-        
+
         current_model_keys = [k for k in self.model_cache.keys() if k.startswith(model_name)]
         if cache_key not in self.model_cache and len(self.model_cache) > 0:
             for key in list(self.model_cache.keys()):
@@ -249,11 +249,11 @@ class AILab_SDMatte:
             gc.collect()
             if torch.cuda.is_available():
                 torch.cuda.empty_cache()
-        
+
         if cache_key not in self.model_cache:
             if not DIFFUSERS_AVAILABLE:
                 raise ImportError("diffusers and transformers are required for SDMatte functionality")
-        
+
             global SDMatteCore
             if SDMatteCore is None:
                 import sys
@@ -262,17 +262,17 @@ class AILab_SDMatte:
                 if current_dir not in sys.path:
                     sys.path.insert(0, current_dir)
                 from SDMatte.modeling.SDMatte.meta_arch import SDMatte as SDMatteCore
-        
+
             model_info = SDMATTE_MODELS[model_name]
-        
+
             model_path = get_or_download_model_file(
                 model_info["filename"],
                 model_info["model_url"],
                 "RMBG/SDMatte"
             )
-        
+
             pretrained_repo = ensure_model_components(model_name)
-        
+
             sdmatte_model = SDMatteCore(
                 pretrained_model_name_or_path=pretrained_repo,
                 load_weight=False,
@@ -282,9 +282,9 @@ class AILab_SDMatte:
                 use_attention_mask=True,
                 add_noise=False,
             )
-        
+
             self._load_model_weights(sdmatte_model, model_path)
-        
+
             device_obj = comfy.model_management.get_torch_device()
             if device == "CPU":
                 device_obj = torch.device('cpu')
@@ -294,15 +294,15 @@ class AILab_SDMatte:
                     device_obj = torch.device('cpu')
                 else:
                     device_obj = comfy.model_management.get_torch_device()
-        
+
             sdmatte_model.eval()
             sdmatte_model.to(device_obj)
-        
+
             if device_obj.type == 'cuda':
                 self._apply_memory_optimizations(sdmatte_model)
-        
+
             self.model_cache[cache_key] = sdmatte_model
-        
+
         return self.model_cache[cache_key]
 
     def _load_model_weights(self, model, model_path):
@@ -340,21 +340,21 @@ class AILab_SDMatte:
         device_obj = comfy.model_management.get_torch_device()
         if device == "CPU":
             device_obj = torch.device('cpu')
-        
+
         batch_size = image.shape[0]
-        
+
         result_masks = []
         result_images = []
         result_mask_images = []
-        
+
         for b in range(batch_size):
             img_pil = tensor2pil(image[b])
             B, H, W = 1, img_pil.height, img_pil.width
             orig_h, orig_w = H, W
-        
+
             img_bchw = image[b:b+1].permute(0, 3, 1, 2).contiguous().to(device_obj)
             img_in = _resize_norm_image_bchw(img_bchw, (int(process_res), int(process_res)))
-        
+
             if mask is not None:
                 mask_b1hw = mask[b:b+1].unsqueeze(1).contiguous().to(device_obj)
                 mask_for_refine = mask[b:b+1]
@@ -365,49 +365,49 @@ class AILab_SDMatte:
                     mask_for_refine = alpha.unsqueeze(0)
                 else:
                     raise ValueError("Mask required: provide a mask or use an image with alpha.")
-            
+
             tri = _resize_mask_b1hw(mask_b1hw, (int(process_res), int(process_res))) * 2 - 1
             data = {"image": img_in,
                     "is_trans": torch.tensor([1 if transparent_object else 0], device=device_obj),
                     "caption": [""],
                     "trimap": tri,
                     "trimap_coords": torch.tensor([[0,0,1,1]], dtype=tri.dtype, device=device_obj)}
-        
+
             with torch.inference_mode():
                 if device_obj.type == 'cuda':
                     with torch.autocast(device_type='cuda', dtype=torch.float16):
                         pred_alpha = sdmatte_model(data)
                 else:
                     pred_alpha = sdmatte_model(data)
-        
+
             out = transforms.Resize((orig_h, orig_w), interpolation=InterpolationMode.BILINEAR, antialias=True)(pred_alpha)
             out = out.squeeze(1).clamp(0, 1).detach().cpu()
-        
+
             if mask_refine:
                 out = self._refine_mask(out, mask_for_refine, sensitivity)
-        
+
             mask_pil = Image.fromarray((out[0].numpy() * 255).astype(np.uint8), mode="L")
-        
+
             mask_image = process_mask(mask_pil, invert_output, mask_blur, mask_offset)
-        
+
             result_image = apply_background_color(img_pil, mask_image, background, background_color)
             if background == "Color":
                 result_image = result_image.convert("RGB")
             else:
                 result_image = result_image.convert("RGBA")
-        
+
             mask_tensor = torch.from_numpy(np.array(mask_image).astype(np.float32) / 255.0).unsqueeze(0)
             mask_image_vis = mask_tensor.reshape((-1, 1, mask_image.height, mask_image.width)).movedim(1, -1).expand(-1, -1, -1, 3)
-        
+
             result_masks.append(mask_tensor)
             result_images.append(pil2tensor(result_image))
             result_mask_images.append(mask_image_vis)
-        
+
         if device_obj.type == 'cuda':
             torch.cuda.empty_cache()
         import gc
         gc.collect()
-        
+
         return (torch.cat(result_images, dim=0), torch.cat(result_masks, dim=0), torch.cat(result_mask_images, dim=0))
 
     def _refine_mask(self, mask, trimap, constraint):

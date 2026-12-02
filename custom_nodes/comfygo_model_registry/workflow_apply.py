@@ -7,7 +7,7 @@ import json
 import pathlib
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from .workflow_diagnose import load_workflow_file
@@ -23,7 +23,7 @@ def checkpoint_root(base: pathlib.Path | None = None) -> pathlib.Path:
 
 
 def _new_checkpoint_id() -> str:
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     return f"{stamp}-{uuid.uuid4().hex[:8]}"
 
 
@@ -40,7 +40,7 @@ def save_checkpoint(
     dest.mkdir(parents=True, exist_ok=True)
     record = {
         "id": checkpoint_id,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "label": label,
         "source_path": source_path,
         "patches": patches,

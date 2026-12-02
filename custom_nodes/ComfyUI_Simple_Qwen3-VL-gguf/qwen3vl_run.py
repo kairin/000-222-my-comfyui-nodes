@@ -72,7 +72,7 @@ def main():
             messages = [
                 { "role": "system", "content": config["system_prompt"] },
                 { "role": "user", "content": config["user_prompt"] }
-            ]    
+            ]
 
         llm_kwargs = {
             "model_path": config["model_path"],
@@ -87,7 +87,7 @@ def main():
         if is_vision_model:
             llm_kwargs["chat_handler"] = chat_handler
             llm_kwargs["image_min_tokens"] = 1024
-            llm_kwargs["image_max_tokens"] = config.get("image_max_tokens", 4096)    
+            llm_kwargs["image_max_tokens"] = config.get("image_max_tokens", 4096)
 
         #llm_kwargs["flash_attn"] = True
 
@@ -98,7 +98,7 @@ def main():
             max_tokens=config.get("max_tokens", 2048),
             temperature=config.get("temperature", 0.7),
             seed=config.get("seed", 42),
-            repeat_penalty=config.get("repeat_penalty", 1.2),   
+            repeat_penalty=config.get("repeat_penalty", 1.2),
             top_p=config.get("top_p", 0.92),
             top_k=config.get("top_k", 0),
             stop=["<|im_end|>", "<|im_start|>" ],
@@ -123,4 +123,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    

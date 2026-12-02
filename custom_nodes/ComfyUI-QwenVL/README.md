@@ -14,39 +14,39 @@ The ComfyUI-QwenVL custom node integrates the powerful Qwen-VL series of vision-
   * **Progress Bar**: Added ComfyUI progress bar for model loading and generation stages
   * **Better Memory Management**: Improved cache clearing when changing attention modes or quantization
 * **2025/12/22**: **v2.0.0** Added GGUF supported nodes and Prompt Enhancer nodes. [[Update](https://github.com/1038lab/ComfyUI-QwenVL/blob/main/update.md#version-200-20251222)]
-> [!IMPORTANT]  
+> [!IMPORTANT]
 > Install llama-cpp-python before running GGUF nodes [instruction](docs/LLAMA_CPP_PYTHON_VISION_INSTALL.md)
-> 
+>
 ![600346260_122188475918461193_3763807942053883496_n](https://github.com/user-attachments/assets/bc9450d9-1695-452d-9e46-f05a4bf315de)
 * **2025/11/10**: **v1.1.0** Runtime overhaul with attention-mode selector, flash-attn auto detection, smarter caching, and quantization/torch.compile controls in both nodes. [[Update](https://github.com/1038lab/ComfyUI-QwenVL/blob/main/update.md#version-110-20251110)]
 * **2025/10/31**: **v1.0.4** Custom Models Supported [[Update](https://github.com/1038lab/ComfyUI-QwenVL/blob/main/update.md#version-104-20251031)]
 * **2025/10/22**: **v1.0.3** Models list updated [[Update](https://github.com/1038lab/ComfyUI-QwenVL/blob/main/update.md#version-103-20251022)]
-* **2025/10/17**: **v1.0.0** Initial Release  
-  * Support for Qwen3-VL and Qwen2.5-VL series models.  
-  * Automatic model downloading from Hugging Face.  
-  * On-the-fly quantization (4-bit, 8-bit, FP16).  
-  * Preset and Custom Prompt system for flexible and easy use.  
-  * **Includes both a standard and an advanced node** for users of all levels.  
-  * Hardware-aware safeguards for FP8 model compatibility.  
-  * Image and Video (frame sequence) input support.  
-  * "Keep Model Loaded" option for improved performance on sequential runs.  
+* **2025/10/17**: **v1.0.0** Initial Release
+  * Support for Qwen3-VL and Qwen2.5-VL series models.
+  * Automatic model downloading from Hugging Face.
+  * On-the-fly quantization (4-bit, 8-bit, FP16).
+  * Preset and Custom Prompt system for flexible and easy use.
+  * **Includes both a standard and an advanced node** for users of all levels.
+  * Hardware-aware safeguards for FP8 model compatibility.
+  * Image and Video (frame sequence) input support.
+  * "Keep Model Loaded" option for improved performance on sequential runs.
   * **Seed parameter** for reproducible generation.
 
 [![QwenVL_V1.0.0r](https://github.com/1038lab/ComfyUI-QwenVL/blob/main/example_workflows/QWenVL.jpg)](https://github.com/1038lab/ComfyUI-QwenVL/blob/main/example_workflows/QWenVL.json)
 
 ## **✨ Features**
 
-* **Standard & Advanced Nodes**: Includes a simple QwenVL node for quick use and a QwenVL (Advanced) node with fine-grained control over generation.  
-* **Prompt Enhancers**: Dedicated text-only prompt enhancers for both HF and GGUF backends.  
-* **Preset & Custom Prompts**: Choose from a list of convenient preset prompts or write your own for full control.  
-* **Multi-Model Support**: Easily switch between various official Qwen-VL models.  
-* **Automatic Model Download**: Models are downloaded automatically on first use.  
-* **Smart Quantization**: Balance VRAM and performance with 4-bit, 8-bit, and FP16 options.  
-* **Hardware-Aware**: Automatically detects GPU capabilities and prevents errors with incompatible models (e.g., FP8).  
-* **Reproducible Generation**: Use the seed parameter to get consistent outputs.  
-* **Memory Management**: "Keep Model Loaded" option to retain the model in VRAM for faster processing.  
-* **Image & Video Support**: Accepts both single images and video frame sequences as input.  
-* **Robust Error Handling**: Provides clear error messages for hardware or memory issues.  
+* **Standard & Advanced Nodes**: Includes a simple QwenVL node for quick use and a QwenVL (Advanced) node with fine-grained control over generation.
+* **Prompt Enhancers**: Dedicated text-only prompt enhancers for both HF and GGUF backends.
+* **Preset & Custom Prompts**: Choose from a list of convenient preset prompts or write your own for full control.
+* **Multi-Model Support**: Easily switch between various official Qwen-VL models.
+* **Automatic Model Download**: Models are downloaded automatically on first use.
+* **Smart Quantization**: Balance VRAM and performance with 4-bit, 8-bit, and FP16 options.
+* **Hardware-Aware**: Automatically detects GPU capabilities and prevents errors with incompatible models (e.g., FP8).
+* **Reproducible Generation**: Use the seed parameter to get consistent outputs.
+* **Memory Management**: "Keep Model Loaded" option to retain the model in VRAM for faster processing.
+* **Image & Video Support**: Accepts both single images and video frame sequences as input.
+* **Robust Error Handling**: Provides clear error messages for hardware or memory issues.
 * **Clean Console Output**: Minimal and informative console logs during operation.
 * **SageAttention Support**: GPU-optimized attention mechanism with per-architecture kernels (Ampere, Ada, Hopper, Blackwell).
 * **Progress Bar**: Visual feedback during model loading and generation stages.
@@ -54,14 +54,14 @@ The ComfyUI-QwenVL custom node integrates the powerful Qwen-VL series of vision-
 
 ## **🚀 Installation**
 
-1. Clone this repository to your ComfyUI/custom\_nodes directory:  
+1. Clone this repository to your ComfyUI/custom\_nodes directory:
    ```
-   cd ComfyUI/custom\_nodes  
+   cd ComfyUI/custom\_nodes
    git clone https://github.com/1038lab/ComfyUI-QwenVL.git
    ```
-2. Install the required dependencies:  
+2. Install the required dependencies:
    ```
-   cd ComfyUI/custom\_nodes/ComfyUI-QwenVL  
+   cd ComfyUI/custom\_nodes/ComfyUI-QwenVL
    pip install \-r requirements.txt
    ```
 
@@ -76,14 +76,14 @@ pip install sageattention
 ## **🧭 Node Overview**
 
 ### **Transformers (HF) Nodes**
-- **QwenVL**: Quick vision-language inference (image/video + preset/custom prompts).  
-- **QwenVL (Advanced)**: Full control over sampling, device, and performance settings.  
-- **QwenVL Prompt Enhancer**: Text-only prompt enhancement (supports both Qwen3 text models and QwenVL models in text mode).  
+- **QwenVL**: Quick vision-language inference (image/video + preset/custom prompts).
+- **QwenVL (Advanced)**: Full control over sampling, device, and performance settings.
+- **QwenVL Prompt Enhancer**: Text-only prompt enhancement (supports both Qwen3 text models and QwenVL models in text mode).
 
 ### **GGUF (llama.cpp) Nodes**
-- **QwenVL (GGUF)**: GGUF vision-language inference.  
-- **QwenVL (GGUF Advanced)**: Extended GGUF controls (context, GPU layers, etc.).  
-- **QwenVL Prompt Enhancer (GGUF)**: GGUF text-only prompt enhancement.  
+- **QwenVL (GGUF)**: GGUF vision-language inference.
+- **QwenVL (GGUF Advanced)**: Extended GGUF controls (context, GPU layers, etc.).
+- **QwenVL Prompt Enhancer (GGUF)**: GGUF text-only prompt enhancement.
 
 ## **🧩 GGUF Nodes (llama.cpp backend)**
 
@@ -91,16 +91,16 @@ This repo includes **GGUF** nodes powered by `llama-cpp-python` (separate from t
 
 - **Nodes**: `QwenVL (GGUF)`, `QwenVL (GGUF Advanced)`, `QwenVL Prompt Enhancer (GGUF)`
 - **Model folder** (default): `ComfyUI/models/llm/GGUF/` (configurable via `gguf_models.json`)
-- **Vision requirement**: install a vision-capable `llama-cpp-python` wheel that provides `Qwen3VLChatHandler` / `Qwen25VLChatHandler`  
+- **Vision requirement**: install a vision-capable `llama-cpp-python` wheel that provides `Qwen3VLChatHandler` / `Qwen25VLChatHandler`
   See [docs/LLAMA_CPP_PYTHON_VISION_INSTALL.md](docs/LLAMA_CPP_PYTHON_VISION_INSTALL.md)
 
 ## **🗂️ Config Files**
 
-- **HF models**: `hf_models.json`  
-  - `hf_vl_models`: vision-language models (used by QwenVL nodes).  
-  - `hf_text_models`: text-only models (used by Prompt Enhancer).  
-- **GGUF models**: `gguf_models.json`  
-- **System prompts**: `AILab_System_Prompts.json` (includes both VL prompts and prompt-enhancer styles).  
+- **HF models**: `hf_models.json`
+  - `hf_vl_models`: vision-language models (used by QwenVL nodes).
+  - `hf_text_models`: text-only models (used by Prompt Enhancer).
+- **GGUF models**: `gguf_models.json`
+- **System prompts**: `AILab_System_Prompts.json` (includes both VL prompts and prompt-enhancer styles).
 
 ## **📥 Download Models**
 
@@ -148,10 +148,10 @@ The models will be automatically downloaded on first use. If you prefer to downl
 
 ### **Basic Usage**
 
-1. Add the **"QwenVL"** node from the 🧪AILab/QwenVL category.  
-2. Select the **model\_name** you wish to use.  
-3. Connect an image or video (image sequence) source to the node.  
-4. Write your prompt using the preset or custom field.  
+1. Add the **"QwenVL"** node from the 🧪AILab/QwenVL category.
+2. Select the **model\_name** you wish to use.
+3. Connect an image or video (image sequence) source to the node.
+4. Write your prompt using the preset or custom field.
 5. Run the workflow.
 
 ### **Advanced Usage**
@@ -230,18 +230,18 @@ This node utilizes the Qwen-VL series of models, developed by the Qwen Team at A
 
 ### **✅ Completed (v1.0.0)**
 
-* ✅ Support for Qwen3-VL and Qwen2.5-VL models.  
-* ✅ Automatic model downloading and management.  
-* ✅ On-the-fly 4-bit, 8-bit, and FP16 quantization.  
-* ✅ Hardware compatibility checks for FP8 models.  
+* ✅ Support for Qwen3-VL and Qwen2.5-VL models.
+* ✅ Automatic model downloading and management.
+* ✅ On-the-fly 4-bit, 8-bit, and FP16 quantization.
+* ✅ Hardware compatibility checks for FP8 models.
 * ✅ Image and Video (frame sequence) input support.
 
 
 ## **🙏 Credits**
 
-* **Qwen Team**: [Alibaba Cloud](https://github.com/QwenLM) \- For developing and open-sourcing the powerful Qwen-VL models.  
-* **ComfyUI**: [comfyanonymous](https://github.com/comfyanonymous/ComfyUI) \- For the incredible and extensible ComfyUI platform.  
-* **llama-cpp-python**: [JamePeng/llama-cpp-python](https://github.com/JamePeng/llama-cpp-python) \- GGUF backend with vision support used by the GGUF nodes.  
+* **Qwen Team**: [Alibaba Cloud](https://github.com/QwenLM) \- For developing and open-sourcing the powerful Qwen-VL models.
+* **ComfyUI**: [comfyanonymous](https://github.com/comfyanonymous/ComfyUI) \- For the incredible and extensible ComfyUI platform.
+* **llama-cpp-python**: [JamePeng/llama-cpp-python](https://github.com/JamePeng/llama-cpp-python) \- GGUF backend with vision support used by the GGUF nodes.
 * **SageAttention**: [SageAttention](https://github.com/thu-ml/SageAttention) \- Efficient attention implementation with GPU-optimized kernels.
 * **ComfyUI Integration**: [1038lab](https://github.com/1038lab) \- Developer of this custom node.
 

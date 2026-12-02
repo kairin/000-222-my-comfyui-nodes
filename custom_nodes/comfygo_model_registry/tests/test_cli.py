@@ -79,9 +79,11 @@ print(
     return json.loads(last_line)
 
 
-from custom_nodes.comfygo_model_registry import cli  # noqa: E402
-from custom_nodes.comfygo_model_registry import compat_views  # noqa: E402
-from custom_nodes.comfygo_model_registry import scanner  # noqa: E402
+from custom_nodes.comfygo_model_registry import (
+    cli,
+    compat_views,
+    scanner,
+)
 
 
 def test_cli_filter_list(tmp_path: pathlib.Path) -> None:
@@ -156,7 +158,7 @@ def test_cli_argparse_reconcile_filter() -> None:
     parser = cli.build_parser()
     args = parser.parse_args(["reconcile", "-f", "Qwen"])
     assert args.command == "reconcile"
-    assert getattr(args, "reconcile_filter") == "Qwen"
+    assert args.reconcile_filter == "Qwen"
 
 
 def test_cli_argparse_reconcile_filter_apply() -> None:
@@ -164,7 +166,7 @@ def test_cli_argparse_reconcile_filter_apply() -> None:
     parser = cli.build_parser()
     args = parser.parse_args(["reconcile", "-f", "Qwen", "--apply"])
     assert args.command == "reconcile"
-    assert getattr(args, "reconcile_filter") == "Qwen"
+    assert args.reconcile_filter == "Qwen"
     assert args.apply is True
 
 
@@ -174,7 +176,7 @@ def test_cli_argparse_reconcile_apply_only() -> None:
     args = parser.parse_args(["reconcile", "--apply"])
     assert args.command == "reconcile"
     assert args.apply is True
-    assert getattr(args, "reconcile_filter") is None
+    assert args.reconcile_filter is None
 
 
 def test_cli_argparse_models_dir() -> None:

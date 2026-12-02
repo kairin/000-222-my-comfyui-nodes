@@ -41,7 +41,7 @@ class SplitLatents:
                     "split_index": ("INT", {"default": 0, "step": 1, "min": BIGMIN, "max": BIGMAX}),
                 },
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/latent"
 
     RETURN_TYPES = ("LATENT", "INT", "LATENT", "INT")
@@ -68,7 +68,7 @@ class SplitImages:
                     "split_index": ("INT", {"default": 0, "step": 1, "min": BIGMIN, "max": BIGMAX}),
                 },
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/image"
 
     RETURN_TYPES = ("IMAGE", "INT", "IMAGE", "INT")
@@ -90,7 +90,7 @@ class SplitMasks:
                     "split_index": ("INT", {"default": 0, "step": 1, "min": BIGMIN, "max": BIGMAX}),
                 },
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/mask"
 
     RETURN_TYPES = ("MASK", "INT", "MASK", "INT")
@@ -115,7 +115,7 @@ class MergeLatents:
                 "crop": (CropMethods.list_all,),
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/latent"
 
     RETURN_TYPES = ("LATENT", "INT",)
@@ -166,7 +166,7 @@ class MergeImages:
                 "crop": (CropMethods.list_all,),
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/image"
 
     RETURN_TYPES = ("IMAGE", "INT",)
@@ -217,7 +217,7 @@ class MergeMasks:
                 "crop": (CropMethods.list_all,),
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/mask"
 
     RETURN_TYPES = ("MASK", "INT",)
@@ -267,7 +267,7 @@ class SelectEveryNthLatent:
                     "skip_first_latents": ("INT", {"default": 0, "min": 0, "max": BIGMAX, "step": 1}),
                 },
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/latent"
 
     RETURN_TYPES = ("LATENT", "INT",)
@@ -281,7 +281,7 @@ class SelectEveryNthLatent:
             if type(val) == Tensor and len(val) == latents_len:
                 latents[key] = val[skip_first_latents::select_every_nth]
         return (latents, latents["samples"].size(0))
-    
+
 
 class SelectEveryNthImage:
     @classmethod
@@ -291,10 +291,10 @@ class SelectEveryNthImage:
                     "images": ("IMAGE",),
                     "select_every_nth": ("INT", {"default": 1, "min": 1, "max": BIGMAX, "step": 1}),
                     "skip_first_images": ("INT", {"default": 0, "min": 0, "max": BIGMAX, "step": 1}),
-                    
+
                 },
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/image"
 
     RETURN_TYPES = ("IMAGE", "INT",)
@@ -304,7 +304,7 @@ class SelectEveryNthImage:
     def select_images(self, images: Tensor, select_every_nth: int, skip_first_images: int):
         sub_images = images[skip_first_images::select_every_nth]
         return (sub_images, sub_images.size(0))
-    
+
 
 class SelectEveryNthMask:
     @classmethod
@@ -316,7 +316,7 @@ class SelectEveryNthMask:
                     "skip_first_masks": ("INT", {"default": 0, "min": 0, "max": BIGMAX, "step": 1}),
                 },
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/mask"
 
     RETURN_TYPES = ("MASK", "INT",)
@@ -336,7 +336,7 @@ class GetLatentCount:
                 "latents": ("LATENT",),
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/latent"
 
     RETURN_TYPES = ("INT",)
@@ -355,7 +355,7 @@ class GetImageCount:
                 "images": ("IMAGE",),
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/image"
 
     RETURN_TYPES = ("INT",)
@@ -364,7 +364,7 @@ class GetImageCount:
 
     def count_input(self, images: Tensor):
         return (images.size(0),)
-    
+
 
 class GetMaskCount:
     @classmethod
@@ -374,7 +374,7 @@ class GetMaskCount:
                 "mask": ("MASK",),
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/mask"
 
     RETURN_TYPES = ("INT",)
@@ -394,7 +394,7 @@ class RepeatLatents:
                 "multiply_by": ("INT", {"default": 1, "min": 1, "max": BIGMAX, "step": 1})
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/latent"
 
     RETURN_TYPES = ("LATENT", "INT",)
@@ -422,7 +422,7 @@ class RepeatImages:
                 "multiply_by": ("INT", {"default": 1, "min": 1, "max": BIGMAX, "step": 1})
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/image"
 
     RETURN_TYPES = ("IMAGE", "INT",)
@@ -446,7 +446,7 @@ class RepeatMasks:
                 "multiply_by": ("INT", {"default": 1, "min": 1, "max": BIGMAX, "step": 1})
             }
         }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/mask"
 
     RETURN_TYPES = ("MASK", "INT",)
@@ -486,7 +486,7 @@ class SelectLatents:
                     "err_if_empty": ("BOOLEAN", {"default": True}),
                 },
             }
-    
+
     DESCRIPTION = select_description
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/latent"
 
@@ -517,7 +517,7 @@ class SelectImages:
                     "err_if_empty": ("BOOLEAN", {"default": True}),
                 },
             }
-    
+
     DESCRIPTION = select_description
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/image"
 
@@ -542,7 +542,7 @@ class SelectMasks:
                     "err_if_empty": ("BOOLEAN", {"default": True}),
                 },
             }
-    
+
     DESCRIPTION = select_description
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/mask"
 

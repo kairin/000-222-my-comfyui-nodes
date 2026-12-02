@@ -613,4 +613,3 @@ def format_descriptions(nodes):
             undocumented_nodes.append(k)
     if len(undocumented_nodes) > 0:
         logger.warning('Some nodes have not been documented %s', undocumented_nodes)
-

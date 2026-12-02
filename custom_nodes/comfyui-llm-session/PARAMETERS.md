@@ -175,7 +175,7 @@ Typical values:
 Controls persistent disk cache.
 
 - LlamaDiskCache
-- off 
+- off
 
 `LlamaDiskCache` is scoped per `session_id`. Inside each session cache root, cache entries are further separated by model settings so incompatible configurations do not share the same disk cache directory.
 

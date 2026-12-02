@@ -830,7 +830,7 @@ app.registerExtension({
 							}
 							this.canvas.setDirty(true, true);
 						},
-					
+
 					},
 				);
 				options.unshift({
@@ -885,7 +885,7 @@ app.registerExtension({
 							},
 						};
 					});
-			
+
 					options.unshift({
 						content: "Getters",
 						has_submenu: true,

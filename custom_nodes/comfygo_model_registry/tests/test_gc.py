@@ -58,9 +58,9 @@ def test_dry_run_creates_no_trash(managed_folder: pathlib.Path) -> None:
     """Dry-run must never create .comfygo_trash directory."""
     model_root = managed_folder.parent
     gc.scan_model_root(model_root)
-    assert not (model_root / ".comfygo_trash").exists(), (
-        "Dry-run must not create .comfygo_trash/"
-    )
+    assert not (
+        model_root / ".comfygo_trash"
+    ).exists(), "Dry-run must not create .comfygo_trash/"
 
 
 # ── T010: dry-run with ambiguous folders ───────────────────────────
@@ -271,9 +271,9 @@ def test_invalid_descriptor_marker_is_managed_with_warning(
 # US3 — Quarantine apply tests
 # ═══════════════════════════════════════════════════════════════════
 
-import errno  # noqa: E402
-import os  # noqa: E402
-from datetime import date  # noqa: E402
+import errno
+import os
+from datetime import date
 
 
 def _make_managed(name: str, root: pathlib.Path) -> gc.ManagedFolder:
@@ -298,7 +298,7 @@ def _today_iso() -> str:
 def test_apply_quarantine_moves_folder(tmp_path: pathlib.Path) -> None:
     """-f NAME --apply moves the folder to .comfygo_trash/date/name/."""
     root = tmp_path / "models"
-    _make_managed("TestModel", root)  # noqa: F841 (var only for side effects in helper)
+    _make_managed("TestModel", root)
 
     report = gc.run_gc(root, filter_str="TestModel", apply=True)
     assert not report.errors, f"Unexpected errors: {report.errors}"
@@ -376,7 +376,7 @@ def test_apply_destination_collision_uses_suffix(
 ) -> None:
     """If trash destination exists, append -1 suffix."""
     root = tmp_path / "models"
-    _make_managed("TestModel", root)  # noqa: F841 (var only for side effects in helper)
+    _make_managed("TestModel", root)
 
     trash_date = root / ".comfygo_trash" / _today_iso()
     trash_date.mkdir(parents=True)

@@ -24,7 +24,9 @@ def parse_tasks(path: Path):
     total_x = len(re.findall(r"- \[X\] T\d+", txt))
     total_open = len(re.findall(r"- \[ \] T\d+", txt))
     phases = []
-    for m in re.finditer(r"^## Phase (\d+): (.*?)(?=\n## Phase |\Z)", txt, re.M | re.S):
+    for m in re.finditer(
+        r"^## Phase (\d+): (.*?)(?=\n## Phase |\Z)", txt, re.MULTILINE | re.DOTALL
+    ):
         pnum = int(m.group(1))
         header = m.group(2).split("\n")[0].strip()[:60]
         x = len(re.findall(r"- \[X\] T", m.group(0)))
@@ -34,14 +36,16 @@ def parse_tasks(path: Path):
         phases.append(
             {"num": pnum, "title": header, "x": x, "o": o, "total": t, "pct": pct}
         )
-    conv_mentions = len(re.findall(r"converge|Convergence|converged", txt, re.I))
-    superseded_refs = len(re.findall(r"superseded by", txt, re.I))
+    conv_mentions = len(
+        re.findall(r"converge|Convergence|converged", txt, re.IGNORECASE)
+    )
+    superseded_refs = len(re.findall(r"superseded by", txt, re.IGNORECASE))
     us_counts = {}
     for us in ["US1", "US2", "US3"]:
         ux = len(re.findall(rf"\[X\].*{us}", txt))
         uo = len(re.findall(rf"\[ \].*{us}", txt))
         us_counts[us] = {"x": ux, "o": uo}
-    high_open = re.findall(r"- \[ \] (T0\d+ .*?)(?=\n- \[ |$)", txt, re.M)[
+    high_open = re.findall(r"- \[ \] (T0\d+ .*?)(?=\n- \[ |$)", txt, re.MULTILINE)[
         :5
     ]  # sample current open
     return {

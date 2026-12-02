@@ -219,7 +219,7 @@
       "dino_model": { "name": "Модель DINO" },
       "threshold": { "name": "Порог" },
       "mask_blur": { "name": "Размытие маски" },
-      "mask_offset": { "name": "Смещение маски" },  
+      "mask_offset": { "name": "Смещение маски" },
       "invert_output": { "name": "Инвертировать вывод" },
       "background": { "name": "Фон" },
       "background_color": { "name": "Цвет фона" }
@@ -232,13 +232,13 @@
     "display_name": "SAM2Segment (RMBG)",
     "inputs": {
       "image": { "name": "Изображение" },
-      "prompt": { "name": "Подсказка" },  
+      "prompt": { "name": "Подсказка" },
       "sam_model": { "name": "Модель SAM" },
       "dino_model": { "name": "Модель DINO" },
       "threshold": { "name": "Порог" },
       "mask_blur": { "name": "Размытие маски" },
       "mask_offset": { "name": "Смещение маски" },
-      "invert_output": { "name": "Инвертировать вывод" }, 
+      "invert_output": { "name": "Инвертировать вывод" },
       "background": { "name": "Фон" },
       "background_color": { "name": "Цвет фона" }
     },
@@ -413,7 +413,7 @@
       "0": { "name": "ОБРЕЗКА" },
       "1": { "name": "ОСТАЛЬНОЕ" }
     }
-  },  
+  },
   "AILab_ImageCompare": {
     "display_name": "Сравнение изображений (RMBG) 🖼️🖼️",
     "inputs": {
@@ -502,4 +502,3 @@
     }
   }
 }
-

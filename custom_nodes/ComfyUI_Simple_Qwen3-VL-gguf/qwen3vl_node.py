@@ -46,18 +46,18 @@ class Qwen3VL_GGUF_Node:
     FUNCTION = "run"
     CATEGORY = "multimodal/Qwen"
 
-    def run(self, 
-        system_prompt, 
-        user_prompt, 
-        model_path, 
-        mmproj_path, 
-        output_max_tokens, 
-        image_max_tokens, 
-        ctx, 
-        n_batch, 
-        gpu_layers, 
-        temperature, 
-        seed, 
+    def run(self,
+        system_prompt,
+        user_prompt,
+        model_path,
+        mmproj_path,
+        output_max_tokens,
+        image_max_tokens,
+        ctx,
+        n_batch,
+        gpu_layers,
+        temperature,
+        seed,
         unload_all_models,
         top_p,
         repeat_penalty,
@@ -67,7 +67,7 @@ class Qwen3VL_GGUF_Node:
         image2=None,
         image3=None,
         script=None):
-        
+
         if unload_all_models == True:
             comfy.model_management.unload_all_models()
             comfy.model_management.soft_empty_cache(True)
@@ -82,7 +82,7 @@ class Qwen3VL_GGUF_Node:
         temp_image_paths = []
         for img_batch in input_images:
             if img_batch is None:
-                continue  
+                continue
 
             # ComfyUI передаёт изображение как тензор формы [B, H, W, C] (обычно B=1)
             if img_batch.ndim == 4:
@@ -122,7 +122,7 @@ class Qwen3VL_GGUF_Node:
                 script_name = "qwen3vl_run.py"
         else:
             script_name = script
-            
+
         # Путь к скрипту (рядом с этим файлом)
         node_dir = os.path.dirname(os.path.abspath(__file__))
         script_path = os.path.join(node_dir, script_name)
@@ -136,7 +136,7 @@ class Qwen3VL_GGUF_Node:
             "temperature": temperature,
             "gpu_layers": gpu_layers,
             "ctx": ctx,
-            "images": temp_image_paths, 
+            "images": temp_image_paths,
             "image_max_tokens": image_max_tokens,
             "n_batch": n_batch,
             "system_prompt":system_prompt,
@@ -237,7 +237,7 @@ class MasterPromptLoader:
                 "master_preset": (system_names, )
             },
             "optional": {
-                "system_prompt_opt": ("STRING", {"multiline": True, "default": "", "forceInput": True}),        
+                "system_prompt_opt": ("STRING", {"multiline": True, "default": "", "forceInput": True}),
             }
         }
 
@@ -246,7 +246,7 @@ class MasterPromptLoader:
     FUNCTION = "load_prompt"
     CATEGORY = "multimodal/Qwen"
 
-    def load_prompt(self, 
+    def load_prompt(self,
         master_preset,
         system_prompt_opt=""):
 
@@ -265,7 +265,7 @@ class MasterPromptLoaderAdvanced:
         # Загружаем system prompts и user styles
         system_prompts = load_json_section("_system_prompts")
         system_names = list(system_prompts.keys())
-        
+
         user_styles = load_json_section("_user_prompt_styles")
         style_names = ["No changes"] + list(user_styles.keys())
 
@@ -290,7 +290,7 @@ class MasterPromptLoaderAdvanced:
                 "describe_camera_settings": ("BOOLEAN", {"default": False}),      # ISO, aperture
                 "describe_shot_type": ("BOOLEAN", {"default": False}),           # cinematic shot types
                 "describe_vantage_height": ("BOOLEAN", {"default": False}),      # bird's-eye, low-angle
-                "describe_orientation": ("BOOLEAN", {"default": False}),         # portrait/landscape                
+                "describe_orientation": ("BOOLEAN", {"default": False}),         # portrait/landscape
                 "rate_aesthetic_quality": ("BOOLEAN", {"default": False, "tooltip": "Add a subjective quality rating: e.g., “low quality,” “high quality,” or “masterpiece.”"}),
                 "detect_watermark": ("BOOLEAN", {"default": False, "tooltip": "State whether a visible watermark is present in the image."}),
                 "skip_fixed_traits": ("BOOLEAN", {"default": False, "tooltip": "Avoid mentioning unchangeable attributes like ethnicity, gender, or age. Promotes ethical and flexible descriptions."}),
@@ -309,8 +309,8 @@ class MasterPromptLoaderAdvanced:
                 "describe_narrative_context_or_mood": ("BOOLEAN", {"default": False}),
                 "describe_lens_distortion_or_bokeh_quality": ("BOOLEAN", {"default": False}),
 
-                "system_prompt_opt": ("STRING", {"multiline": True, "default": "", "forceInput": True}), 
-                "user_prompt_opt": ("STRING", {"multiline": True, "default": "", "forceInput": True}),        
+                "system_prompt_opt": ("STRING", {"multiline": True, "default": "", "forceInput": True}),
+                "user_prompt_opt": ("STRING", {"multiline": True, "default": "", "forceInput": True}),
 
             }
         }
@@ -320,8 +320,8 @@ class MasterPromptLoaderAdvanced:
     FUNCTION = "load_prompt"
     CATEGORY = "multimodal/Qwen"
 
-    def load_prompt(self, 
-        master_preset, 
+    def load_prompt(self,
+        master_preset,
         style_preset,
         camera_preset,
         caption_length,
@@ -357,24 +357,24 @@ class MasterPromptLoaderAdvanced:
         system_prompt_opt="",
         user_prompt_opt=""):
 
-        # === Master === 
+        # === Master ===
 
         instructions = []
         system_prompts = load_json_section("_system_prompts")
         instructions.append(system_prompts.get(master_preset, "").strip())
 
-        # === system_prompt_opt === 
+        # === system_prompt_opt ===
         if system_prompt_opt != None:
             if system_prompt_opt.strip() != "":
                 instructions.append(system_prompt_opt.strip())
 
         system_prompt = "\n".join(instructions)
 
-        # === User === 
+        # === User ===
 
         instructions = []
 
-        # === Style === 
+        # === Style ===
         if style_preset != "No changes":
             user_styles = load_json_section("_user_prompt_styles")
             instructions.append(user_styles.get(style_preset, "").strip())
@@ -383,7 +383,7 @@ class MasterPromptLoaderAdvanced:
             camera = load_json_section("_camera_preset")
             instructions.append(camera.get(camera_preset, "").strip())
 
-        # === Length === 
+        # === Length ===
         if caption_length == "very_short":
             instructions.append("Output format: no more than 50 words.")
         elif caption_length == "short":
@@ -397,7 +397,7 @@ class MasterPromptLoaderAdvanced:
 
         # === Экстра-опции ===
         if skip_meta_phrases:
-            instructions.append("Avoid useless meta phrases like 'This image shows', 'You are looking at', or 'The image depicts'.")    
+            instructions.append("Avoid useless meta phrases like 'This image shows', 'You are looking at', or 'The image depicts'.")
 
         if describe_lighting:
             instructions.append("Include details about the lighting (type, direction, mood).")
@@ -477,7 +477,7 @@ class MasterPromptLoaderAdvanced:
         if describe_lens_distortion_or_bokeh_quality:
             instructions.append("Comment on optical qualities such as bokeh smoothness, vignetting, lens flare, or distortion (e.g., creamy bokeh, anamorphic flare, barrel distortion, sharp edge-to-edge rendering).")
 
-        # === system_prompt_opt === 
+        # === system_prompt_opt ===
         if user_prompt_opt != None:
             if user_prompt_opt.strip() != "":
                 instructions.append(user_prompt_opt.strip())
@@ -493,7 +493,7 @@ class ModelPresetLoaderAdvanced:
         # Load presets from JSON
         presets = load_json_section("_model_presets")
         preset_names = list(presets.keys()) if presets else ["None"]
-        
+
         return {
             "required": {
                 "model_preset": (preset_names, {"default": preset_names[0] if preset_names else "None"})
@@ -515,10 +515,10 @@ class ModelPresetLoaderAdvanced:
         "INT",     # pool_size
         "STRING",  # script
     )
-    
+
     RETURN_NAMES = (
         "model_path",
-        "mmproj_path", 
+        "mmproj_path",
         "output_max_tokens",
         "image_max_tokens",
         "ctx",
@@ -537,12 +537,12 @@ class ModelPresetLoaderAdvanced:
 
     def load_preset(self, model_preset):
         presets = load_json_section("_model_presets")
-        
+
         if model_preset not in presets:
             raise ValueError(f"Model preset '{model_preset}' not found in JSON")
-        
+
         preset = presets[model_preset]
-        
+
         # Extract values with defaults
         model_path = preset.get("model_path", "")
         mmproj_path = preset.get("mmproj_path", "")
@@ -557,7 +557,7 @@ class ModelPresetLoaderAdvanced:
         top_k = preset.get("top_k", 0)
         pool_size = preset.get("pool_size", 4194304)
         script = preset.get("script", "")
-        
+
         return (
             model_path,
             mmproj_path,
@@ -573,4 +573,3 @@ class ModelPresetLoaderAdvanced:
             pool_size,
             script,
         )
-

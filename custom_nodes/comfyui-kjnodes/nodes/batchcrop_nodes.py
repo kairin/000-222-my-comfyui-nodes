@@ -67,7 +67,7 @@ class BatchCropFromMask:
         )
 
     def crop(self, masks, original_images, crop_size_mult, bbox_smooth_alpha):
- 
+
         bounding_boxes = []
         cropped_images = []
 
@@ -102,7 +102,7 @@ class BatchCropFromMask:
             non_zero_indices = np.nonzero(np.array(_mask))
             min_x, max_x = np.min(non_zero_indices[1]), np.max(non_zero_indices[1])
             min_y, max_y = np.min(non_zero_indices[0]), np.max(non_zero_indices[0])
-            
+
             # Calculate center of bounding box
             center_x = np.mean(non_zero_indices[1])
             center_y = np.mean(non_zero_indices[0])
@@ -134,7 +134,7 @@ class BatchCropFromMask:
 
             # Crop the image from the bounding box
             cropped_img = img[min_y:max_y, min_x:max_x, :]
-            
+
             # Calculate the new dimensions while maintaining the aspect ratio
             new_height = min(cropped_img.shape[0], self.max_bbox_height)
             new_width = round(new_height * bbox_aspect_ratio)
@@ -150,7 +150,7 @@ class BatchCropFromMask:
             cropped_images.append(cropped_resized_img.permute(1, 2, 0))
 
         cropped_out = torch.stack(cropped_images, dim=0)
-        
+
         return (original_images, cropped_out, bounding_boxes, self.max_bbox_width, self.max_bbox_height, )
 
 class BatchUncrop:
@@ -202,18 +202,18 @@ class BatchUncrop:
 
         input_images = tensor2pil(original_images)
         crop_imgs = tensor2pil(cropped_images)
-        
+
         out_images = []
         for i in range(len(input_images)):
             img = input_images[i]
             crop = crop_imgs[i]
             bbox = bboxes[i]
-            
+
             # uncrop the image based on the bounding box
             bb_x, bb_y, bb_width, bb_height = bbox
 
             paste_region = bbox_to_region((bb_x, bb_y, bb_width, bb_height), img.size)
-            
+
             # scale factors
             scale_x = crop_rescale
             scale_y = crop_rescale
@@ -224,7 +224,7 @@ class BatchUncrop:
             # rescale the crop image to fit the paste_region
             crop = crop.resize((round(paste_region[2]-paste_region[0]), round(paste_region[3]-paste_region[1])))
             crop_img = crop.convert("RGB")
-   
+
             if border_blending > 1.0:
                 border_blending = 1.0
             elif border_blending < 0.0:
@@ -237,7 +237,7 @@ class BatchUncrop:
 
             mask_block = Image.new("L", (paste_region[2]-paste_region[0], paste_region[3]-paste_region[1]), 255)
             mask_block = inset_border(mask_block, round(blend_ratio / 2), (0), border_top, border_bottom, border_left, border_right)
-                      
+
             mask.paste(mask_block, paste_region)
             blend.paste(crop_img, paste_region)
 
@@ -304,7 +304,7 @@ class BatchCropFromMaskAdvanced:
         combined_crop_out = []
         combined_cropped_images = []
         combined_cropped_masks = []
-        
+
         def calculate_bbox(mask):
             non_zero_indices = np.nonzero(np.array(mask))
 
@@ -329,11 +329,11 @@ class BatchCropFromMaskAdvanced:
         new_max_x = min(original_images[0].shape[1], round(center_x + half_box_size))
         new_min_y = max(0, round(center_y - half_box_size))
         new_max_y = min(original_images[0].shape[0], round(center_y + half_box_size))
-        
-        combined_bounding_box.append((new_min_x, new_min_y, new_max_x - new_min_x, new_max_y - new_min_y))   
-        
+
+        combined_bounding_box.append((new_min_x, new_min_y, new_max_x - new_min_x, new_max_y - new_min_y))
+
         self.max_bbox_size = 0
-        
+
         # First, calculate the maximum bounding box size across all masks
         curr_max_bbox_size = max(calculate_bbox(tensor2pil(mask)[0])[-1] for mask in masks)
         # Smooth the changes in the bounding box size
@@ -432,7 +432,7 @@ class FilterZeroMasksAndCorrespondingImages:
                 "masks": ("MASK",),
             },
             "optional": {
-                "original_images": ("IMAGE",), 
+                "original_images": ("IMAGE",),
             },
         }
 
@@ -441,18 +441,18 @@ class FilterZeroMasksAndCorrespondingImages:
     FUNCTION = "filter"
     CATEGORY = "KJNodes/masking"
     DESCRIPTION = """
-Filter out all the empty (i.e. all zero) mask in masks  
-Also filter out all the corresponding images in original_images by indexes if provide  
-  
+Filter out all the empty (i.e. all zero) mask in masks
+Also filter out all the corresponding images in original_images by indexes if provide
+
 original_images (optional): If provided, need have same length as masks.
 """
-    
+
     def filter(self, masks, original_images=None):
         non_zero_masks = []
         non_zero_mask_images = []
         zero_mask_images = []
         zero_mask_images_indexes = []
-        
+
         masks_num = len(masks)
         also_process_images = False
         if original_images is not None:
@@ -461,7 +461,7 @@ original_images (optional): If provided, need have same length as masks.
                 also_process_images = True
             else:
                 print(f"[WARNING] ignore input: original_images, due to number of original_images ({imgs_num}) is not equal to number of masks ({masks_num})")
-        
+
         for i in range(masks_num):
             non_zero_num = np.count_nonzero(np.array(masks[i]))
             if non_zero_num > 0:
@@ -474,7 +474,7 @@ original_images (optional): If provided, need have same length as masks.
 
         non_zero_masks_out = torch.stack(non_zero_masks, dim=0)
         non_zero_mask_images_out = zero_mask_images_out = zero_mask_images_out_indexes = None
-        
+
         if also_process_images:
             non_zero_mask_images_out = torch.stack(non_zero_mask_images, dim=0)
             if len(zero_mask_images) > 0:
@@ -489,8 +489,8 @@ class InsertImageBatchByIndexes:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "images": ("IMAGE",), 
-                "images_to_insert": ("IMAGE",), 
+                "images": ("IMAGE",),
+                "images_to_insert": ("IMAGE",),
                 "insert_indexes": ("INDEXES",),
             },
         }
@@ -506,10 +506,10 @@ It inserts the images_to_insert into images according to insert_indexes
 Returns:
     images_after_insert: updated original images with origonal sequence order
 """
-    
-    def insert(self, images, images_to_insert, insert_indexes):        
+
+    def insert(self, images, images_to_insert, insert_indexes):
         images_after_insert = images
-        
+
         if images_to_insert is not None and insert_indexes is not None:
             images_to_insert_num = len(images_to_insert)
             insert_indexes_num = len(insert_indexes)
@@ -523,9 +523,9 @@ Returns:
                     else:
                         images_after_insert.append(images[i_images])
                         i_images += 1
-                        
+
                 images_after_insert = torch.stack(images_after_insert, dim=0)
-                
+
             else:
                 print(f"[WARNING] skip this node, due to number of images_to_insert ({images_to_insert_num}) is not equal to number of insert_indexes ({insert_indexes_num})")
 
@@ -539,7 +539,7 @@ class BatchUncropAdvanced:
         return {
             "required": {
                 "original_images": ("IMAGE",),
-                "cropped_images": ("IMAGE",), 
+                "cropped_images": ("IMAGE",),
                 "cropped_masks": ("MASK",),
                 "combined_crop_mask": ("MASK",),
                 "bboxes": ("BBOX",),
@@ -549,7 +549,7 @@ class BatchUncropAdvanced:
                 "use_square_mask": ("BOOLEAN", {"default": True}),
             },
             "optional": {
-                "combined_bounding_box": ("BBOX", {"default": None}),  
+                "combined_bounding_box": ("BBOX", {"default": None}),
             },
         }
 
@@ -559,7 +559,7 @@ class BatchUncropAdvanced:
 
 
     def uncrop(self, original_images, cropped_images, cropped_masks, combined_crop_mask, bboxes, border_blending, crop_rescale, use_combined_mask, use_square_mask, combined_bounding_box = None):
-        
+
         def inset_border(image, border_width=20, border_color=(0)):
             width, height = image.size
             bordered_image = Image.new(image.mode, (width, height), border_color)
@@ -586,7 +586,7 @@ class BatchUncropAdvanced:
             img = input_images[i]
             crop = crop_imgs[i]
             bbox = bboxes[i]
-            
+
             if use_combined_mask:
                 bb_x, bb_y, bb_width, bb_height = combined_bounding_box[0]
                 paste_region = bbox_to_region((bb_x, bb_y, bb_width, bb_height), img.size)
@@ -595,7 +595,7 @@ class BatchUncropAdvanced:
                 bb_x, bb_y, bb_width, bb_height = bbox
                 paste_region = bbox_to_region((bb_x, bb_y, bb_width, bb_height), img.size)
                 mask = cropped_masks[i]
-            
+
             # scale paste_region
             scale_x = scale_y = crop_rescale
             paste_region = (round(paste_region[0]*scale_x), round(paste_region[1]*scale_y), round(paste_region[2]*scale_x), round(paste_region[3]*scale_y))
@@ -627,9 +627,9 @@ class BatchUncropAdvanced:
             mask = mask.filter(ImageFilter.BoxBlur(radius=blend_ratio / 4))
             mask = mask.filter(ImageFilter.GaussianBlur(radius=blend_ratio / 4))
 
-            blend.paste(crop_img, paste_region) 
+            blend.paste(crop_img, paste_region)
             blend.putalpha(mask)
-            
+
             img = Image.alpha_composite(img.convert("RGBA"), blend)
             out_images.append(img.convert("RGB"))
 
@@ -659,7 +659,7 @@ Splits the specified bbox list at the given index into two lists.
         bboxes_b = bboxes[index:]  # Sub-list from the index to the end of bboxes
 
         return (bboxes_a, bboxes_b,)
-    
+
 class BboxToInt:
 
     @classmethod
@@ -682,7 +682,7 @@ Returns selected index from bounding box list as integers.
         x_min, y_min, width, height = bboxes[index]
         center_x = int(x_min + width / 2)
         center_y = int(y_min + height / 2)
-        
+
         return (x_min, y_min, width, height, center_x, center_y,)
 
 class BboxVisualize:

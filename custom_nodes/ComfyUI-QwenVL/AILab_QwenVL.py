@@ -284,14 +284,14 @@ def get_sage_attention_config():
 
 def resolve_attention_mode(mode, force_sdpa=False):
     """Resolve attention mode with fallback logic.
-    
+
     Args:
         mode: The requested attention mode
         force_sdpa: If True, always return SDPA (for FP8/BnB models)
     """
     if force_sdpa:
         return "sdpa"
-    
+
     if mode == "sdpa":
         return "sdpa"
     if mode == "sage":
@@ -304,7 +304,7 @@ def resolve_attention_mode(mode, force_sdpa=False):
             return "flash_attention_2"
         print("[QwenVL] Flash-Attn forced but unavailable, falling back to SDPA")
         return "sdpa"
-    
+
     # Auto mode: try sage → flash → sdpa
     if sage_attn_available():
         print("[QwenVL] Auto mode: Using SageAttention")
@@ -330,28 +330,28 @@ def set_sage_attention(model):
 
     # Try to import different attention classes for different Qwen models
     attention_classes = []
-    
+
     # Qwen2 models
     try:
         from transformers.models.qwen2.modeling_qwen2 import Qwen2Attention, apply_rotary_pos_emb as qwen2_apply_rotary
         attention_classes.append((Qwen2Attention, qwen2_apply_rotary))
     except ImportError:
         pass
-    
+
     # Qwen3 models (Qwen3-VL, etc.)
     try:
         from transformers.models.qwen3.modeling_qwen3 import Qwen3Attention, apply_rotary_pos_emb as qwen3_apply_rotary
         attention_classes.append((Qwen3Attention, qwen3_apply_rotary))
     except ImportError:
         pass
-    
+
     # Qwen3-VL specific
     try:
         from transformers.models.qwen3_vl.modeling_qwen3_vl import Qwen3VLTextAttention, apply_rotary_pos_emb as qwen3vl_apply_rotary
         attention_classes.append((Qwen3VLTextAttention, qwen3vl_apply_rotary))
     except ImportError:
         pass
-    
+
     if not attention_classes:
         print("[QwenVL] Could not import any attention classes for SageAttention patching")
         return
@@ -393,12 +393,12 @@ def set_sage_attention(model):
                 query_states = self.q_norm(query_states.view(hidden_shape)).transpose(1, 2)
             else:
                 query_states = query_states.view(hidden_shape).transpose(1, 2)
-            
+
             if hasattr(self, 'k_norm'):
                 key_states = self.k_norm(key_states.view(hidden_shape)).transpose(1, 2)
             else:
                 key_states = key_states.view(hidden_shape).transpose(1, 2)
-            
+
             value_states = value_states.view(hidden_shape).transpose(1, 2)
 
             # Apply rotary embeddings
@@ -434,7 +434,7 @@ def set_sage_attention(model):
                 attn_output = attn_output.to(original_dtype)
 
             return attn_output, None
-        
+
         return sage_attention_forward
 
     # Apply patching to all supported attention modules
@@ -515,7 +515,7 @@ def is_fp8_model(model_name: str) -> bool:
 
 def quantization_config(model_name, quantization):
     """Returns (quant_config, dtype, is_prequantized_fp8).
-    
+
     For pre-quantized FP8 models, we need special handling:
     - Don't use device_map (load directly to device)
     - Don't use flash_attention_2 (only supports fp16/bf16)
@@ -557,10 +557,10 @@ class QwenVLBase:
         self.processor = None
         self.tokenizer = None
         self.current_signature = None
-        
+
         # Force garbage collection
         gc.collect()
-        
+
         # Clear CUDA cache
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -576,59 +576,59 @@ class QwenVLBase:
         keep_model_loaded,
     ):
         quant = enforce_memory(model_name, Quantization.from_value(quant_value), self.device_info)
-        
+
         # Check if BitsAndBytes quantization is being used
         is_bnb_quantization = quant in [Quantization.Q4, Quantization.Q8]
-        
+
         # Check if this is a pre-quantized FP8 model
         is_prequantized_fp8 = is_fp8_model(model_name) or HF_ALL_MODELS.get(model_name, {}).get("quantized", False)
-        
+
         # Determine if we need to force SDPA (for FP8 or BitsAndBytes models)
         force_sdpa = is_prequantized_fp8 or is_bnb_quantization
-        
+
         # Resolve attention mode with force_sdpa flag
         attn_impl = resolve_attention_mode(attention_mode, force_sdpa=force_sdpa)
-        
+
         # Additional info messages for forced SDPA
         if force_sdpa and attention_mode in ["auto", "sage", "flash_attention_2"]:
             if is_prequantized_fp8:
                 print("[QwenVL] FP8 model detected - forcing SDPA attention")
             elif is_bnb_quantization:
                 print("[QwenVL] BitsAndBytes quantization detected - forcing SDPA attention")
-        
+
         print(f"[QwenVL] Attention backend selected: {attn_impl}")
-        
+
         device_requested = self.device_info["recommended_device"] if device_choice == "auto" else device_choice
         device = normalize_device_choice(device_requested)
         signature = (model_name, quant.value, attn_impl, device, use_compile)
-        
+
         # Check if we need to reload (model, quantization, or attention changed)
         if keep_model_loaded and self.model is not None and self.current_signature == signature:
             return
-        
+
         # Clear model and VRAM before loading new configuration
         if self.model is not None:
             print("[QwenVL] Clearing previous model from memory before loading new configuration...")
         self.clear()
         model_path = ensure_model(model_name)
         quant_config, dtype, _ = quantization_config(model_name, quant)
-        
+
         # Handle attention mode for loading
         # SageAttention requires loading with SDPA first, then patching
         actual_attn_impl = attn_impl
         if attn_impl == "sage":
             actual_attn_impl = "sdpa"
-        
+
         # Build load kwargs
         load_kwargs = {
             "attn_implementation": actual_attn_impl,
             "use_safetensors": True,
         }
-        
+
         if is_prequantized_fp8:
             # For pre-quantized FP8 models: load directly to device, don't use device_map
             # This prevents meta tensor issues
-            
+
             # Determine target device based on user choice and availability
             if device == "auto":
                 # Auto-select best available device
@@ -641,17 +641,17 @@ class QwenVLBase:
             else:
                 # Use user-specified device
                 target_device = device
-            
+
             # For FP8 models, we need to disable accelerate's device_map and load manually
             # to avoid meta tensor issues
             load_kwargs["device_map"] = None
             load_kwargs["torch_dtype"] = "auto"  # Let transformers detect FP8 dtype from config
-            
+
             print(f"[QwenVL] Loading FP8 model to {target_device}...")
-            
+
             # Load model on CPU first (without device_map to avoid meta tensors)
             self.model = AutoModelForVision2Seq.from_pretrained(model_path, **load_kwargs)
-            
+
             # Check if model has meta tensors and materialize them
             has_meta = any(param.device.type == "meta" for param in self.model.parameters())
             if has_meta:
@@ -664,9 +664,9 @@ class QwenVLBase:
                 try:
                     # Use HuggingFace's official sharded checkpoint loading
                     from transformers.modeling_utils import load_sharded_checkpoint
-                    
+
                     print(f"[QwenVL] Loading weights from {model_path}")
-                    
+
                     # Check if this is a sharded checkpoint
                     index_file = os.path.join(model_path, "model.safetensors.index.json")
                     if os.path.exists(index_file):
@@ -678,17 +678,17 @@ class QwenVLBase:
                         # Single-file checkpoint - use HF's standard loading
                         from transformers.modeling_utils import load_state_dict
                         from transformers.utils import SAFE_WEIGHTS_NAME, WEIGHTS_NAME
-                        
+
                         if os.path.exists(os.path.join(model_path, SAFE_WEIGHTS_NAME)):
                             state_dict_path = os.path.join(model_path, SAFE_WEIGHTS_NAME)
                         elif os.path.exists(os.path.join(model_path, WEIGHTS_NAME)):
                             state_dict_path = os.path.join(model_path, WEIGHTS_NAME)
                         else:
                             raise RuntimeError(f"Could not find model weights in {model_path}")
-                        
+
                         print(f"[QwenVL] Loading weights from {state_dict_path}")
                         state_dict = load_state_dict(state_dict_path)
-                        
+
                         # Load state dict into the model - use strict=True for FP8 models
                         # to ensure all scale factors are loaded
                         try:
@@ -706,7 +706,7 @@ class QwenVLBase:
                 except Exception as e:
                     print(f"[QwenVL] Error loading weights: {e}")
                     raise
-            
+
             # Now move to target device
             print(f"[QwenVL] Moving FP8 model to {target_device}")
             self.model = self.model.to(target_device)
@@ -717,18 +717,18 @@ class QwenVLBase:
             load_kwargs["device_map"] = device if device != "auto" else "auto"
             if dtype:
                 load_kwargs["dtype"] = dtype
-            
+
             if quant_config:
                 load_kwargs["quantization_config"] = quant_config
-            
+
             # Show appropriate attention info in loading message
             if attn_impl == "sage":
                 print(f"[QwenVL] Loading {model_name} ({quant.value}, base=sdpa, will_patch=sage)")
             else:
                 print(f"[QwenVL] Loading {model_name} ({quant.value}, attn={actual_attn_impl})")
-            
+
             self.model = AutoModelForVision2Seq.from_pretrained(model_path, **load_kwargs).eval()
-        
+
         # Apply SageAttention patching if selected
         if attn_impl == "sage":
             try:
@@ -736,7 +736,7 @@ class QwenVLBase:
                 print("[QwenVL] SageAttention enabled")
             except Exception as exc:
                 print(f"[QwenVL] SageAttention patching failed: {exc}")
-        
+
         self.model.config.use_cache = True
         if hasattr(self.model, "generation_config"):
             self.model.generation_config.use_cache = True
@@ -817,14 +817,14 @@ class QwenVLBase:
     def run(self, model_name, quantization, preset_prompt, custom_prompt, image, video, frame_count, max_tokens, temperature, top_p, num_beams, repetition_penalty, seed, keep_model_loaded, attention_mode, use_torch_compile, device):
         # Create progress bar with 3 stages: setup, model loading, generation
         pbar = ProgressBar(3)
-        
+
         torch.manual_seed(seed)
         prompt = SYSTEM_PROMPTS.get(preset_prompt, preset_prompt)
         if custom_prompt and custom_prompt.strip():
             prompt = custom_prompt.strip()
-        
+
         pbar.update_absolute(1, 3, None)
-        
+
         self.load_model(
             model_name,
             quantization,
@@ -833,9 +833,9 @@ class QwenVLBase:
             device,
             keep_model_loaded,
         )
-        
+
         pbar.update_absolute(2, 3, None)
-        
+
         try:
             text = self.generate(
                 prompt,
@@ -848,9 +848,9 @@ class QwenVLBase:
                 num_beams,
                 repetition_penalty,
             )
-            
+
             pbar.update_absolute(3, 3, None)
-            
+
             return (text,)
         finally:
             if not keep_model_loaded:

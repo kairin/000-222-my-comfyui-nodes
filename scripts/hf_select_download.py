@@ -12,9 +12,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 
 class CliError(Exception):
@@ -80,7 +80,7 @@ def _redact_token(value: str, token: str) -> str:
     return _BEARER_HEADER_RE.sub(r"\1Bearer [REDACTED_TOKEN]", redacted)
 
 
-def _resolve_directory_arg(value: str) -> Optional[Path]:
+def _resolve_directory_arg(value: str) -> Path | None:
     if not value:
         return None
 
@@ -93,7 +93,7 @@ def _resolve_directory_arg(value: str) -> Optional[Path]:
     return None
 
 
-def _prompt_repo() -> Optional[str]:
+def _prompt_repo() -> str | None:
     if not sys.stdin.isatty():
         return None
     try:
@@ -127,7 +127,7 @@ def _read_token() -> str:
     return ""
 
 
-def _fetch_civitai(model_name: str, token: str) -> Optional[Dict[str, Any]]:
+def _fetch_civitai(model_name: str, token: str) -> dict[str, Any] | None:
     if not token or not model_name:
         return None
     query = urllib.parse.quote(model_name)
@@ -151,7 +151,7 @@ def _fetch_civitai(model_name: str, token: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _hf_env(token: str) -> Dict[str, str]:
+def _hf_env(token: str) -> dict[str, str]:
     env = os.environ.copy()
     if token:
         env["HF_TOKEN"] = token
@@ -167,7 +167,7 @@ def _build_hf_request(url: str, token: str, start: int = 0) -> urllib.request.Re
     return urllib.request.Request(url, headers=headers)
 
 
-def _resolve_models_root(models_root: Optional[str]) -> Optional[Path]:
+def _resolve_models_root(models_root: str | None) -> Path | None:
     if models_root:
         return Path(models_root).expanduser().resolve()
 
@@ -202,9 +202,9 @@ def _default_package_name(repo: str, revision: str) -> str:
 
 
 def _split_args_file_patterns(
-    raw_patterns: Optional[List[str]],
-) -> Dict[str, List[str]]:
-    patterns: Dict[str, List[str]] = {}
+    raw_patterns: list[str] | None,
+) -> dict[str, list[str]]:
+    patterns: dict[str, list[str]] = {}
     if not raw_patterns:
         return patterns
 
@@ -222,7 +222,7 @@ def _split_args_file_patterns(
                 f"Invalid --category-mapping value '{raw}'. Both path and categories are required"
             )
 
-        normalized: List[str] = []
+        normalized: list[str] = []
         for cat in category_values:
             if (
                 "/" in cat
@@ -237,7 +237,7 @@ def _split_args_file_patterns(
     return patterns
 
 
-def _infer_categories(file_path: str, overrides: Dict[str, List[str]]) -> List[str]:
+def _infer_categories(file_path: str, overrides: dict[str, list[str]]) -> list[str]:
     for pattern, categories in overrides.items():
         if fnmatch.fnmatch(file_path, pattern):
             return list(categories)
@@ -263,7 +263,7 @@ def _infer_categories(file_path: str, overrides: Dict[str, List[str]]) -> List[s
     return ["checkpoints"]
 
 
-def _infer_kind(files: List[str], kind_override: Optional[str]) -> str:
+def _infer_kind(files: list[str], kind_override: str | None) -> str:
     if kind_override:
         return kind_override
 
@@ -302,7 +302,7 @@ def _safe_component_name(file_path: str) -> str:
 
 def _local_file_status(
     output_dir: Path, file_path: str, remote_size: int
-) -> Tuple[str, int]:
+) -> tuple[str, int]:
     local_path = output_dir / file_path
     if not local_path.exists():
         return "missing", 0
@@ -337,9 +337,9 @@ def _status_text(status: str, local_size: int, remote_size: int) -> str:
 
 
 def _enrich_with_local_state(
-    rows: List[Dict[str, Any]],
+    rows: list[dict[str, Any]],
     output_dir: Path,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     enriched = []
     for entry in rows:
         remote_size = int(entry.get("size", 0))
@@ -354,9 +354,9 @@ def _enrich_with_local_state(
 def _to_output_location(
     repo: str,
     revision: str,
-    output_dir: Optional[str],
-    models_root: Optional[str],
-    package_name: Optional[str],
+    output_dir: str | None,
+    models_root: str | None,
+    package_name: str | None,
 ) -> tuple[Path, bool, str]:
     if output_dir:
         return Path(output_dir).expanduser().resolve(), False, Path(output_dir).name
@@ -375,7 +375,7 @@ def _to_output_location(
     return package_path, True, name
 
 
-def _read_json_file(path: Path, *, description: str) -> Dict[str, Any]:
+def _read_json_file(path: Path, *, description: str) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
@@ -391,7 +391,7 @@ def _read_json_file(path: Path, *, description: str) -> Dict[str, Any]:
 
 def _read_package_state(
     package_dir: Path,
-) -> tuple[Optional[str], Optional[str], Optional[str]]:
+) -> tuple[str | None, str | None, str | None]:
     """Return inferred (repo, revision, package_name) from local package metadata."""
     package_dir = package_dir.resolve()
 
@@ -436,7 +436,7 @@ def _read_package_state(
 
 def _fetch_hf_tree(
     repo: str, revision: str, token: str, recursive: bool
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     endpoint = (
         f"https://huggingface.co/api/models/{urllib.parse.quote(repo, safe='/')}/tree/"
         f"{urllib.parse.quote(revision, safe='')}"
@@ -473,7 +473,7 @@ def _fetch_hf_tree(
     ]
 
 
-def _extract_file_size(file_entry: Dict[str, Any]) -> int:
+def _extract_file_size(file_entry: dict[str, Any]) -> int:
     size = file_entry.get("size")
     if not isinstance(size, int):
         size = 0
@@ -488,10 +488,10 @@ def _extract_file_size(file_entry: Dict[str, Any]) -> int:
 
 
 def _filter_files(
-    files: List[Dict[str, Any]],
-    includes: Optional[List[str]],
-    excludes: Optional[List[str]],
-) -> List[Dict[str, Any]]:
+    files: list[dict[str, Any]],
+    includes: list[str] | None,
+    excludes: list[str] | None,
+) -> list[dict[str, Any]]:
     result = []
     for file_entry in files:
         path = file_entry.get("path")
@@ -510,7 +510,7 @@ def _filter_files(
     return result
 
 
-def _resolve_selection(text: str, max_index: int) -> List[int]:
+def _resolve_selection(text: str, max_index: int) -> list[int]:
     text = (text or "").strip().lower()
     if text in ("", "a", "all"):
         return list(range(1, max_index + 1))
@@ -587,7 +587,7 @@ def _download_with_urllib(
     if existing == remote_size and remote_size > 0:
         print(f"skip: {file_path} already complete")
         return existing
-    if existing > remote_size and remote_size > 0:
+    if existing > remote_size > 0:
         print(f"warning: local file is larger than remote for {file_path}, restarting")
         dest.unlink(missing_ok=True)
         existing = 0
@@ -655,17 +655,17 @@ def _build_descriptor_payload(
     repo: str,
     revision: str,
     package_name: str,
-    selected_files: List[Dict[str, Any]],
-    kind_override: Optional[str],
+    selected_files: list[dict[str, Any]],
+    kind_override: str | None,
     note: str,
-    category_overrides: Dict[str, List[str]],
+    category_overrides: dict[str, list[str]],
     use_descriptor: bool,
-    civitai: Optional[Dict[str, Any]] = None,
-) -> Optional[Dict[str, Any]]:
+    civitai: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
     if not use_descriptor:
         return None
 
-    components: Dict[str, Dict[str, Any]] = {}
+    components: dict[str, dict[str, Any]] = {}
     components_seen: set[str] = set()
 
     for entry in selected_files:
@@ -695,7 +695,7 @@ def _build_descriptor_payload(
         kind_override=kind_override,
     )
 
-    descriptor: Dict[str, Any] = {
+    descriptor: dict[str, Any] = {
         "schema": "comfygo.model.v1",
         "name": package_name,
         "kind": kind,
@@ -718,7 +718,7 @@ def _build_descriptor_payload(
     return descriptor
 
 
-def _write_json(path: Path, data: Dict[str, Any]) -> None:
+def _write_json(path: Path, data: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(data, indent=2, sort_keys=False) + "\n", encoding="utf-8"
@@ -746,8 +746,8 @@ def _is_model_package_dir(package_dir: Path) -> bool:
     return False
 
 
-def _list_local_package_files(package_dir: Path) -> List[Dict[str, Any]]:
-    rows: List[Dict[str, Any]] = []
+def _list_local_package_files(package_dir: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
     for path in sorted(package_dir.rglob("*")):
         if not path.is_file():
             continue
@@ -884,8 +884,8 @@ def _write_metadata(
     revision: str,
     package_name: str,
     package_dir: Path,
-    selected: List[Dict[str, Any]],
-    downloaded_paths: Dict[str, int],
+    selected: list[dict[str, Any]],
+    downloaded_paths: dict[str, int],
 ) -> None:
     payload = {
         "schema": "comfygo.download.v1",
@@ -906,14 +906,14 @@ def _write_metadata(
             }
             for item in selected
         ],
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     _write_json(path, payload)
 
 
 def _build_file_rows(
-    raw_files: List[Dict[str, Any]], skip_dotfiles: bool
-) -> List[Dict[str, Any]]:
+    raw_files: list[dict[str, Any]], skip_dotfiles: bool
+) -> list[dict[str, Any]]:
     rows = []
     for entry in raw_files:
         path = entry.get("path", "")
@@ -1274,9 +1274,9 @@ def main() -> int:
             print("No files selected.")
             return 0
 
-    print("")
+    print()
 
-    downloaded_sizes: Dict[str, int] = {}
+    downloaded_sizes: dict[str, int] = {}
 
     try:
         for item in selected:

@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import pathlib
-from typing import Optional
 
-from . import models
-from . import descriptor
+from . import descriptor, models
 
 # ComfyUI category folder names that must be skipped as model roots.
 _RESERVED_CATEGORY_FOLDERS: set[str] = {
@@ -43,7 +41,7 @@ _RESERVED_CATEGORY_FOLDERS: set[str] = {
 
 def scan_models(
     models_dir: pathlib.Path,
-    extra_roots: Optional[list[pathlib.Path]] = None,
+    extra_roots: list[pathlib.Path] | None = None,
 ) -> list[models.ModelPackage]:
     """Scan the model root and return all detected model packages.
 

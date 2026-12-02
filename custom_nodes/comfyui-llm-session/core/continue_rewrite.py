@@ -52,4 +52,3 @@ def rewrite_continue_prompt(
         detected_language=detected_lang,
         rewritten=True,
     )
-

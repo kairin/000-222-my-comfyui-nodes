@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import pathlib
 import shutil
-from typing import Optional
 
 from . import models
 
@@ -40,7 +39,7 @@ def view_path_for(
 def create_view(
     models_dir: pathlib.Path,
     view: models.CompatibilityView,
-) -> Optional[pathlib.Path]:
+) -> pathlib.Path | None:
     """Create a single compatibility symlink.
 
     Returns the symlink path on success, None if creation was skipped due to

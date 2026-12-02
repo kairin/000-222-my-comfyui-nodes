@@ -6,7 +6,6 @@ import json
 import pathlib
 import tempfile
 
-
 from custom_nodes.comfygo_model_registry import descriptor
 
 

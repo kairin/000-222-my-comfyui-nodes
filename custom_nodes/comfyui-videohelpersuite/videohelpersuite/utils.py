@@ -169,13 +169,13 @@ def requeue_workflow_unchecked():
     """Requeues the current workflow without checking for multiple requeues"""
     currently_running = prompt_queue.currently_running
     value = next(iter(currently_running.values()))
-    
+
     # Handle both old (5 values) and new (6 values) ComfyUI versions
     if len(value) == 6:
         (_, prompt_id, prompt, extra_data, outputs_to_execute, _) = value
     else:
         (_, prompt_id, prompt, extra_data, outputs_to_execute) = value
-    
+
     #Ensure batch_managers are marked stale
     prompt = prompt.copy()
     for uid in prompt:
@@ -196,15 +196,15 @@ requeue_guard = [None, 0, 0, {}]
 def requeue_workflow(requeue_required=(-1,True)):
     assert(len(prompt_queue.currently_running) == 1)
     global requeue_guard
-    
+
     value = next(iter(prompt_queue.currently_running.values()))
-    
+
     # Handle both old (5 values) and new (6 values) ComfyUI versions
     if len(value) == 6:
         (run_number, _, prompt, extra_data, outputs_to_execute, _) = value
     else:
         (run_number, _, prompt, extra_data, outputs_to_execute) = value
-    
+
     if requeue_guard[0] != run_number:
         #Calculate a count of how many outputs are managed by a batch manager
         managed_outputs=0

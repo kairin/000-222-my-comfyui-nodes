@@ -201,37 +201,37 @@ def refine_foreground(image_bchw, masks_b1hw):
     b, c, h, w = image_bchw.shape
     if b != masks_b1hw.shape[0]:
         raise ValueError("images and masks must have the same batch size")
-    
+
     image_np = image_bchw.cpu().numpy()
     mask_np = masks_b1hw.cpu().numpy()
-    
+
     refined_fg = []
     for i in range(b):
-        mask = mask_np[i, 0]      
+        mask = mask_np[i, 0]
         thresh = 0.45
         mask_binary = (mask > thresh).astype(np.float32)
-        
+
         edge_blur = cv2.GaussianBlur(mask_binary, (3, 3), 0)
         transition_mask = np.logical_and(mask > 0.05, mask < 0.95)
-        
+
         alpha = 0.85
         mask_refined = np.where(transition_mask,
                               alpha * mask + (1-alpha) * edge_blur,
                               mask_binary)
-        
+
         edge_region = np.logical_and(mask > 0.2, mask < 0.8)
         mask_refined = np.where(edge_region,
                               mask_refined * 0.98,
                               mask_refined)
-        
+
         result = []
         for c in range(image_np.shape[1]):
             channel = image_np[i, c]
             refined = channel * mask_refined
             result.append(refined)
-            
+
         refined_fg.append(np.stack(result))
-    
+
     return torch.from_numpy(np.stack(refined_fg))
 
 class BiRefNetModel:
@@ -239,33 +239,33 @@ class BiRefNetModel:
         self.model = None
         self.current_model_version = None
         self.base_cache_dir = os.path.join(folder_paths.models_dir, "RMBG")
-    
+
     def get_cache_dir(self, model_name):
         return os.path.join(self.base_cache_dir, MODEL_CONFIG[model_name]["cache_dir"])
-    
+
     def check_model_cache(self, model_name):
         cache_dir = self.get_cache_dir(model_name)
-        
+
         if not os.path.exists(cache_dir):
             return False, "Model directory not found"
-        
+
         missing_files = []
         for filename in MODEL_CONFIG[model_name]["files"].keys():
             if not os.path.exists(os.path.join(cache_dir, filename)):
                 missing_files.append(filename)
-        
+
         if missing_files:
             return False, f"Missing model files: {', '.join(missing_files)}"
-            
+
         return True, "Model cache verified"
-    
+
     def download_model(self, model_name):
         cache_dir = self.get_cache_dir(model_name)
-        
+
         try:
             os.makedirs(cache_dir, exist_ok=True)
             print(f"Downloading {model_name} model files...")
-            
+
             for filename in MODEL_CONFIG[model_name]["files"].keys():
                 print(f"Downloading {filename}...")
                 hf_hub_download(
@@ -274,12 +274,12 @@ class BiRefNetModel:
                     local_dir=cache_dir,
                     local_dir_use_symlinks=False
                 )
-                    
+
             return True, "Model files downloaded successfully"
-            
+
         except Exception as e:
             return False, f"Error downloading model files: {str(e)}"
-    
+
     def clear_model(self):
         if self.model is not None:
             self.model.cpu()
@@ -292,14 +292,14 @@ class BiRefNetModel:
     def load_model(self, model_name):
         if self.current_model_version != model_name:
             self.clear_model()
-            
+
             cache_dir = self.get_cache_dir(model_name)
             model_filename = [k for k in MODEL_CONFIG[model_name]["files"].keys() if k.endswith('.py') and k != "BiRefNet_config.py"][0]
             model_path = os.path.join(cache_dir, model_filename)
             config_path = os.path.join(cache_dir, "BiRefNet_config.py")
             weights_filename = [k for k in MODEL_CONFIG[model_name]["files"].keys() if k.endswith('.safetensors')][0]
             weights_path = os.path.join(cache_dir, weights_filename)
-            
+
             try:
                 # Fix relative imports in model file
                 with open(model_path, 'r', encoding='utf-8') as f:
@@ -307,65 +307,65 @@ class BiRefNetModel:
                 model_content = model_content.replace("from .BiRefNet_config", "from BiRefNet_config")
                 with open(model_path, 'w', encoding='utf-8') as f:
                     f.write(model_content)
-                
+
                 # Load config and model dynamically
                 spec = importlib.util.spec_from_file_location("BiRefNet_config", config_path)
                 config_module = importlib.util.module_from_spec(spec)
                 sys.modules["BiRefNet_config"] = config_module
                 spec.loader.exec_module(config_module)
-                
+
                 spec = importlib.util.spec_from_file_location("birefnet", model_path)
                 model_module = importlib.util.module_from_spec(spec)
                 sys.modules["birefnet"] = model_module
                 spec.loader.exec_module(model_module)
-                
+
                 # Initialize model
                 self.model = model_module.BiRefNet(config_module.BiRefNetConfig())
-                
+
                 # Load weights
                 state_dict = load_file(weights_path)
                 self.model.load_state_dict(state_dict)
-                
+
                 self.model.eval()
                 self.model.half()
                 torch.set_float32_matmul_precision('high')
                 self.model.to(device)
                 self.current_model_version = model_name
-                
+
             except Exception as e:
                 handle_model_error(f"Error loading BiRefNet model: {str(e)}")
 
     def process_image(self, image, params):
         try:
             transform_image = transforms.Compose([
-                transforms.Resize((params["process_res"], params["process_res"]), 
+                transforms.Resize((params["process_res"], params["process_res"]),
                                 interpolation=transforms.InterpolationMode.BICUBIC),
                 transforms.ToTensor(),
                 transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
             ])
-            
+
             orig_image = tensor2pil(image)
             w, h = orig_image.size
-            
+
             input_tensor = transform_image(orig_image).unsqueeze(0).to(device).half()
-            
+
             with torch.no_grad():
                 preds = self.model(input_tensor)
                 pred = preds[-1].sigmoid().cpu()
-            
+
             pred = pred[0].squeeze()
             pred_pil = transforms.ToPILImage()(pred)
             mask = pred_pil.resize((w, h), Image.BICUBIC)
-            
+
             return mask
-            
+
         except Exception as e:
             handle_model_error(f"Error in BiRefNet processing: {str(e)}")
 
 class BiRefNetRMBG:
     def __init__(self):
         self.model = BiRefNetModel()
-    
+
     @classmethod
     def INPUT_TYPES(s):
         tooltips = {

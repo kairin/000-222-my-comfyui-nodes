@@ -32,6 +32,6 @@ If applicable, add screenshots to help explain your problem.
 Add any other context about the problem here.
 
 **Constitution / Safety Nets**
-- Did you run `./scripts/verify-quality.sh` before changes? 
+- Did you run `./scripts/verify-quality.sh` before changes?
 - Is this change in the vendored repo source of truth (not live ComfyUI)?
 - Link to relevant task in specs/004-comfygo-patched-tmux/tasks.md if applicable.

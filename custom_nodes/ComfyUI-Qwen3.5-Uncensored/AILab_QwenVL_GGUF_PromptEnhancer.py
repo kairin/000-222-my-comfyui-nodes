@@ -238,7 +238,7 @@ class AILab_QwenVL_GGUF_PromptEnhancer:
 
     def clear(self):
         print(f"[QwenVL PromptEnhancer DEBUG] Starting VRAM cleanup...")
-        
+
         # Force cleanup of LLM model
         if self.llm is not None:
             try:
@@ -253,13 +253,13 @@ class AILab_QwenVL_GGUF_PromptEnhancer:
                 print(f"[QwenVL PromptEnhancer DEBUG] Error closing LLM: {e}")
             finally:
                 self.llm = None
-        
+
         # Clear signature
         self.current_signature = None
-        
+
         # Aggressive garbage collection
         gc.collect()
-        
+
         # Force CUDA cache cleanup multiple times
         if torch.cuda.is_available():
             print(f"[QwenVL PromptEnhancer DEBUG] Clearing CUDA cache...")
@@ -396,7 +396,7 @@ class AILab_QwenVL_GGUF_PromptEnhancer:
         # Force aggressive cleanup before loading new model (especially for same model conflicts)
         print(f"[QwenVL PromptEnhancer DEBUG] Forcing cleanup before model loading...")
         self.clear()
-        
+
         # Additional wait for CUDA cleanup
         if torch.cuda.is_available():
             torch.cuda.synchronize()
@@ -516,7 +516,7 @@ class AILab_QwenVL_GGUF_PromptEnhancer:
         keep_last_prompt,
     ):
         global LAST_SAVED_PROMPT
-        
+
         # Simple keep last prompt logic
         if keep_last_prompt:  # Keep last prompt enabled
             print(f"[QwenVL PromptEnhancer GGUF] Keep last prompt enabled - using last saved prompt")
@@ -526,10 +526,10 @@ class AILab_QwenVL_GGUF_PromptEnhancer:
             else:
                 print(f"[QwenVL PromptEnhancer GGUF] No previous prompt found, returning empty")
                 return ("",)
-        
+
         # Always generate when keep last prompt is disabled
         print(f"[QwenVL PromptEnhancer GGUF] Keep last prompt disabled - generating new prompt")
-        
+
         # Generate cache key with all inputs including seed
         cache_prompt = "\n\n".join(
             part for part in (
@@ -585,7 +585,7 @@ class AILab_QwenVL_GGUF_PromptEnhancer:
             final = clean_model_output(translated, OutputCleanConfig(mode="prompt")) or translated.strip()
         else:
             final = clean_model_output(enhanced, OutputCleanConfig(mode="prompt")) or enhanced.strip()
-        
+
         # Cache the generated text
         PROMPT_CACHE[cache_key] = {
             "text": final,
@@ -597,14 +597,14 @@ class AILab_QwenVL_GGUF_PromptEnhancer:
             "video_hash": None   # PromptEnhancer doesn't use videos
         }
         save_prompt_cache()  # Save cache to file
-        
+
         print(f"[QwenVL PromptEnhancer GGUF] Cached new prompt for seed {seed}: {cache_key[:8]}...")
-        
+
         try:
             # Save the generated prompt for future bypass mode
             LAST_SAVED_PROMPT = final
             print(f"[QwenVL PromptEnhancer GGUF] Saved prompt for bypass mode: {final[:50]}...")
-            
+
             return (final,)
         finally:
             if not keep_model_loaded:

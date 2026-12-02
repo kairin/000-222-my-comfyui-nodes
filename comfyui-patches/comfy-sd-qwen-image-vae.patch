@@ -3,9 +3,9 @@ index d9b1c055..a2fe4d11 100644
 --- a/comfy/sd.py
 +++ b/comfy/sd.py
 @@ -86,6 +86,34 @@ import comfy.latent_formats
- 
+
  import comfy.ldm.flux.redux
- 
+
 +try:
 +    from diffusers import AutoencoderKLQwenImage
 +except Exception:

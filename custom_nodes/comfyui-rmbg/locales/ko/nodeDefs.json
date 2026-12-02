@@ -245,7 +245,7 @@
     "outputs": {
       "2": { "name": "마스크 이미지" }
     }
-  },  
+  },
   "AILab_Preview": {
     "display_name": "이미지/마스크 미리보기 (RMBG) 🖼️🎭",
     "inputs": {

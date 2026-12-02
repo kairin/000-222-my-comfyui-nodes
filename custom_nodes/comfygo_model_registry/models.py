@@ -6,7 +6,6 @@ import dataclasses
 import enum
 import pathlib
 import re
-from typing import Optional
 
 # Segment names that are unsafe for filesystem path construction.
 _SEGMENT_DENY_RE = re.compile(r"[/\\]|(?:^|/)\.\.(?:$|$|[/\\])|^~")
@@ -48,8 +47,8 @@ class ModelSource:
     """Origin metadata for a model package."""
 
     type: str  # huggingface, civitai, local, or other
-    repo: Optional[str] = None
-    version: Optional[str] = None
+    repo: str | None = None
+    version: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -67,9 +66,9 @@ class Descriptor:
     schema_: str
     name: str
     kind: str
-    source: Optional[ModelSource] = None
+    source: ModelSource | None = None
     components: dict[str, ComponentDescriptor] = dataclasses.field(default_factory=dict)
-    notes: Optional[str] = None
+    notes: str | None = None
     workflows: list[str] = dataclasses.field(default_factory=list)
     preview_images: list[str] = dataclasses.field(default_factory=list)
     documentation: list[str] = dataclasses.field(default_factory=list)
@@ -109,9 +108,9 @@ class ModelPackage:
     name: str
     path: pathlib.Path
     kind: ModelKind = ModelKind.OTHER
-    source: Optional[ModelSource] = None
+    source: ModelSource | None = None
     components: list[Component] = dataclasses.field(default_factory=list)
-    descriptor: Optional[Descriptor] = None
+    descriptor: Descriptor | None = None
     detection_method: DetectionMethod = DetectionMethod.UNKNOWN
 
     @property

@@ -13,7 +13,7 @@ class VAEDecodeBatched:
                 "per_batch": ("INT", {"default": 16, "min": 1})
                 }
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/batched nodes"
 
     RETURN_TYPES = ("IMAGE",)
@@ -37,7 +37,7 @@ class VAEEncodeBatched:
                 "per_batch": ("INT", {"default": 16, "min": 1})
                 }
             }
-    
+
     CATEGORY = "Video Helper Suite 🎥🅥🅗🅢/batched nodes"
 
     RETURN_TYPES = ("LATENT",)

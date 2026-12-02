@@ -92,37 +92,37 @@ class BaseModelLoader:
         self.model = None
         self.current_model_version = None
         self.base_cache_dir = os.path.join(folder_paths.models_dir, "RMBG")
-    
+
     def get_cache_dir(self, model_name):
         cache_path = os.path.join(self.base_cache_dir, AVAILABLE_MODELS[model_name]["cache_dir"])
         os.makedirs(cache_path, exist_ok=True)
         return cache_path
-    
+
     def check_model_cache(self, model_name):
         model_info = AVAILABLE_MODELS[model_name]
         cache_dir = self.get_cache_dir(model_name)
-        
+
         if not os.path.exists(cache_dir):
             return False, "Model directory not found"
-        
+
         missing_files = []
         for filename in model_info["files"].keys():
             if not os.path.exists(os.path.join(cache_dir, model_info["files"][filename])):
                 missing_files.append(filename)
-        
+
         if missing_files:
             return False, f"Missing model files: {', '.join(missing_files)}"
-            
+
         return True, "Model cache verified"
-    
+
     def download_model(self, model_name):
         model_info = AVAILABLE_MODELS[model_name]
         cache_dir = self.get_cache_dir(model_name)
-        
+
         try:
             os.makedirs(cache_dir, exist_ok=True)
             print(f"Downloading {model_name} model files...")
-            
+
             for filename in model_info["files"].keys():
                 print(f"Downloading {filename}...")
                 hf_hub_download(
@@ -130,12 +130,12 @@ class BaseModelLoader:
                     filename=filename,
                     local_dir=cache_dir
                 )
-                    
+
             return True, "Model files downloaded successfully"
-            
+
         except Exception as e:
             return False, f"Error downloading model files: {str(e)}"
-    
+
     def clear_model(self):
         if self.model is not None:
             self.model.cpu()
@@ -151,7 +151,7 @@ class BaseModelLoader:
 class RMBGModel(BaseModelLoader):
     def __init__(self):
         super().__init__()
-        
+
     def load_model(self, model_name):
         if self.current_model_version != model_name:
             self.clear_model()
@@ -238,7 +238,7 @@ class RMBGModel(BaseModelLoader):
             torch.set_float32_matmul_precision('high')
             self.model.to(device)
             self.current_model_version = model_name
-            
+
     def process_image(self, images, model_name, params):
         try:
             self.load_model(model_name)
@@ -263,7 +263,7 @@ class RMBGModel(BaseModelLoader):
 
             with torch.no_grad():
                 outputs = self.model(input_batch)
-                
+
                 if isinstance(outputs, list) and len(outputs) > 0:
                     results = outputs[-1].sigmoid().cpu()
                 elif isinstance(outputs, dict) and 'logits' in outputs:
@@ -281,9 +281,9 @@ class RMBGModel(BaseModelLoader):
                                     break
                     except:
                         handle_model_error("Unable to recognize model output format")
-                
+
                 masks = []
-                
+
                 for i, (result, (orig_w, orig_h)) in enumerate(zip(results, original_sizes)):
                     result = result.squeeze()
                     result = result * (1 + (1 - params["sensitivity"]))
@@ -292,7 +292,7 @@ class RMBGModel(BaseModelLoader):
                     result = F.interpolate(result.unsqueeze(0).unsqueeze(0),
                                          size=(orig_h, orig_w),
                                          mode='bilinear').squeeze()
-                    
+
                     masks.append(tensor2pil(result))
 
                 return masks
@@ -303,156 +303,156 @@ class RMBGModel(BaseModelLoader):
 class InspyrenetModel(BaseModelLoader):
     def __init__(self):
         super().__init__()
-        
+
     def load_model(self, model_name):
         if self.current_model_version != model_name:
             self.clear_model()
-            
+
             try:
                 import transparent_background
                 self.model = transparent_background.Remover()
                 self.current_model_version = model_name
             except Exception as e:
                 handle_model_error(f"Failed to initialize transparent_background: {str(e)}")
-    
+
     def process_image(self, image, model_name, params):
         try:
             self.load_model(model_name)
-            
+
             orig_image = tensor2pil(image)
             w, h = orig_image.size
-            
+
             aspect_ratio = h / w
             new_w = params["process_res"]
             new_h = int(params["process_res"] * aspect_ratio)
             resized_image = orig_image.resize((new_w, new_h), Image.LANCZOS)
-            
+
             foreground = self.model.process(resized_image, type='rgba')
             foreground = foreground.resize((w, h), Image.LANCZOS)
             mask = foreground.split()[-1]
-            
+
             return mask
-            
+
         except Exception as e:
             handle_model_error(f"Error in Inspyrenet processing: {str(e)}")
 
 class BENModel(BaseModelLoader):
     def __init__(self):
         super().__init__()
-        
+
     def load_model(self, model_name):
         if self.current_model_version != model_name:
             self.clear_model()
-            
+
             cache_dir = self.get_cache_dir(model_name)
             model_path = os.path.join(cache_dir, "model.py")
             module_name = f"custom_ben_model_{hash(model_path)}"
-            
+
             spec = importlib.util.spec_from_file_location(module_name, model_path)
             ben_module = importlib.util.module_from_spec(spec)
             sys.modules[module_name] = ben_module
             spec.loader.exec_module(ben_module)
-            
+
             model_weights_path = os.path.join(cache_dir, "BEN_Base.pth")
             self.model = ben_module.BEN_Base()
             self.model.loadcheckpoints(model_weights_path)
-            
+
             self.model.eval()
             for param in self.model.parameters():
                 param.requires_grad = False
-            
+
             torch.set_float32_matmul_precision('high')
             self.model.to(device)
             self.current_model_version = model_name
-    
+
     def process_image(self, image, model_name, params):
         try:
             self.load_model(model_name)
-            
+
             orig_image = tensor2pil(image)
             w, h = orig_image.size
-            
+
             aspect_ratio = h / w
             new_w = params["process_res"]
             new_h = int(params["process_res"] * aspect_ratio)
             resized_image = orig_image.resize((new_w, new_h), Image.LANCZOS)
-            
+
             processed_input = resized_image.convert("RGBA")
-            
+
             with torch.no_grad():
                 _, foreground = self.model.inference(processed_input)
-            
+
             foreground = foreground.resize((w, h), Image.LANCZOS)
             mask = foreground.split()[-1]
-            
+
             return mask
-            
+
         except Exception as e:
             handle_model_error(f"Error in BEN processing: {str(e)}")
 
 class BEN2Model(BaseModelLoader):
     def __init__(self):
         super().__init__()
-        
+
     def load_model(self, model_name):
         if self.current_model_version != model_name:
             self.clear_model()
-            
+
             try:
                 cache_dir = self.get_cache_dir(model_name)
                 model_path = os.path.join(cache_dir, "BEN2.py")
                 module_name = f"custom_ben2_model_{hash(model_path)}"
-                
+
                 spec = importlib.util.spec_from_file_location(module_name, model_path)
                 ben2_module = importlib.util.module_from_spec(spec)
                 sys.modules[module_name] = ben2_module
                 spec.loader.exec_module(ben2_module)
-                
+
                 model_weights_path = os.path.join(cache_dir, "BEN2_Base.pth")
                 self.model = ben2_module.BEN_Base()
                 self.model.loadcheckpoints(model_weights_path)
-                
+
                 self.model.eval()
                 for param in self.model.parameters():
                     param.requires_grad = False
-                
+
                 torch.set_float32_matmul_precision('high')
                 self.model.to(device)
                 self.current_model_version = model_name
-                
+
             except Exception as e:
                 handle_model_error(f"Error loading BEN2 model: {str(e)}")
-    
+
     def process_image(self, images, model_name, params):
         try:
             self.load_model(model_name)
-            
+
             if isinstance(images, torch.Tensor):
                 if len(images.shape) == 3:
                     images = [images]
                 else:
                     images = [img for img in images]
-            
+
             batch_size = 3
             all_masks = []
-            
+
             for i in range(0, len(images), batch_size):
                 batch_images = images[i:i + batch_size]
                 batch_pil_images = []
                 original_sizes = []
-                
+
                 for img in batch_images:
                     orig_image = tensor2pil(img)
                     w, h = orig_image.size
                     original_sizes.append((w, h))
-                    
+
                     aspect_ratio = h / w
                     new_w = params["process_res"]
                     new_h = int(params["process_res"] * aspect_ratio)
                     resized_image = orig_image.resize((new_w, new_h), Image.LANCZOS)
                     processed_input = resized_image.convert("RGBA")
                     batch_pil_images.append(processed_input)
-                
+
                 with torch.no_grad():
                     try:
                         foregrounds = self.model.inference(batch_pil_images)
@@ -460,12 +460,12 @@ class BEN2Model(BaseModelLoader):
                             foregrounds = [foregrounds]
                     except Exception as e:
                         handle_model_error(f"Error in BEN2 inference: {str(e)}")
-                
+
                 for foreground, (orig_w, orig_h) in zip(foregrounds, original_sizes):
                     foreground = foreground.resize((orig_w, orig_h), Image.LANCZOS)
                     mask = foreground.split()[-1]
                     all_masks.append(mask)
-            
+
             if len(all_masks) == 1:
                 return all_masks[0]
             return all_masks
@@ -477,37 +477,37 @@ def refine_foreground(image_bchw, masks_b1hw):
     b, c, h, w = image_bchw.shape
     if b != masks_b1hw.shape[0]:
         raise ValueError("images and masks must have the same batch size")
-    
+
     image_np = image_bchw.cpu().numpy()
     mask_np = masks_b1hw.cpu().numpy()
-    
+
     refined_fg = []
     for i in range(b):
-        mask = mask_np[i, 0]      
+        mask = mask_np[i, 0]
         thresh = 0.45
         mask_binary = (mask > thresh).astype(np.float32)
-        
+
         edge_blur = cv2.GaussianBlur(mask_binary, (3, 3), 0)
         transition_mask = np.logical_and(mask > 0.05, mask < 0.95)
-        
+
         alpha = 0.85
         mask_refined = np.where(transition_mask,
                               alpha * mask + (1-alpha) * edge_blur,
                               mask_binary)
-        
+
         edge_region = np.logical_and(mask > 0.2, mask < 0.8)
         mask_refined = np.where(edge_region,
                               mask_refined * 0.98,
                               mask_refined)
-        
+
         result = []
         for c in range(image_np.shape[1]):
             channel = image_np[i, c]
             refined = channel * mask_refined
             result.append(refined)
-            
+
         refined_fg.append(np.stack(result))
-    
+
     return torch.from_numpy(np.stack(refined_fg))
 
 class RMBG:
@@ -518,7 +518,7 @@ class RMBG:
             "BEN": BENModel(),
             "BEN2": BEN2Model()
         }
-    
+
     @classmethod
     def INPUT_TYPES(s):
         tooltips = {
@@ -533,7 +533,7 @@ class RMBG:
             "invert_output": "Enable to invert both the image and mask output (useful for certain effects).",
             "refine_foreground": "Use Fast Foreground Colour Estimation to optimize transparent background"
         }
-        
+
         return {
             "required": {
                 "image": ("IMAGE", {"tooltip": tooltips["image"]}),
@@ -560,9 +560,9 @@ class RMBG:
         try:
             processed_images = []
             processed_masks = []
-            
+
             model_instance = self.models[model]
-            
+
             cache_status, message = model_instance.check_model_cache(model)
             if not cache_status:
                 print(f"Cache check: {message}")
@@ -571,9 +571,9 @@ class RMBG:
                 if not download_status:
                     handle_model_error(download_message)
                 print("Model files downloaded successfully")
-            
+
             model_type = AVAILABLE_MODELS[model]["type"]
-            
+
             def _process_pair(img, mask):
                 if isinstance(mask, list):
                     masks = [m.convert("L") for m in mask if isinstance(m, Image.Image)]
@@ -582,15 +582,15 @@ class RMBG:
                     mask_local = mask.convert("L")
                 else:
                     mask_local = mask
-                
+
                 mask_tensor_local = pil2tensor(mask_local)
                 mask_tensor_local = mask_tensor_local * (1 + (1 - params["sensitivity"]))
                 mask_tensor_local = torch.clamp(mask_tensor_local, 0, 1)
                 mask_img_local = tensor2pil(mask_tensor_local)
-                
+
                 if params["mask_blur"] > 0:
                     mask_img_local = mask_img_local.filter(ImageFilter.GaussianBlur(radius=params["mask_blur"]))
-                
+
                 if params["mask_offset"] != 0:
                     if params["mask_offset"] > 0:
                         for _ in range(params["mask_offset"]):
@@ -598,15 +598,15 @@ class RMBG:
                     else:
                         for _ in range(-params["mask_offset"]):
                             mask_img_local = mask_img_local.filter(ImageFilter.MinFilter(3))
-                
+
                 if params["invert_output"]:
                     mask_img_local = Image.fromarray(255 - np.array(mask_img_local))
-                
+
                 img_tensor_local = torch.from_numpy(np.array(tensor2pil(img))).permute(2, 0, 1).unsqueeze(0) / 255.0
                 mask_tensor_b1hw = torch.from_numpy(np.array(mask_img_local)).unsqueeze(0).unsqueeze(0) / 255.0
-                
+
                 orig_image_local = tensor2pil(img)
-                
+
                 if params.get("refine_foreground", False):
                     refined_fg_local = refine_foreground(img_tensor_local, mask_tensor_b1hw)
                     refined_fg_local = tensor2pil(refined_fg_local[0].permute(1, 2, 0))
@@ -616,7 +616,7 @@ class RMBG:
                     orig_rgba_local = orig_image_local.convert("RGBA")
                     r, g, b, _ = orig_rgba_local.split()
                     foreground_local = Image.merge('RGBA', (r, g, b, mask_img_local))
-                
+
                 if params["background"] == "Color":
                     def hex_to_rgba(hex_color):
                         hex_color = hex_color.lstrip('#')
@@ -635,9 +635,9 @@ class RMBG:
                     processed_images.append(pil2tensor(composite_image.convert("RGB")))
                 else:
                     processed_images.append(pil2tensor(foreground_local))
-                
+
                 processed_masks.append(pil2tensor(mask_img_local))
-            
+
             if model_type in ("rmbg", "ben2"):
                 images_list = [img for img in image]
                 chunk_size = 4
@@ -652,16 +652,16 @@ class RMBG:
                 for img in image:
                     mask = model_instance.process_image(img, model, params)
                     _process_pair(img, mask)
-            
+
             mask_images = []
             for mask_tensor in processed_masks:
                 mask_image = mask_tensor.reshape((-1, 1, mask_tensor.shape[-2], mask_tensor.shape[-1])).movedim(1, -1).expand(-1, -1, -1, 3)
                 mask_images.append(mask_image)
-            
+
             mask_image_output = torch.cat(mask_images, dim=0)
-            
+
             return (torch.cat(processed_images, dim=0), torch.cat(processed_masks, dim=0), mask_image_output)
-            
+
         except Exception as e:
             handle_model_error(f"Error in image processing: {str(e)}")
             empty_mask = torch.zeros((image.shape[0], image.shape[2], image.shape[3]))
@@ -674,4 +674,4 @@ NODE_CLASS_MAPPINGS = {
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "RMBG": "Remove Background (RMBG)"
-} 
+}

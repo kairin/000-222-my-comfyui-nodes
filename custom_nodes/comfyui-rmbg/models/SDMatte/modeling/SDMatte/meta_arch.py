@@ -26,7 +26,7 @@ AUX_INPUT_DIT = {
     "mask": "mask_coords",
     "trimap": "trimap_coords",
 }
-        
+
 class SDMatte(nn.Module):
     def __init__(
         self,
@@ -75,7 +75,7 @@ class SDMatte(nn.Module):
         self.unet.train()
         self.unet.use_attention_mask_list = use_attention_mask_list
         self.unet.use_encoder_hidden_states_list = use_encoder_hidden_states_list
-    
+
     def init_submodule(self, pretrained_model_name_or_path, load_weight):
         if load_weight:
             text_dir = _resolve_nested_dir(pretrained_model_name_or_path, "text_encoder", "config.json")

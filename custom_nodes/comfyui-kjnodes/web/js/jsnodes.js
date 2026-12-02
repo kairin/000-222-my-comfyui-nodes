@@ -64,7 +64,7 @@ app.registerExtension({
 					setupDynamicInputs(this, { type: "MASK", prefix: "mask_" });
 				}
 				break;
-			
+
 			case "FluxBlockLoraSelect":
 			case "HunyuanVideoBlockLoraSelect":
 			case "Wan21BlockLoraSelect":
@@ -79,7 +79,7 @@ app.registerExtension({
 								const type = match[1];
 								const indicesPart = match[2];
 								const value = parseFloat(match[3]);
-			
+
 								let targetWidgets = [];
 								if (type === 's') {
 									targetWidgets = this.widgets.filter(widget => widget.name.includes("single"));
@@ -88,7 +88,7 @@ app.registerExtension({
 								} else {
 									targetWidgets = this.widgets; // No type specified, all widgets
 								}
-			
+
 								if (indicesPart) {
 									const indices = indicesPart.split(',').flatMap(part => {
 										if (part.includes('-')) {
@@ -97,7 +97,7 @@ app.registerExtension({
 										}
 										return Number(part);
 									});
-			
+
 									for (const index of indices) {
 										if (index < targetWidgets.length) {
 											targetWidgets[index].value = value;
@@ -130,7 +130,7 @@ app.registerExtension({
 				nodeType.prototype.onConnectInput = function (targetSlot, type, output, originNode, originSlot) {
 					const v = onGetMaskSizeConnectInput? onGetMaskSizeConnectInput.apply(this, arguments): undefined
 					this.outputs[1]["label"] = "width"
-					this.outputs[2]["label"] = "height" 
+					this.outputs[2]["label"] = "height"
 					this.outputs[3]["label"] = "count"
 					return v;
 				}
@@ -139,12 +139,12 @@ app.registerExtension({
 					const r = onGetMaskSizeExecuted? onGetMaskSizeExecuted.apply(this,arguments): undefined
 					let values = message["text"].toString().split('x').map(Number);
 					this.outputs[1]["label"] = values[1] + " width"
-					this.outputs[2]["label"] = values[2] + " height" 
-					this.outputs[3]["label"] = values[0] + " count" 
+					this.outputs[2]["label"] = values[2] + " height"
+					this.outputs[3]["label"] = values[0] + " count"
 					return r
 				}
 				break;
-			
+
 			case "GetImageSizeAndCount":
 				const onGetImageSizeConnectInput = nodeType.prototype.onConnectInput;
 				nodeType.prototype.onConnectInput = function (targetSlot, type, output, originNode, originSlot) {
@@ -152,7 +152,7 @@ app.registerExtension({
 					const v = onGetImageSizeConnectInput? onGetImageSizeConnectInput.apply(this, arguments): undefined
 					//console.log(this)
 					this.outputs[1]["label"] = "width"
-					this.outputs[2]["label"] = "height" 
+					this.outputs[2]["label"] = "height"
 					this.outputs[3]["label"] = "count"
 					return v;
 				}
@@ -164,8 +164,8 @@ app.registerExtension({
 					let values = message["text"].toString().split('x').map(Number);
 					console.log(values)
 					this.outputs[1]["label"] = values[1] + " width"
-					this.outputs[2]["label"] = values[2] + " height" 
-					this.outputs[3]["label"] = values[0] + " count" 
+					this.outputs[2]["label"] = values[2] + " height"
+					this.outputs[3]["label"] = values[0] + " count"
 					return r
 				}
 				break;
@@ -177,9 +177,9 @@ app.registerExtension({
 					const v = onGetLatentConnectInput? onGetLatentConnectInput.apply(this, arguments): undefined
 					//console.log(this)
 					this.outputs[1]["label"] = "batch_size"
-					this.outputs[2]["label"] = "channels" 
-					this.outputs[3]["label"] = "frames" 
-					this.outputs[4]["label"] = "height" 
+					this.outputs[2]["label"] = "channels"
+					this.outputs[3]["label"] = "frames"
+					this.outputs[4]["label"] = "height"
 					this.outputs[5]["label"] = "width"
 					return v;
 				}
@@ -191,10 +191,10 @@ app.registerExtension({
 					let values = message["text"].toString().split('x').map(Number);
 					console.log(values)
 					this.outputs[1]["label"] = values[0] + " batch"
-					this.outputs[2]["label"] = values[1] + " channels" 
-					this.outputs[3]["label"] = values[2] + " frames" 
-					this.outputs[4]["label"] = values[3] + " height" 
-					this.outputs[5]["label"] = values[4] + " width" 
+					this.outputs[2]["label"] = values[1] + " channels"
+					this.outputs[3]["label"] = values[2] + " frames"
+					this.outputs[4]["label"] = values[3] + " height"
+					this.outputs[5]["label"] = values[4] + " width"
 					return r
 				}
 				break;
@@ -220,7 +220,7 @@ app.registerExtension({
 				nodeType.prototype.onConnectInput = function (targetSlot, type, output, originNode, originSlot) {
 					const v = onVRAM_DebugConnectInput? onVRAM_DebugConnectInput.apply(this, arguments): undefined
 					this.outputs[3]["label"] = "freemem_before"
-					this.outputs[4]["label"] = "freemem_after" 
+					this.outputs[4]["label"] = "freemem_after"
 					return v;
 				}
 				const onVRAM_DebugExecuted = nodeType.prototype.onAfterExecuteNode;
@@ -228,7 +228,7 @@ app.registerExtension({
 					const r = onVRAM_DebugExecuted? onVRAM_DebugExecuted.apply(this,arguments): undefined
 					let values = message["text"].toString().split('x');
 					this.outputs[3]["label"] = values[0] + "   freemem_before"
-					this.outputs[4]["label"] = values[1] + "      freemem_after" 
+					this.outputs[4]["label"] = values[1] + "      freemem_after"
 					return r
 				}
 				break;
@@ -251,7 +251,7 @@ app.registerExtension({
     				let endRangeHz;
 					let smoothingFactor = 0.5;
 					let smoothedSoundLevel = 0;
-				
+
 					// Function to update the widget value in real-time
 					const updateWidgetValueInRealTime = () => {
 						// Ensure analyser and dataArray are defined before using them
@@ -266,7 +266,7 @@ app.registerExtension({
 							if (smoothingFactorWidget) smoothingFactor = smoothingFactorWidget.value;
 
 							// Calculate frequency bin width (frequency resolution)
-							const frequencyBinWidth = audioContext.sampleRate / analyser.fftSize;	
+							const frequencyBinWidth = audioContext.sampleRate / analyser.fftSize;
 							// Convert the widget values from Hz to indices
 							const startRangeIndex = Math.floor(startRangeHz / frequencyBinWidth);
 							const endRangeIndex = Math.floor(endRangeHz / frequencyBinWidth);
@@ -282,7 +282,7 @@ app.registerExtension({
 							};
 							// Calculate the average levels for each frequency range
 							const soundLevel = calculateAverage(startRangeIndex, endRangeIndex);
-							
+
 							// Update the widget values
 
 							const lowLevelWidget = this.widgets.find(w => w.name === "sound_level");
@@ -291,7 +291,7 @@ app.registerExtension({
 							animationFrameId = requestAnimationFrame(updateWidgetValueInRealTime);
 						}
 					};
-				
+
 					// Function to start capturing audio from the microphone
 					const startMicrophoneCapture = () => {
 						// Only create the audio context and analyser once
@@ -305,11 +305,11 @@ app.registerExtension({
 							// Get the range values from widgets (assumed to be in Hz)
 							const lowRangeWidget = this.widgets.find(w => w.name === "low_range_hz");
 							if (lowRangeWidget) startRangeHz = lowRangeWidget.value;
-				
+
 							const midRangeWidget = this.widgets.find(w => w.name === "mid_range_hz");
 							if (midRangeWidget) endRangeHz = midRangeWidget.value;
 						}
-						
+
 						navigator.mediaDevices.getUserMedia({ audio: true }).then(stream => {
 							microphoneStream = stream;
 							const microphone = audioContext.createMediaStreamSource(stream);
@@ -319,7 +319,7 @@ app.registerExtension({
 							console.error('Access to microphone was denied or an error occurred:', error);
 						});
 					};
-				
+
 					// Function to stop capturing audio from the microphone
 					const stopMicrophoneCapture = () => {
 						if (animationFrameId) {
@@ -334,10 +334,10 @@ app.registerExtension({
 							audioContext = null;
 						}
 					};
-				
+
 					// Add start button
 					this.addWidget("button", "Start mic capture", null, startMicrophoneCapture);
-				
+
 					// Add stop button
 					this.addWidget("button", "Stop mic capture", null, stopMicrophoneCapture);
 				};
@@ -358,8 +358,8 @@ app.registerExtension({
 				return r;
 			};
 			break;
-			
-		}	
-		
+
+		}
+
 	},
 });

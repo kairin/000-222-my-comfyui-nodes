@@ -7,13 +7,13 @@ python convert.py --src E:\models\unet\flux1-dev.safetensors
 ```
 Make sure `gguf>=0.13.0` is installed for this step. Optionally, specify the output gguf file with the `--dst` arg.
 
-> [!NOTE]  
+> [!NOTE]
 > Do not use the diffusers UNET format for flux, it won't work, use the default/reference checkpoint key format. This is due to q/k/v being merged into one qkv key.
 > You can convert it by loading it in ComfyUI and saving it using the built-in "ModelSave" node.
 
-> [!WARNING] 
+> [!WARNING]
 > For hunyuan video/wan 2.1, you will see a warning about 5D tensors. This means the script will save a **non functional** model to disk first, that you can quantize. I recommend saving these in a separate `raw` folder to avoid confusion.
-> 
+>
 > After quantization, you will have to run `fix_5d_tensor.py` manually to add back the missing key that was saved by the conversion code.
 
 ## Quantizing using custom llama.cpp
@@ -81,7 +81,7 @@ llama.cpp\build\bin\Debug\llama-quantize.exe E:\models\unet\flux1-dev-BF16.gguf 
 
 You can extract the patch again with `git diff src\llama.cpp > lcpp.patch` if you wish to change something and contribute back.
 
-> [!WARNING] 
+> [!WARNING]
 > For hunyuan video/wan 2.1, you will have to run `fix_5d_tensor.py` after the quantization step is done.
 >
 > Example usage:  `fix_5d_tensors.py --src E:\models\video\raw\wan2.1-t2v-1.3b-Q8_0.gguf --dst E:\models\video\wan2.1-t2v-1.3b-Q8_0.gguf`

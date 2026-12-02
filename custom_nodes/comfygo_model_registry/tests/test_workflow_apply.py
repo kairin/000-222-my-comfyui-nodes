@@ -9,7 +9,6 @@ import pytest
 
 from custom_nodes.comfygo_model_registry import workflow_apply as wa
 
-
 SAMPLE = {
     "1": {
         "class_type": "VAELoader",
