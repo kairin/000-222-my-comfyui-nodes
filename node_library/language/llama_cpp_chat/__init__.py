@@ -15,6 +15,7 @@ from comfy_api.latest import ui
 from comfy_execution.graph import ExecutionBlocker
 from nodes import SaveImage
 from server import PromptServer
+from .ideogram_encode import LlamaCppIdeogramEncode
 from .generation_metadata import build_metadata, write_png_text
 
 
@@ -292,3 +293,6 @@ class LlamaCppBenchmarkReport(comfy_io.ComfyNode):
 
 NODE_CLASS_MAPPINGS = {"LlamaCppChat": LlamaCppChat, "LlamaCppBenchmarkReport": LlamaCppBenchmarkReport, "LlamaCppModelTiming": LlamaCppModelTiming, "LlamaCppBenchmarkControl": LlamaCppBenchmarkControl, "LlamaCppSelectPrompt": LlamaCppSelectPrompt, "LlamaCppKreaRowPrompt": LlamaCppKreaRowPrompt, "LlamaCppImageNames": LlamaCppImageNames, "LlamaCppSaveImage": LlamaCppSaveImage}
 NODE_DISPLAY_NAME_MAPPINGS = {"LlamaCppChat": "llama.cpp Chat (Model Select)", "LlamaCppBenchmarkReport": "llama.cpp Benchmark Report", "LlamaCppModelTiming": "llama.cpp Model Timing", "LlamaCppBenchmarkControl": "llama.cpp Benchmark Control", "LlamaCppSelectPrompt": "Choose llama.cpp Response for Krea", "LlamaCppKreaRowPrompt": "Krea Prompt for Benchmark Row", "LlamaCppImageNames": "Krea Image Names by Model", "LlamaCppSaveImage": "Save Image with llama.cpp Metadata"}
+
+NODE_CLASS_MAPPINGS["LlamaCppIdeogramEncode"] = LlamaCppIdeogramEncode
+NODE_DISPLAY_NAME_MAPPINGS["LlamaCppIdeogramEncode"] = "llama.cpp Ideogram 4.6 Encode"

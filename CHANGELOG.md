@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 Ideogram 4.6 conditioning
+
+- Add a llama.cpp encoder node, a pinned server patch and offline numerical checks. Spark deployment and image validation remain pending.
+
 ## 2026-12-13 Optional CLI image generation
 
 - Add an opt-in image generator, workflow example and tests. Refresh Spec Kit integration files.

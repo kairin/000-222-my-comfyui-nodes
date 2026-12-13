@@ -1,0 +1,436 @@
+diff --git a/src/models/qwen3vl.cpp b/src/models/qwen3vl.cpp
+--- a/src/models/qwen3vl.cpp
++++ b/src/models/qwen3vl.cpp
+@@ -84,6 +84,8 @@
+
+     ggml_tensor * inp_out_ids = build_inp_out_ids();
+
++    const bool extract_last = (size_t) n_layer < cparams.embeddings_layer_inp.size() && cparams.embeddings_layer_inp[n_layer];
++
+     for (int il = 0; il < n_layer; ++il) {
+         res->t_layer_inp[il] = inpL;
+
+@@ -120,7 +122,7 @@
+                     Qcur, Kcur, Vcur, nullptr, nullptr, nullptr, 1.0f/sqrtf(float(n_embd_head)), il);
+         }
+
+-        if (il == n_layer - 1 && inp_out_ids) {
++        if (il == n_layer - 1 && inp_out_ids && !extract_last) {
+             cur   = ggml_get_rows(ctx0,   cur, inp_out_ids);
+             inpSA = ggml_get_rows(ctx0, inpSA, inp_out_ids);
+         }
+@@ -159,6 +161,13 @@
+
+     cur = inpL;
+
++    if (extract_last) {
++        res->t_layer_inp[n_layer] = cur;
++        if (inp_out_ids) {
++            cur = ggml_get_rows(ctx0, cur, inp_out_ids);
++        }
++    }
++
+     cur = build_norm(cur,
+             model.output_norm, NULL,
+             LLM_NORM_RMS, -1);
+diff --git a/tools/server/ideogram-encode.h b/tools/server/ideogram-encode.h
+new file mode 100644
+--- /dev/null
++++ b/tools/server/ideogram-encode.h
+@@ -0,0 +1,191 @@
++#pragma once
++
++#include "llama.h"
++
++#include <array>
++#include <cstdint>
++#include <cstring>
++#include <limits>
++#include <memory>
++#include <stdexcept>
++#include <string>
++#include <string_view>
++#include <vector>
++
++// Encode a sequence of token IDs into raw little-endian float32 tap-layer
++// inputs [13, T, 4096] (tap-major, row-major per tap) for Ideogram 4.6 using
++// an isolated fresh context on an already-loaded Qwen3-VL 8B model.
++//
++// Throws std::invalid_argument on validation failure (null model, wrong
++// architecture or dimensions, out-of-range token count or token IDs).
++// Throws std::runtime_error on context/batch allocation or decode failure.
++inline std::string ideogram_encode(
++        const llama_model * model,
++        const std::vector<llama_token> & tokens) {
++    static_assert(sizeof(float) == 4, "float must be 32-bit");
++    static_assert(std::numeric_limits<float>::is_iec559, "float must be IEEE 754");
++
++    constexpr std::array<uint32_t, 13> k_tap_layers = {
++        1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34, 36
++    };
++    constexpr int32_t k_expected_n_layer = 36;
++    constexpr int32_t k_expected_n_embd  = 4096;
++    constexpr size_t  k_max_tokens       = 512;
++
++    if (model == nullptr) {
++        throw std::invalid_argument("ideogram_encode: model is null");
++    }
++
++    char arch_buf[64] = {};
++    const int32_t arch_len = llama_model_meta_val_str(model, "general.architecture", arch_buf, sizeof(arch_buf));
++    if (arch_len <= 0 || std::string_view(arch_buf) != "qwen3vl") {
++        throw std::invalid_argument("ideogram_encode: model architecture must be qwen3vl");
++    }
++
++    if (!llama_model_has_decoder(model)) {
++        throw std::invalid_argument("ideogram_encode: model must have a decoder");
++    }
++
++    const int32_t n_layer = llama_model_n_layer(model);
++    if (n_layer != k_expected_n_layer) {
++        throw std::invalid_argument(
++            "ideogram_encode: expected " + std::to_string(k_expected_n_layer) +
++            " layers, got " + std::to_string(n_layer));
++    }
++
++    const int32_t n_embd = llama_model_n_embd(model);
++    if (n_embd != k_expected_n_embd) {
++        throw std::invalid_argument(
++            "ideogram_encode: expected n_embd=" + std::to_string(k_expected_n_embd) +
++            ", got " + std::to_string(n_embd));
++    }
++
++    if (tokens.empty() || tokens.size() > k_max_tokens) {
++        throw std::invalid_argument(
++            "ideogram_encode: token count must be in 1.." + std::to_string(k_max_tokens) +
++            ", got " + std::to_string(tokens.size()));
++    }
++
++    const int32_t n_ctx_train = llama_model_n_ctx_train(model);
++    if (n_ctx_train > 0 && tokens.size() > static_cast<size_t>(n_ctx_train)) {
++        throw std::invalid_argument(
++            "ideogram_encode: token count exceeds model n_ctx_train");
++    }
++
++    const llama_vocab * vocab = llama_model_get_vocab(model);
++    if (vocab == nullptr) {
++        throw std::invalid_argument("ideogram_encode: model has no vocabulary");
++    }
++
++    const int32_t n_vocab = llama_vocab_n_tokens(vocab);
++    if (n_vocab <= 0) {
++        throw std::invalid_argument("ideogram_encode: invalid vocabulary size");
++    }
++
++    for (size_t i = 0; i < tokens.size(); ++i) {
++        const llama_token tok = tokens[i];
++        if (tok < 0 || tok >= n_vocab) {
++            throw std::invalid_argument(
++                "ideogram_encode: token ID out of range at index " + std::to_string(i));
++        }
++    }
++
++    const uint32_t n_tokens = static_cast<uint32_t>(tokens.size());
++
++    llama_context_params cparams = llama_context_default_params();
++    cparams.n_ctx         = n_tokens;
++    cparams.n_batch       = n_tokens;
++    cparams.n_ubatch      = n_tokens;
++    cparams.n_seq_max     = 1;
++    cparams.n_outputs_max = 1;
++    cparams.embeddings    = false;
++    cparams.no_perf       = true;
++
++    struct ctx_deleter {
++        void operator()(llama_context * p) const noexcept {
++            if (p != nullptr) {
++                llama_free(p);
++            }
++        }
++    };
++    std::unique_ptr<llama_context, ctx_deleter> ctx(
++        llama_init_from_model(const_cast<llama_model *>(model), cparams));
++    if (!ctx) {
++        throw std::runtime_error("ideogram_encode: failed to create isolated llama_context");
++    }
++
++    llama_set_embeddings_layer_inp_dev(ctx.get(), false);
++    for (const uint32_t lid : k_tap_layers) {
++        llama_set_embeddings_layer_inp(ctx.get(), lid, true);
++    }
++
++    struct batch_deleter {
++        void operator()(llama_batch_ext * p) const noexcept {
++            if (p != nullptr) {
++                llama_batch_ext_free(p);
++            }
++        }
++    };
++    std::unique_ptr<llama_batch_ext, batch_deleter> batch(llama_batch_ext_init(ctx.get()));
++    if (!batch) {
++        throw std::runtime_error("ideogram_encode: failed to initialize llama_batch_ext");
++    }
++
++    for (size_t i = 0; i < tokens.size(); ++i) {
++        const int32_t idx = llama_batch_ext_add_token(batch.get(), 0, tokens[i]);
++        if (idx < 0) {
++            throw std::invalid_argument(
++                "ideogram_encode: failed to add token to batch at index " + std::to_string(i));
++        }
++        const llama_pos pos = static_cast<llama_pos>(i);
++        if (!llama_batch_ext_set_pos(batch.get(), idx, &pos)) {
++            throw std::runtime_error("ideogram_encode: failed to set token position");
++        }
++        // The graph keeps every pre-norm row. Only the final token needs logits.
++        if (!llama_batch_ext_set_output_logits(batch.get(), idx, i + 1 == tokens.size())) {
++            throw std::runtime_error("ideogram_encode: failed to mark token output");
++        }
++    }
++
++    const int32_t rc = llama_process(ctx.get(), LLAMA_PROCESS_TYPE_DECODE, batch.get());
++    if (rc != 0) {
++        throw std::runtime_error(
++            "ideogram_encode: llama_process failed with code " + std::to_string(rc));
++    }
++
++    const size_t tap_floats = static_cast<size_t>(n_tokens) * static_cast<size_t>(k_expected_n_embd);
++    const size_t tap_bytes  = tap_floats * sizeof(float);
++    const size_t total_bytes = k_tap_layers.size() * tap_bytes;
++
++    std::string out(total_bytes, '\0');
++    char * dst = out.data();
++
++    for (size_t t_idx = 0; t_idx < k_tap_layers.size(); ++t_idx) {
++        const float * src = llama_get_embeddings_layer_inp(ctx.get(), k_tap_layers[t_idx]);
++        if (src == nullptr) {
++            throw std::runtime_error(
++                "ideogram_encode: null layer input buffer for layer " +
++                std::to_string(k_tap_layers[t_idx]));
++        }
++
++#if defined(__BYTE_ORDER__) && defined(__ORDER_LITTLE_ENDIAN__) && (__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
++        std::memcpy(dst + t_idx * tap_bytes, src, tap_bytes);
++#elif defined(_WIN32)
++        std::memcpy(dst + t_idx * tap_bytes, src, tap_bytes);
++#else
++        char * tap_dst = dst + t_idx * tap_bytes;
++        for (size_t j = 0; j < tap_floats; ++j) {
++            uint32_t bits = 0;
++            std::memcpy(&bits, src + j, sizeof(bits));
++            const uint32_t le_bits =
++                ((bits & 0x000000FFu) << 24) |
++                ((bits & 0x0000FF00u) << 8)  |
++                ((bits & 0x00FF0000u) >> 8)  |
++                ((bits & 0xFF000000u) >> 24);
++            std::memcpy(tap_dst + j * sizeof(uint32_t), &le_bits, sizeof(uint32_t));
++        }
++#endif
++    }
++
++    return out;
++}
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1,4 +1,5 @@
+ #include "server-context.h"
++#include "ideogram-encode.h"
+ #include <atomic>
+ #include <thread>
+ #include "base64.hpp"
+@@ -3157,6 +3158,24 @@
+             case SERVER_TASK_TYPE_NEXT_RESPONSE:
+                 {
+                     // do nothing
++                } break;
++            case SERVER_TASK_TYPE_IDEOGRAM:
++                {
++                    // Run on the model thread, never during a yielded chat decode.
++                    try {
++                        if (!model_tgt || !ctx_tgt || task.ideogram_tokens.size() > llama_n_batch(ctx_tgt) ||
++                            (int) task.ideogram_tokens.size() > n_ctx_slot()) {
++                            throw std::invalid_argument("context limit");
++                        }
++                        auto result = std::make_unique<server_task_result_ideogram>();
++                        result->id = task.id;
++                        result->bytes = ideogram_encode(model_tgt, task.ideogram_tokens);
++                        queue_results.send(std::move(result));
++                    } catch (const std::invalid_argument &) {
++                        send_error(task, "unsupported Ideogram model or token sequence", ERROR_TYPE_INVALID_REQUEST);
++                    } catch (const std::exception &) {
++                        send_error(task, "Ideogram encoding failed", ERROR_TYPE_SERVER);
++                    }
+                 } break;
+             case SERVER_TASK_TYPE_METRICS:
+                 {
+@@ -6482,6 +6501,36 @@
+         return res;
+     };
+
++    this->post_ideogram = [this](const server_http_req & req) {
++        auto res = create_response();
++        const auto body = json::parse(req.body);
++        const auto name = body.at("model").get<std::string>();
++        if (name != meta->model_name && !meta->model_aliases.count(name)) {
++            res->error(format_error_response("model mismatch", ERROR_TYPE_INVALID_REQUEST));
++            return res;
++        }
++        server_task task(SERVER_TASK_TYPE_IDEOGRAM);
++        task.id = res->rd.get_new_id();
++        task.ideogram_tokens = body.at("tokens").get<std::vector<llama_token>>();
++        res->rd.post_task(std::move(task));
++        auto result = res->rd.next(req.should_stop);
++        if (!result) {
++            return res;
++        }
++        if (result->is_error()) {
++            res->error(result->to_json());
++            return res;
++        }
++        auto * encoded = dynamic_cast<server_task_result_ideogram *>(result.get());
++        if (!encoded) {
++            res->error(format_error_response("unexpected encoding result", ERROR_TYPE_SERVER));
++            return res;
++        }
++        res->content_type = "application/octet-stream";
++        res->data = std::move(encoded->bytes);
++        return res;
++    };
++
+     this->post_embeddings = [this](const server_http_req & req) {
+         return handle_embeddings_impl(req, TASK_RESPONSE_TYPE_NONE);
+     };
+diff --git a/tools/server/server-context.h b/tools/server/server-context.h
+--- a/tools/server/server-context.h
++++ b/tools/server/server-context.h
+@@ -135,6 +135,7 @@
+     server_http_context::handler_t get_models;
+     server_http_context::handler_t post_tokenize;
+     server_http_context::handler_t post_detokenize;
++    server_http_context::handler_t post_ideogram;
+     server_http_context::handler_t post_embeddings;
+     server_http_context::handler_t post_embeddings_oai;
+     server_http_context::handler_t post_rerank;
+diff --git a/tools/server/server-http.cpp b/tools/server/server-http.cpp
+--- a/tools/server/server-http.cpp
++++ b/tools/server/server-http.cpp
+@@ -70,6 +70,7 @@
+
+     SRV_TRC("done request: %s %s %s %d\n", req.method.c_str(), req.path.c_str(), req.remote_addr.c_str(), res.status);
+
++    if (req.path.find("/ideogram/encode") != std::string::npos) { return; }
+     SRV_DBG("request:  %s\n", req.body.c_str());
+     SRV_DBG("response: %s\n", res.body.c_str());
+ }
+diff --git a/tools/server/server-task.h b/tools/server/server-task.h
+--- a/tools/server/server-task.h
++++ b/tools/server/server-task.h
+@@ -24,6 +24,7 @@
+     SERVER_TASK_TYPE_CANCEL,
+     SERVER_TASK_TYPE_CONTROL,
+     SERVER_TASK_TYPE_NEXT_RESPONSE,
++    SERVER_TASK_TYPE_IDEOGRAM,
+     SERVER_TASK_TYPE_METRICS,
+     SERVER_TASK_TYPE_SLOT_GET,
+     SERVER_TASK_TYPE_SLOT_SAVE,
+@@ -200,6 +201,8 @@
+         std::string filepath;
+     };
+     slot_action slot_action;
++
++    std::vector<llama_token> ideogram_tokens;
+
+     // used by SERVER_TASK_TYPE_METRICS
+     bool metrics_reset_bucket = false;
+@@ -616,6 +619,11 @@
+ };
+
+ // used by /metrics API
++struct server_task_result_ideogram : server_task_result {
++    std::string bytes;
++    json to_json() override { return json::object(); }
++};
++
+ struct server_task_result_metrics : server_task_result {
+     // these are immediate stats, not accumulated (server_metrics is cumulative)
+     int n_processing_slots = 0;
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -182,7 +182,49 @@
+ }
+
+ // the API of every server; a router points the handlers in routes at its proxies before calling this
+-static void server_register_routes(server_http_context & ctx_http, server_routes & routes) {
++static void server_register_routes(server_http_context & ctx_http, server_routes & routes, const common_params & params) {
++    // Apply the same strict, bounded contract before routing and inside each worker.
++    if (!params.hostnames.empty() && std::all_of(params.hostnames.begin(), params.hostnames.end(),
++            [](const std::string & h) { return h == "127.0.0.1" || h == "::1" || h == "[::1]"; })) {
++        ctx_http.post("/ideogram/encode", ex_wrapper([handler = routes.post_ideogram](const server_http_req & req) {
++            auto invalid = []() -> server_http_res_ptr {
++                auto r = std::make_unique<server_http_res>();
++                r->status = 400;
++                r->data = R"({"error":"invalid Ideogram request"})";
++                return r;
++            };
++            if (req.body.size() > 16384 || !req.files.empty()) {
++                return invalid();
++            }
++            const auto body = json::parse_no_throw(req.body);
++            if (!body.is_object() || body.size() != 3 || !body.contains("model") ||
++                !body.contains("tokens") || !body.contains("layers") || !body.at("model").is_string()) {
++                return invalid();
++            }
++            const auto model = body.at("model").get<std::string>();
++            const auto & tokens = body.at("tokens");
++            const auto & layers = body.at("layers");
++            static const int taps[] = {1,4,7,10,13,16,19,22,25,28,31,34,36};
++            if (model.empty() || model.size() > 256 || !tokens.is_array() || tokens.empty() ||
++                tokens.size() > 512 || !layers.is_array() || layers.size() != 13) {
++                return invalid();
++            }
++            size_t i = 0;
++            for (const auto & layer : layers) {
++                if (!layer.is_number_integer() || layer.get<double>() != taps[i++]) {
++                    return invalid();
++                }
++            }
++            for (const auto & token : tokens) {
++                if (!token.is_number_integer() || token.get<double>() < 0 || token.get<double>() > 2147483647) {
++                    return invalid();
++                }
++            }
++            server_http_req local = req;
++            local.params["autoload"] = "false";
++            return handler(local);
++        }));
++    }
+     ctx_http.get ("/health",                   ex_wrapper(routes.get_health)); // public endpoint (no API key check)
+     ctx_http.get ("/v1/health",                ex_wrapper(routes.get_health)); // public endpoint (no API key check)
+     ctx_http.get ("/metrics",                  ex_wrapper(routes.get_metrics));
+@@ -579,6 +621,7 @@
+     routes.post_anthropic_messages     = models_routes->proxy_post;
+     routes.post_anthropic_count_tokens = models_routes->proxy_post;
+     routes.post_infill                 = models_routes->proxy_post;
++    routes.post_ideogram              = models_routes->proxy_post;
+     routes.post_embeddings             = models_routes->proxy_post;
+     routes.post_embeddings_oai         = models_routes->proxy_post;
+     routes.post_rerank                 = models_routes->proxy_post;
+@@ -603,7 +646,7 @@
+     ctx_http.get ("/models/sse",           ex_wrapper(models_routes->get_router_models_sse));
+     ctx_http.del ("/models",               ex_wrapper(models_routes->del_router_models));
+
+-    server_register_routes(ctx_http, routes);
++    server_register_routes(ctx_http, routes, params);
+     server_register_stream_routes(ctx_http,
+         models_routes->router_stream_get,
+         models_routes->router_streams_lookup,
+@@ -712,7 +755,7 @@
+         return 1;
+     }
+
+-    server_register_routes(ctx_http, routes);
++    server_register_routes(ctx_http, routes, params);
+     server_register_stream_routes(ctx_http,
+         server_stream_make_get_handler(),
+         server_stream_make_lookup_handler(),
