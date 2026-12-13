@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import os
 import struct
 import tempfile
@@ -26,7 +27,7 @@ def basename(value):
     return value.replace("\\", "/").split("/")[-1] if isinstance(value, str) else None
 
 
-def trace(nodes, save_id=None, lookup=None):
+def trace(nodes, save_id=None, lookup=None, runtime=None):
     """Follow the saved image backwards. Never guess between multiple output paths."""
     saved = [k for k, v in nodes.items() if v.get("class_type") in SAVERS]
     if save_id is None and len(saved) == 1:
@@ -42,7 +43,80 @@ def trace(nodes, save_id=None, lookup=None):
             raise ValueError("Invalid link or cyclic workflow")
         node = nodes.get(str(value[0]), {})
         kind, args = node.get("class_type"), node.get("inputs", {})
-        if kind == "ComfySwitchNode":
+        if runtime and kind in {
+            "ComfyAndNode",
+            "ImageExists",
+            "RegexMatch",
+            "PlacementMasks",
+            "ImpactIsNotEmptySEGS",
+            "easy isMaskEmpty",
+            "LazySwitchKJ",
+            "ImpactConditionalBranch",
+            "SeedGenerator",
+            "ComfyNumberConvert",
+            "ComfySwitchNode",
+            "BranchNode",
+        }:
+            scalar = runtime(str(value[0]), value[1])
+            if type(scalar) in (bool, int, float):
+                return scalar
+        if kind == "SeedreamProviderChoice":
+            return resolve(args.get("use_comfy_balance"), depth + 1)
+        if kind in {"SeedreamProviderImage", "SeedreamProviderImageRGBA"}:
+            choice = resolve(args.get("use_comfy_balance"), depth + 1)
+            if not isinstance(choice, bool):
+                raise ValueError("Cannot resolve the active provider")
+            return resolve(
+                args.get("comfy_balance" if choice else "bypass_image"), depth + 1
+            )
+        if kind == "SeedGenerator":
+            return resolve(args["seed"], depth + 1)
+        if kind == "CustomCombo" and value[1] == 0:
+            return resolve(args["choice"], depth + 1)
+        if kind == "ClampFloat":
+            x, low, high = [
+                resolve(args[k], depth + 1) for k in ("value", "min", "max")
+            ]
+            if all(isinstance(a, (int, float)) for a in (x, low, high)):
+                return min(max(x, low), high)
+        if kind == "easy ifElse":
+            test = resolve(args["boolean"], depth + 1)
+            if isinstance(test, bool):
+                return resolve(args["on_true" if test else "on_false"], depth + 1)
+            return value
+        if kind == "ImpactConditionalBranch":
+            cond = resolve(args["cond"], depth + 1)
+            if not isinstance(cond, bool):
+                raise ValueError("Cannot resolve the active switch from this PNG")
+            return resolve(args["tt_value" if cond else "ff_value"], depth + 1)
+        if kind == "KSampler Config (rgthree)":
+            return resolve(
+                args[
+                    ("steps_total", "refiner_step", "cfg", "sampler_name", "scheduler")[
+                        value[1]
+                    ]
+                ],
+                depth + 1,
+            )
+        if kind == "ComfyNumberConvert":
+            number = resolve(args["value"], depth + 1)
+            if isinstance(number, (int, float, str)) and value[1] == 1:
+                return int(float(number))
+        if kind == "StringReplace":
+            text = resolve(args["string"], depth + 1)
+            if isinstance(text, str) and all(
+                isinstance(args.get(k), str) and len(args[k]) <= 1
+                for k in ("find", "replace")
+            ):
+                return text.replace(args["find"], args["replace"])
+        if kind == "JsonExtractString":
+            text = resolve(args["json_string"], depth + 1)
+            field = resolve(args["key"], depth + 1)
+            if isinstance(text, str) and isinstance(field, str):
+                data = json.loads(text)
+                if isinstance(data, dict) and field in data:
+                    return str(data[field])
+        if kind in {"ComfySwitchNode", "LazySwitchKJ"}:
             selected = resolve(args.get("switch"), depth + 1)
             if not isinstance(selected, bool):
                 raise ValueError("Cannot resolve the active switch from this PNG")
@@ -64,6 +138,8 @@ def trace(nodes, save_id=None, lookup=None):
             "PrimitiveBoolean",
         }:
             return resolve(args.get("value"), depth + 1)
+        if kind == "easy blocker":
+            return resolve(args["in"], depth + 1)
         if kind == "Reroute":
             return resolve(next(iter(args.values())), depth + 1)
         return value
@@ -83,10 +159,66 @@ def trace(nodes, save_id=None, lookup=None):
                 return
             link = candidates[0]
 
+    text_budget = 512
+
+    def read_text(value, depth=0):
+        nonlocal text_budget
+        text_budget -= 1
+        if text_budget < 0:
+            return None
+        if depth > 24:
+            return None
+        result = resolve(value)
+        if isinstance(result, str):
+            return result
+        if runtime and isinstance(result, list):
+            text = runtime(str(result[0]), result[1])
+            if isinstance(text, str):
+                return text
+        if isinstance(result, list):
+            source = nodes.get(str(result[0]), {})
+            inputs = source.get("inputs", {})
+            kind = source.get("class_type")
+            if kind == "PreviewAny":
+                return read_text(inputs.get("source"), depth + 1)
+            if kind == "StringConcatenate":
+                a = read_text(inputs.get("string_a"), depth + 1)
+                if a is None:
+                    return None
+                b = read_text(inputs.get("string_b"), depth + 1)
+                delimiter = inputs.get("delimiter", "")
+                if (
+                    b is not None
+                    and isinstance(delimiter, str)
+                    and len(a) + len(b) + len(delimiter) < 1000000
+                ):
+                    return a + delimiter + b
+        return None
+
     def prompt(link):
-        for _, kind, args in walk(link, ("conditioning",)):
-            if kind in {"CLIPTextEncode", "CLIPTextEncodeSDXL"}:
-                text = resolve(args.get("text", args.get("text_g")))
+        if not isinstance(link, list):
+            return ""
+        for _, kind, args in walk(
+            link, ("conditioning", "positive" if link[1] == 0 else "negative")
+        ):
+            if kind == "ConditioningZeroOut":
+                return ""
+            if kind in {
+                "CLIPTextEncode",
+                "CLIPTextEncodeSDXL",
+                "Krea2EditGroundedEncode",
+                "TextEncodeBooguEdit",
+                "TextEncodeQwenImage21",
+                "TextEncodeQwenImageEditPlus",
+                "SparkTextEncode",
+                "MOSSAnyPaintEncode",
+            }:
+                text = read_text(
+                    args.get("negative_prompt")
+                    if kind in {"TextEncodeQwenImage21", "TextEncodeBooguEdit"}
+                    and link[1] == 1
+                    else args.get("text", args.get("text_g", args.get("prompt")))
+                )
                 if isinstance(text, str):
                     return text
         warnings.append("Prompt not available as literal text")
@@ -95,9 +227,56 @@ def trace(nodes, save_id=None, lookup=None):
     passes = []
     for key, kind, args in walk(
         nodes[save_id]["inputs"]["images"],
-        ("samples", "latent_image", "image", "images", "pixels"),
+        ("samples", "latent_image", "image", "images", "pixels", "source", "image_in"),
     ):
-        if kind not in SAMPLERS:
+
+        def linked(field, args=args):
+            ref = resolve(args.get(field))
+            return nodes[str(ref[0])]["inputs"] if isinstance(ref, list) else {}
+
+        if kind == "ByteDanceSeedreamNodeV3" and not passes:
+            provider = {
+                "node": key,
+                "model": resolve(args.get("model")),
+                "positive": read_text(args.get("prompt")) or "",
+                "seed": resolve(args.get("model.seed")),
+            }
+            if not isinstance(provider["model"], str):
+                raise ValueError("Cannot resolve the provider model")
+            if type(provider["seed"]) != int or provider["seed"] < 0:
+                provider.pop("seed")
+            warnings.append(
+                "Sampler trace unavailable. Steps 0 is a compatibility marker."
+            )
+            if not provider["positive"]:
+                warnings.append("Provider prompt unavailable")
+            return {
+                "save_node": save_id,
+                "passes": [],
+                "provider": provider,
+                "warnings": warnings,
+            }
+        if kind == "SamplerCustomAdvanced":
+            guider = linked("guider")
+            schedule = linked("sigmas")
+            args = {
+                **args,
+                "positive": guider.get("positive", guider.get("conditioning")),
+                "negative": guider.get("negative"),
+                "model": guider.get("model"),
+                "cfg": guider.get("cfg"),
+                "noise_seed": linked("noise").get("noise_seed"),
+                "sampler_name": linked("sampler").get("sampler_name"),
+                "scheduler": schedule.get(
+                    "scheduler", nodes[str(args["sigmas"][0])]["class_type"]
+                ),
+                "steps": schedule.get("steps"),
+            }
+            if "denoise" in schedule:
+                args["denoise"] = schedule["denoise"]
+        elif kind == "MaskDetailerPipe":
+            args = {**linked("basic_pipe"), **args}
+        elif kind not in SAMPLERS and kind not in {"FaceDetailer", "DetailerForEach"}:
             continue
         stage = {
             "node": key,
@@ -122,7 +301,7 @@ def trace(nodes, save_id=None, lookup=None):
         ):
             if k in args:
                 v = resolve(args[k])
-                if isinstance(v, list):
+                if isinstance(v, list) or (v is None and k != "cfg"):
                     raise ValueError(f"Cannot recover linked {k} at sampler {key}")
                 stage[k] = v
         for _, loader, inputs in walk(args["model"], ("model",)):
@@ -150,10 +329,66 @@ def trace(nodes, save_id=None, lookup=None):
                         )
                 else:
                     warnings.append("Unresolved LoRA settings")
-            for field, category in (
+            if loader in {
+                "Lora Loader (LoraManager)",
+                "Power Lora Loader (rgthree)",
+                "Lora Loader Stack (rgthree)",
+            }:
+                entries = inputs.get("loras", [])
+                if isinstance(entries, dict):
+                    entries = entries.get("__value__", [])
+                if loader == "Power Lora Loader (rgthree)":
+                    entries = [
+                        v
+                        for k, v in inputs.items()
+                        if k.startswith("lora_") and isinstance(v, dict)
+                    ]
+                if loader == "Lora Loader Stack (rgthree)":
+                    entries = [
+                        {
+                            "lora": v,
+                            "strength": inputs.get("strength_" + k[5:]),
+                            "on": True,
+                        }
+                        for k, v in inputs.items()
+                        if k.startswith("lora_") and v not in ("None", None)
+                    ]
+                for entry in reversed(entries):
+                    if not isinstance(entry, dict) or not entry.get(
+                        "active", entry.get("on")
+                    ):
+                        continue
+                    name = entry.get("name", entry.get("lora"))
+                    try:
+                        weight = float(entry["strength"])
+                        clip = entry.get("clipStrength", entry.get("strengthTwo"))
+                        if clip is not None:
+                            clip = float(clip)
+                        if (
+                            not math.isfinite(weight)
+                            or (clip is not None and not math.isfinite(clip))
+                            or not basename(name)
+                        ):
+                            raise ValueError
+                    except (KeyError, TypeError, ValueError):
+                        warnings.append("Unresolved LoRA settings")
+                        continue
+                    if weight or clip:
+                        stage["loras"].append(
+                            {
+                                "file": basename(name),
+                                "weight": weight,
+                                "clip": clip,
+                                **(lookup("loras", name) if lookup else {}),
+                            }
+                        )
+            model_fields = [
                 ("ckpt_name", "checkpoints"),
                 ("unet_name", "diffusion_models"),
-            ):
+            ]
+            if loader == "GGUFLoaderKJ":
+                model_fields.append(("model_name", "diffusion_models"))
+            for field, category in model_fields:
                 name = resolve(inputs.get(field))
                 if isinstance(name, str):
                     stage["model"] = basename(name)
@@ -178,6 +413,24 @@ def trace(nodes, save_id=None, lookup=None):
 
 
 def parameters(report, size):
+    if "provider" in report:
+        info = report["provider"]
+        fields = [
+            "Steps: 0",
+            "Sampler trace: unavailable",
+            f"Size: {size[0]}x{size[1]}",
+            "Model: " + json.dumps(info["model"]),
+            "Generator: ComfyUI",
+        ]
+        if "seed" in info:
+            fields.append("Seed: " + str(info["seed"]))
+        return (
+            info["positive"]
+            + "\n\nGeneration details\nProvider model · "
+            + info["model"]
+            + "\nNegative prompt: \n"
+            + ", ".join(fields)
+        )
     base = report["passes"][0]
     lines = [base["positive"], "", "Generation details"]
     hashes, resources = {}, {}
@@ -185,7 +438,9 @@ def parameters(report, size):
         seed = stage.get("seed", stage.get("noise_seed"))
         lines.append(
             f"Pass {i} · {stage['model'] or 'unknown model'} · {stage['sampler_name']} "
-            f"· {stage['scheduler']} · {stage['steps']} steps · CFG {stage['cfg']} · seed {seed}"
+            f"· {stage['scheduler']} · {stage['steps']} steps"
+            + (f" · CFG {stage['cfg']}" if stage["cfg"] is not None else "")
+            + f" · seed {seed}"
         )
         if "denoise" in stage:
             lines[-1] += f" · denoise {stage['denoise']}"
@@ -220,12 +475,27 @@ def parameters(report, size):
                 )
             if lora.get("hash"):
                 hashes["lora:" + Path(lora["file"]).stem] = lora["hash"][:10]
+    for key, value in report.get("connected_text", {}).items():
+        if (
+            value not in lines
+            and value != base["negative"]
+            and key
+            not in (
+                "positive_prompt",
+                "negative_prompt",
+                "base_positive",
+                "base_negative",
+                "refiner_positive",
+                "refiner_negative",
+            )
+        ):
+            lines.append(key.replace("_", " ") + " · " + value)
     sampler = SAMPLER_NAMES.get(base["sampler_name"], base["sampler_name"])
     fields = [
         f"Steps: {base['steps']}",
         f"Sampler: {sampler}",
         f"Schedule type: {base['scheduler']}",
-        f"CFG scale: {base['cfg']}",
+        *([f"CFG scale: {base['cfg']}"] if base["cfg"] is not None else []),
         f"Seed: {base.get('seed', base.get('noise_seed'))}",
         f"Size: {size[0]}x{size[1]}",
     ]
@@ -256,7 +526,7 @@ def chunk(key, text):
     return struct.pack(">I", len(payload)) + body + struct.pack(">I", crc32(body))
 
 
-def export(source, output, save_id=None, lookup=None):
+def export(source, output, save_id=None, lookup=None, context=None, runtime=None):
     source, output = Path(source), Path(output)
     with source.open("rb") as stream:
         with Image.open(stream, formats=["PNG"]) as image:
@@ -266,7 +536,26 @@ def export(source, output, save_id=None, lookup=None):
             raise ValueError("PNG needs native ComfyUI prompt and workflow metadata")
         if "parameters" in meta or "spark_civitai" in meta:
             raise ValueError("PNG already contains formatted metadata")
-        report = trace(json.loads(meta["prompt"]), save_id, lookup)
+        report = trace(json.loads(meta["prompt"]), save_id, lookup, runtime)
+        if context:
+            if (
+                report["passes"]
+                and not report["passes"][-1]["positive"]
+                and context.get("generation_prompt")
+            ):
+                report["passes"][-1]["positive"] = context["generation_prompt"]
+            report["connected_text"] = {
+                k: v for k, v in context.items() if isinstance(v, str) and v
+            }
+            for i, stage in enumerate(report["passes"]):
+                prefix = "base_" if i == 0 else "refiner_"
+                if i == 0 or i == len(report["passes"]) - 1:
+                    for key in ("positive", "negative"):
+                        value = context.get(prefix + key)
+                        if i == len(report["passes"]) - 1:
+                            value = value or context.get(key + "_prompt")
+                        if isinstance(value, str) and value:
+                            stage[key] = value
         text = parameters(report, size)
         stream.seek(0)
         data = stream.read()

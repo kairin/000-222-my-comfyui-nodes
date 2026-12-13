@@ -302,38 +302,30 @@ flowchart LR
 
 ## 06  /  Provider routing
 
+Open the [Seedream 5.5 example](seedream-provider.json). Inside the subgraph,
+select the billing account on Branch. Enable the group and preview only when
+you accept the charge. Both are muted by default.
+
 ```mermaid
 flowchart LR
-  N32{"32 · Seedream Provider Choice"}:::decision
-  N33["33 · Seedream Provider Image"]:::step
-  N34["34 · Seedream Provider Image RGBA"]:::step
-  N43["43 · Spark Ark Image Generate"]:::step
-  N118[["118 · Preview Any"]]:::out
-  N161["161 · Byte Dance Seedream Node V3"]:::step
-  O0(["Out 0 · image"]):::port
-  O1(["Out 1 · image_1"]):::port
-  I0(["In 0 · reference_images"]):::port
-  I1(["In 1 · reference_image_2"]):::port
-  I2(["In 2 · prompt"]):::port
-  N32 --> N33
-  N161 --> N33
-  N43 --> N33
-  N32 --> N34
-  N161 --> N34
-  N43 --> N34
-  N33 --> O0
-  N34 --> O1
-  I0 --> N43
-  I1 --> N43
-  I2 --> N43
-  I2 --> N118
-  I2 --> N161
-  classDef step fill:#eef4ff,stroke:#4070a0,color:#122843,stroke-width:2px
-  classDef load fill:#eee6ff,stroke:#8056bd,color:#122843,stroke-width:2px
-  classDef decision fill:#fff0c4,stroke:#bd7600,color:#122843,stroke-width:2px
-  classDef out fill:#d5f5e6,stroke:#148365,color:#122843,stroke-width:2px
-  classDef port fill:#d7f2ff,stroke:#1880aa,color:#122843,stroke-width:2px
+ I[/Prompt and optional images/] --> B{Billing account}
+ B -->|Comfy credits| C[[Comfy Partner Node]]
+ B -->|Own account| D[[Direct BytePlus API]]
+ C --> E([Seedream 5.5])
+ D --> E
+ E --> F[/RGB and RGBA/]
+ classDef bill fill:#fff2cc,stroke:#ad7913
+ classDef route fill:#daf0ff,stroke:#326596
+ class B bill
+ class C,D route
 ```
+
+Branch requests only the selected provider. Connect previews and savers to
+the group outputs. A preview directly on a provider can incur a separate charge.
+There is no automatic fallback. The Comfy route uses the native Partner Node.
+The direct route requires Spark Ark Image Generate and a server-side BytePlus key.
+Both receive the same prompt and optional references. Set size and watermark
+on each provider separately. Ark variation is a cache control, not a seed.
 
 ## 07  /  Caption editor
 
