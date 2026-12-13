@@ -453,8 +453,8 @@
               580
             ],
             "size": [
-              415,
-              605
+              440,
+              620
             ],
             "flags": {},
             "order": 4,
@@ -509,11 +509,11 @@
                 "link": null
               },
               {
-                "localized_name": "variation",
-                "name": "variation",
+                "localized_name": "seed",
+                "name": "seed",
                 "type": "INT",
                 "widget": {
-                  "name": "variation"
+                  "name": "seed"
                 },
                 "link": null
               },
@@ -618,22 +618,30 @@
               }
             ],
             "widgets_values": [
-              "seedream-5-5-261028",
+              "dola-seedream-5-5-261028",
               "",
               "2K",
               "auto",
               false,
-              0,
-              "fixed"
+              42,
+              "fixed",
+              "(2K) Auto",
+              2048,
+              2048,
+              false
             ],
             "widgets_values_named": {
-              "endpoint_id": "seedream-5-5-261028",
+              "endpoint_id": "dola-seedream-5-5-261028",
               "prompt": "",
               "size": "2K",
               "background": "auto",
               "watermark": false,
-              "variation": 0,
-              "control_after_generate": "fixed"
+              "seed": 42,
+              "control_after_generate": "fixed",
+              "size_preset": "(2K) Auto",
+              "width": 2048,
+              "height": 2048,
+              "send_seed": false
             },
             "shape": 1,
             "title": "BytePlus · direct billing"
@@ -823,10 +831,10 @@
             "outputs": [],
             "title": "Seedream 5.5 · one request per selected route",
             "widgets_values": [
-              "![Process map](/extensions/spark_node_details/maps/seedream-billing.svg?v=1)\n\n### Billing account\n**Choose one route before you enable this group.** Both routes can incur charges. No automatic fallback.\n \n**Comfy.org credits** → native Partner Node → Comfy proxy → Seedream  \n**BytePlus · own account** → direct ModelArk request → Seedream\n\nBoth routes use the same prompt, reference images. Both default to watermark off. Defaults are Seedream 5.5, 2K Auto and automatic background. If you change a model or size, check both nodes. The Ark variation control refreshes the request. It does not send a seed.\n\n**RGB** removes transparency. **RGBA** keeps it when available. Connect previews and savers after the selector. A separate preview on a provider can trigger another paid request.\n\nKeep API keys out of widgets. The Ark endpoint field is a model ID. Mute this group after use."
+              "![Process map](/extensions/spark_node_details/maps/seedream-billing.svg?v=1)\n\n### Billing account\n**Choose one route before you enable this group.** Both routes can incur charges. No automatic fallback.\n \n**Comfy.org credits** → native Partner Node → Comfy proxy → Seedream  \n**BytePlus · own account** → direct ModelArk request → Seedream\n\nBoth routes use the same prompt and reference images. Both default to watermark off. Defaults are Seedream 5.5, 2K Auto and automatic background. If you change a model or size, check both nodes. Ark uses the seed for local reruns. Enable send_seed to forward it experimentally.\n\n**RGB** removes transparency. **RGBA** keeps it when available. Connect previews and savers after the selector. A separate preview on a provider can trigger another paid request.\n\nKeep API keys out of widgets. The Ark endpoint field is a model ID. Mute this group after use."
             ],
             "widgets_values_named": {
-              "text": "![Process map](/extensions/spark_node_details/maps/seedream-billing.svg?v=1)\n\n### Billing account\n**Choose one route before you enable this group.** Both routes can incur charges. No automatic fallback.\n \n**Comfy.org credits** → native Partner Node → Comfy proxy → Seedream  \n**BytePlus · own account** → direct ModelArk request → Seedream\n\nBoth routes use the same prompt, reference images. Both default to watermark off. Defaults are Seedream 5.5, 2K Auto and automatic background. If you change a model or size, check both nodes. The Ark variation control refreshes the request. It does not send a seed.\n\n**RGB** removes transparency. **RGBA** keeps it when available. Connect previews and savers after the selector. A separate preview on a provider can trigger another paid request.\n\nKeep API keys out of widgets. The Ark endpoint field is a model ID. Mute this group after use."
+              "text": "![Process map](/extensions/spark_node_details/maps/seedream-billing.svg?v=1)\n\n### Billing account\n**Choose one route before you enable this group.** Both routes can incur charges. No automatic fallback.\n \n**Comfy.org credits** → native Partner Node → Comfy proxy → Seedream  \n**BytePlus · own account** → direct ModelArk request → Seedream\n\nBoth routes use the same prompt and reference images. Both default to watermark off. Defaults are Seedream 5.5, 2K Auto and automatic background. If you change a model or size, check both nodes. Ark uses the seed for local reruns. Enable send_seed to forward it experimentally.\n\n**RGB** removes transparency. **RGBA** keeps it when available. Connect previews and savers after the selector. A separate preview on a provider can trigger another paid request.\n\nKeep API keys out of widgets. The Ark endpoint field is a model ID. Mute this group after use."
             },
             "color": "#194461",
             "bgcolor": "#152f43",

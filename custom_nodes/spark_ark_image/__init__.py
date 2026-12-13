@@ -12,6 +12,7 @@ import torch
 from PIL import Image, UnidentifiedImageError
 
 ARK_IMAGE_URL = "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations"
+MAX_REFERENCE_BYTES = 30_000_000
 
 
 def read_api_key():
@@ -44,7 +45,7 @@ def read_api_key():
     )
 
 
-def encode_references(images):
+def validate_reference_images(images):
     if images.ndim != 4 or images.shape[-1] not in (3, 4) or not 1 <= len(images) <= 10:
         raise ValueError("Connect a batch of 1 to 10 RGB or RGBA reference images.")
 
@@ -58,17 +59,38 @@ def encode_references(images):
             "Ark reference images require sides over 14 px, at most 36 MP, and an aspect ratio from 1:16 to 16:1."
         )
 
+
+def encode_references(images):
+    validate_reference_images(images)
     references = []
     for image in images:
         pixels = image.detach().to(device="cpu", dtype=torch.float32).clamp(0, 1)
         pixels = (pixels * 255).round().to(torch.uint8).numpy()
         with io.BytesIO() as buffer:
             Image.fromarray(pixels).save(buffer, format="PNG")
-            if buffer.tell() > 30_000_000:
+            if buffer.tell() > MAX_REFERENCE_BYTES:
                 raise ValueError("An encoded Ark reference image exceeds 30 MB.")
             encoded = base64.b64encode(buffer.getbuffer()).decode("ascii")
         references.append(f"data:image/png;base64,{encoded}")
     return references
+
+
+def encode_composite_reference(image):
+    validate_reference_images(image)
+    if len(image) != 1 or image.shape[-1] != 3:
+        raise ValueError("Connect exactly one RGB composite reference.")
+
+    pixels = image[0].detach().to(device="cpu", dtype=torch.float32)
+    pixels = pixels.mul(255).clamp_(0, 255).round_().to(torch.uint8).numpy()
+    photo = Image.fromarray(pixels)
+    prefix = "data:image/jpeg;base64,"
+    for quality, subsampling in ((95, 0), (92, 2), (85, 2), (75, 2), (60, 2), (40, 2)):
+        with io.BytesIO() as buffer:
+            photo.save(buffer, format="JPEG", quality=quality, subsampling=subsampling)
+            # Keep the base64 data URL itself within the 30 MB budget as well.
+            if len(prefix) + 4 * ((buffer.tell() + 2) // 3) < MAX_REFERENCE_BYTES:
+                return prefix + base64.b64encode(buffer.getbuffer()).decode("ascii")
+    raise ValueError("The composite JPEG could not fit within the 30 MB Ark reference budget.")
 
 
 def ark_error(response, payload, key):
@@ -158,6 +180,59 @@ def generate_image(body, key):
 MAX_REFERENCE_IMAGES = 10
 
 
+WEB_DIRECTORY = "./web"
+PRESETS = [
+    "(1K) Auto",
+    "(1.5K) Auto",
+    "(2K) Auto",
+    "(1K) 1024x1024 (1:1)",
+    "(1K) 880x1184 (3:4)",
+    "(1K) 1184x880 (4:3)",
+    "(1K) 1360x768 (16:9)",
+    "(1K) 768x1360 (9:16)",
+    "(1K) 832x1248 (2:3)",
+    "(1K) 1248x832 (3:2)",
+    "(1K) 1568x672 (21:9)",
+    "(1.5K) 1536x1536 (1:1)",
+    "(1.5K) 1328x1776 (3:4)",
+    "(1.5K) 1776x1328 (4:3)",
+    "(1.5K) 2048x1152 (16:9)",
+    "(1.5K) 1152x2048 (9:16)",
+    "(1.5K) 1248x1888 (2:3)",
+    "(1.5K) 1888x1248 (3:2)",
+    "(1.5K) 2352x1008 (21:9)",
+    "(2K) 2048x2048 (1:1)",
+    "(2K) 1776x2368 (3:4)",
+    "(2K) 2368x1776 (4:3)",
+    "(2K) 2736x1536 (16:9)",
+    "(2K) 1536x2736 (9:16)",
+    "(2K) 1680x2512 (2:3)",
+    "(2K) 2512x1680 (3:2)",
+    "(2K) 3136x1344 (21:9)",
+    "(4K) 2880x2880 (1:1)",
+    "(4K) 2448x3264 (3:4)",
+    "(4K) 3264x2448 (4:3)",
+    "(4K) 3840x2160 (16:9)",
+    "(4K) 2160x3840 (9:16)",
+    "(4K) 2336x3504 (2:3)",
+    "(4K) 3504x2336 (3:2)",
+    "(4K) 4368x1872 (21:9)",
+    "Custom",
+]
+
+
+def resolve_size(size, size_preset, width, height):
+    if size_preset == "Custom":
+        if not 921600 <= width * height <= 8294400 or not 1/16 <= width/height <= 16:
+            raise ValueError("Seedream 5.5 needs 921600 to 8294400 pixels and aspect ratio 1:16 to 16:1.")
+        return f"{width}x{height}"
+    if size_preset in PRESETS:
+        return size_preset.split()[0].strip("()") if size_preset.endswith("Auto") else size_preset.split()[1]
+    if size_preset not in (None, "Linked size"):
+        raise ValueError("Unknown size preset.")
+    return size.strip()
+
+
 class ArkImageGenerate:
     @classmethod
     def INPUT_TYPES(cls):
@@ -177,14 +252,14 @@ class ArkImageGenerate:
                 ),
                 "background": (["transparent", "opaque", "auto"],),
                 "watermark": ("BOOLEAN", {"default": True}),
-                "variation": (
+                "seed": (
                     "INT",
                     {
                         "default": 0,
                         "min": 0,
-                        "max": 2**53 - 1,
+                        "max": 2147483647,
                         "control_after_generate": True,
-                        "tooltip": "Change this value to request a new image with the same settings. Ark receives no seed.",
+                        "tooltip": "Controls local reruns. Enable send_seed to also include this value in the Ark request.",
                     },
                 ),
             },
@@ -200,6 +275,16 @@ class ArkImageGenerate:
                     )
                     for index in range(2, MAX_REFERENCE_IMAGES + 1)
                 },
+                "composite_reference": (
+                    "IMAGE",
+                    {"tooltip": "One RGB reference sheet, encoded as JPEG at full resolution within the Ark size limit."},
+                ),
+                "size_preset": (PRESETS + ["Linked size"], {"default": "(2K) Auto",
+                    "tooltip": "Use Linked size for a connected size string."}),
+                "width": ("INT", {"default": 2048, "min": 240, "max": 11520, "step": 2}),
+                "height": ("INT", {"default": 2048, "min": 240, "max": 11520, "step": 2}),
+                "send_seed": ("BOOLEAN", {"default": False,
+                    "tooltip": "Experimental. Direct Seedream 5.5 may ignore or reject seed. No automatic retry."}),
             },
         }
 
@@ -219,7 +304,7 @@ class ArkImageGenerate:
         size,
         background,
         watermark,
-        variation,
+        seed=0,
         reference_images=None,
         reference_image_2=None,
         reference_image_3=None,
@@ -230,8 +315,14 @@ class ArkImageGenerate:
         reference_image_8=None,
         reference_image_9=None,
         reference_image_10=None,
+        composite_reference=None,
+        size_preset=None,
+        width=2048,
+        height=2048,
+        send_seed=False,
+        variation=None,
     ):
-        size = size.strip()
+        size = resolve_size(size, size_preset, width, height)
         if not endpoint_id.strip() or not prompt.strip() or not size:
             raise ValueError("Enter the Ark endpoint ID, a prompt, and a size.")
         dimensions = re.fullmatch(r"([0-9]+)\s*[xX×]\s*([0-9]+)", size)
@@ -247,6 +338,10 @@ class ArkImageGenerate:
             "background": background,
             "watermark": watermark,
         }
+        if send_seed:
+            if type(seed) is not int or not 0 <= seed <= 2147483647:
+                raise ValueError("Seed must be between 0 and 2147483647.")
+            body["seed"] = seed
         inputs = (
             reference_images,
             reference_image_2,
@@ -260,7 +355,11 @@ class ArkImageGenerate:
             reference_image_10,
         )
         batches = [images for images in inputs if images is not None]
-        if batches:
+        if composite_reference is not None:
+            if batches:
+                raise ValueError("The composite reference must be the only Ark reference input.")
+            body["image"] = encode_composite_reference(composite_reference)
+        elif batches:
             if sum(len(images) for images in batches) > MAX_REFERENCE_IMAGES:
                 raise ValueError(
                     f"Ark accepts up to {MAX_REFERENCE_IMAGES} reference images per request."

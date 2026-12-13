@@ -67,7 +67,8 @@ def trace(nodes, save_id=None, lookup=None, runtime=None):
             if not isinstance(choice, bool):
                 raise ValueError("Cannot resolve the active provider")
             return resolve(
-                args.get("comfy_balance" if choice else "bypass_image"), depth + 1
+                args.get("comfy_balance") if choice else args.get("byteplus", args.get("bypass_image")),
+                depth + 1,
             )
         if kind == "SeedGenerator":
             return resolve(args["seed"], depth + 1)
@@ -234,12 +235,20 @@ def trace(nodes, save_id=None, lookup=None, runtime=None):
             ref = resolve(args.get(field))
             return nodes[str(ref[0])]["inputs"] if isinstance(ref, list) else {}
 
-        if kind == "ByteDanceSeedreamNodeV3" and not passes:
+        if kind in {"ByteDanceSeedreamNodeV3", "SparkArkImageGenerate"} and not passes:
+            if kind == "SparkArkImageGenerate":
+                model = resolve(args.get("endpoint_id"))
+                if not isinstance(model, str) or not model.startswith(("dola-seedream-", "seedream-")):
+                    model = "BytePlus ModelArk"
+                seed = resolve(args.get("seed")) if resolve(args.get("send_seed")) is True else None
+            else:
+                model = resolve(args.get("model"))
+                seed = resolve(args.get("model.seed"))
             provider = {
                 "node": key,
-                "model": resolve(args.get("model")),
+                "model": model,
                 "positive": read_text(args.get("prompt")) or "",
-                "seed": resolve(args.get("model.seed")),
+                "seed": seed,
             }
             if not isinstance(provider["model"], str):
                 raise ValueError("Cannot resolve the provider model")
