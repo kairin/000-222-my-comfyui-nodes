@@ -327,6 +327,29 @@ The direct route requires Spark Ark Image Generate and a server-side BytePlus ke
 Both receive the same prompt and optional references. Set size and watermark
 on each provider separately. Ark variation is a cache control, not a seed.
 
+### Seedream 5.5 API reference for Comfy Router
+
+For a direct Router integration, use the [Seedream 5.5 request and response schema](https://docs.comfy.org/development/comfy-router/models/byteplus/seedream-5-5-261028/code).
+The example workflow above still uses the native Partner Node.
+
+- Send the request to `POST https://api.comfy.org/v2/models/byteplus/seedream-5-5-261028`.
+  The path selects the model. Omit `model` from the Router body.
+- Set `image` to one accessible HTTPS URL or Base64 data URI for the composite.
+  A private LAN address cannot serve the remote provider. Keep signed URLs
+  out of workflow files, logs and PNG metadata. Allow time for queued retrieval.
+- Put the edit instructions and region coordinates in `prompt`. Leave
+  `layer_decomposition` off for a single edited image. The response field
+  `bounding_box` describes output layers.
+- Use a fresh idempotency key for each new generation. For a retry of the
+  same request, preserve the original key and body, including the URL.
+- Check `usage.input_images` when available to verify that the provider counted
+  one reference. URL reuse can reduce transfer time. It does not establish a
+  billing discount.
+
+The [100 MiB request limit](https://docs.comfy.org/development/comfy-router/limitations#request-bodies-are-capped)
+includes inline Base64. For URL input, only the URL and other JSON fields count
+toward that limit. The provider still applies its own image limits.
+
 ## 07  /  Caption editor
 
 ```mermaid
