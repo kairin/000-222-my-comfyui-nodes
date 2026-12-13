@@ -1,0 +1,949 @@
+{
+  "id": "961a017d-34cf-48b2-95ae-91502c0e4018",
+  "revision": 0,
+  "last_node_id": 35,
+  "last_link_id": 63,
+  "nodes": [
+    {
+      "id": 6,
+      "type": "CheckpointLoaderSimple",
+      "pos": [
+        45,
+        335
+      ],
+      "size": [
+        375,
+        140
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "BaseLoader"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": [
+            6,
+            12,
+            25
+          ]
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [
+            1,
+            2
+          ]
+        },
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": [
+            33
+          ]
+        }
+      ],
+      "title": "Checkpoint",
+      "widgets_values": [
+        "Illustrious/realismIllustriousBy_v40FP16.safetensors"
+      ],
+      "widgets_values_named": {
+        "ckpt_name": "Illustrious/realismIllustriousBy_v40FP16.safetensors"
+      },
+      "shape": 1
+    },
+    {
+      "id": 7,
+      "type": "CLIPTextEncode",
+      "pos": [
+        510,
+        105
+      ],
+      "size": [
+        350,
+        180
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            7,
+            13,
+            26
+          ]
+        }
+      ],
+      "title": "Positive prompt",
+      "widgets_values": [
+        "Watercolor illustration of a red bicycle on a quiet village street, morning sunshine"
+      ],
+      "widgets_values_named": {
+        "text": "Watercolor illustration of a red bicycle on a quiet village street, morning sunshine"
+      },
+      "shape": 1
+    },
+    {
+      "id": 8,
+      "type": "CLIPTextEncode",
+      "pos": [
+        510,
+        420
+      ],
+      "size": [
+        350,
+        160
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "CLIPTextEncode"
+      },
+      "inputs": [
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": 2
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CONDITIONING",
+          "type": "CONDITIONING",
+          "links": [
+            8,
+            14,
+            27
+          ]
+        }
+      ],
+      "title": "Negative prompt",
+      "widgets_values": [
+        "blurry, text, watermark"
+      ],
+      "widgets_values_named": {
+        "text": "blurry, text, watermark"
+      },
+      "shape": 1
+    },
+    {
+      "id": 9,
+      "type": "EmptyLatentImage",
+      "pos": [
+        510,
+        725
+      ],
+      "size": [
+        345,
+        165
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "EmptyLatentImage"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            15
+          ]
+        }
+      ],
+      "title": "Resolution",
+      "widgets_values": [
+        512,
+        512,
+        1
+      ],
+      "widgets_values_named": {
+        "width": 512,
+        "height": 512,
+        "batch_size": 1
+      },
+      "shape": 1
+    },
+    {
+      "id": 10,
+      "type": "KSampler",
+      "pos": [
+        965,
+        225
+      ],
+      "size": [
+        350,
+        510
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "BaseSampler"
+      },
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 6
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 7
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 8
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 15
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            16
+          ]
+        }
+      ],
+      "title": "Pass 1 · Base",
+      "widgets_values": [
+        42,
+        "fixed",
+        3,
+        5,
+        "euler",
+        "normal",
+        1
+      ],
+      "widgets_values_named": {
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 3,
+        "cfg": 5,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1
+      },
+      "shape": 1
+    },
+    {
+      "id": 11,
+      "type": "KSampler",
+      "pos": [
+        1420,
+        225
+      ],
+      "size": [
+        350,
+        510
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 12
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 13
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 14
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 16
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            57
+          ]
+        }
+      ],
+      "title": "Pass 2 · Refine",
+      "widgets_values": [
+        42,
+        "fixed",
+        3,
+        5,
+        "euler",
+        "normal",
+        0.45
+      ],
+      "widgets_values_named": {
+        "seed": 42,
+        "control_after_generate": "fixed",
+        "steps": 3,
+        "cfg": 5,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 0.45
+      },
+      "shape": 1
+    },
+    {
+      "id": 18,
+      "type": "KSampler",
+      "pos": [
+        1875,
+        225
+      ],
+      "size": [
+        350,
+        510
+      ],
+      "flags": {},
+      "order": 6,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "KSampler"
+      },
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 25
+        },
+        {
+          "name": "positive",
+          "type": "CONDITIONING",
+          "link": 26
+        },
+        {
+          "name": "negative",
+          "type": "CONDITIONING",
+          "link": 27
+        },
+        {
+          "name": "latent_image",
+          "type": "LATENT",
+          "link": 57
+        }
+      ],
+      "outputs": [
+        {
+          "name": "LATENT",
+          "type": "LATENT",
+          "links": [
+            58
+          ]
+        }
+      ],
+      "title": "Pass 3 · Refine",
+      "widgets_values": [
+        91,
+        "fixed",
+        4,
+        4,
+        "euler",
+        "normal",
+        0.3
+      ],
+      "widgets_values_named": {
+        "seed": 91,
+        "control_after_generate": "fixed",
+        "steps": 4,
+        "cfg": 4,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 0.3
+      },
+      "shape": 1
+    },
+    {
+      "id": 20,
+      "type": "VAEDecode",
+      "pos": [
+        2330,
+        320
+      ],
+      "size": [
+        320,
+        120
+      ],
+      "flags": {},
+      "order": 7,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "VAEDecode"
+      },
+      "inputs": [
+        {
+          "name": "samples",
+          "type": "LATENT",
+          "link": 58
+        },
+        {
+          "name": "vae",
+          "type": "VAE",
+          "link": 33
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            56
+          ]
+        }
+      ],
+      "title": "Decode",
+      "shape": 1
+    },
+    {
+      "id": 29,
+      "type": "SaveImage",
+      "pos": [
+        2750,
+        230
+      ],
+      "size": [
+        430,
+        520
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SaveImage"
+      },
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 56
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            59
+          ]
+        }
+      ],
+      "title": "Save original PNG",
+      "widgets_values": [
+        "NativeCivitai/Original"
+      ],
+      "widgets_values_named": {
+        "filename_prefix": "NativeCivitai/Original"
+      },
+      "shape": 1
+    },
+    {
+      "id": 33,
+      "type": "5480c05d-fc4d-47db-9120-59ffb5ef1a39",
+      "pos": [
+        3300,
+        230
+      ],
+      "size": [
+        390,
+        125
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 0,
+      "properties": {
+        "previewExposures": []
+      },
+      "inputs": [
+        {
+          "name": "saved_images",
+          "type": "IMAGE",
+          "link": 59
+        }
+      ],
+      "outputs": [],
+      "color": "#206954"
+    }
+  ],
+  "links": [
+    [
+      6,
+      6,
+      0,
+      10,
+      0,
+      "MODEL"
+    ],
+    [
+      12,
+      6,
+      0,
+      11,
+      0,
+      "MODEL"
+    ],
+    [
+      25,
+      6,
+      0,
+      18,
+      0,
+      "MODEL"
+    ],
+    [
+      33,
+      6,
+      2,
+      20,
+      1,
+      "VAE"
+    ],
+    [
+      56,
+      20,
+      0,
+      29,
+      0,
+      "IMAGE"
+    ],
+    [
+      58,
+      18,
+      0,
+      20,
+      0,
+      "LATENT"
+    ],
+    [
+      1,
+      6,
+      1,
+      7,
+      0,
+      "CLIP"
+    ],
+    [
+      2,
+      6,
+      1,
+      8,
+      0,
+      "CLIP"
+    ],
+    [
+      7,
+      7,
+      0,
+      10,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      8,
+      8,
+      0,
+      10,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      15,
+      9,
+      0,
+      10,
+      3,
+      "LATENT"
+    ],
+    [
+      13,
+      7,
+      0,
+      11,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      14,
+      8,
+      0,
+      11,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      16,
+      10,
+      0,
+      11,
+      3,
+      "LATENT"
+    ],
+    [
+      26,
+      7,
+      0,
+      18,
+      1,
+      "CONDITIONING"
+    ],
+    [
+      27,
+      8,
+      0,
+      18,
+      2,
+      "CONDITIONING"
+    ],
+    [
+      57,
+      11,
+      0,
+      18,
+      3,
+      "LATENT"
+    ],
+    [
+      59,
+      29,
+      0,
+      33,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.41,
+      "offset": [
+        110,
+        340
+      ]
+    }
+  },
+  "extensions": {
+    "seed_widgets": {
+      "10": 0,
+      "11": 0,
+      "18": 0
+    }
+  },
+  "version": 0.4,
+  "seed_widgets": {
+    "10": 0,
+    "11": 0,
+    "18": 0
+  },
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "5480c05d-fc4d-47db-9120-59ffb5ef1a39",
+        "name": "Civitai · Format saved PNG",
+        "version": 1,
+        "revision": 0,
+        "config": {},
+        "extra": {},
+        "groups": [],
+        "widgets": [],
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 35,
+          "lastLinkId": 63,
+          "lastRerouteId": 0
+        },
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -150,
+            200,
+            180,
+            70
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            2200,
+            200,
+            128,
+            48
+          ]
+        },
+        "inputs": [
+          {
+            "id": "2f2739d3-1b68-486e-a8fd-07875b56f454",
+            "name": "saved_images",
+            "type": "IMAGE",
+            "linkIds": [
+              61
+            ],
+            "pos": [
+              0,
+              0
+            ]
+          }
+        ],
+        "outputs": [],
+        "nodes": [
+          {
+            "id": 30,
+            "type": "SparkCivitaiExport",
+            "pos": [
+              150,
+              160
+            ],
+            "size": [
+              440,
+              520
+            ],
+            "flags": {},
+            "order": 9,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "SparkCivitaiExport"
+            },
+            "inputs": [
+              {
+                "name": "images",
+                "type": "IMAGE",
+                "link": 61
+              }
+            ],
+            "outputs": [
+              {
+                "name": "details",
+                "type": "STRING",
+                "links": [
+                  62
+                ]
+              },
+              {
+                "name": "report",
+                "type": "STRING",
+                "links": [
+                  60
+                ]
+              },
+              {
+                "name": "civitai_parameters",
+                "type": "STRING",
+                "links": [
+                  63
+                ]
+              }
+            ],
+            "shape": 1
+          },
+          {
+            "id": 31,
+            "type": "PreviewAny",
+            "pos": [
+              700,
+              250
+            ],
+            "size": [
+              630,
+              1040
+            ],
+            "flags": {},
+            "order": 10,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "PreviewAny"
+            },
+            "inputs": [
+              {
+                "name": "source",
+                "type": "*",
+                "link": 60
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": null
+              }
+            ],
+            "title": "01 · What the Civitai copy includes",
+            "widgets_values": [],
+            "widgets_values_named": {},
+            "shape": 1
+          },
+          {
+            "id": 32,
+            "type": "MarkdownNote",
+            "title": "Process map · Save PNG then format a Civitai copy",
+            "pos": [
+              150,
+              -1041
+            ],
+            "size": [
+              1258,
+              1066
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "properties": {},
+            "inputs": [],
+            "outputs": [],
+            "widgets_values": [
+              "[Open full diagram](/extensions/spark_node_details/maps/civitai-export.svg?v=3) · Connect native Save Image directly. The formatter creates local copies only.\n\n![How the Civitai copy is made](/extensions/spark_node_details/maps/civitai-export.svg?v=3)"
+            ],
+            "widgets_values_named": {
+              "text": "[Open full diagram](/extensions/spark_node_details/maps/civitai-export.svg?v=3) · Connect native Save Image directly. The formatter creates local copies only.\n\n![How the Civitai copy is made](/extensions/spark_node_details/maps/civitai-export.svg?v=3)"
+            },
+            "color": "#194461",
+            "bgcolor": "#152f43"
+          },
+          {
+            "id": 34,
+            "type": "PreviewAny",
+            "pos": [
+              1410,
+              145
+            ],
+            "size": [
+              605,
+              440
+            ],
+            "flags": {},
+            "order": 11,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "PreviewAny"
+            },
+            "inputs": [
+              {
+                "name": "source",
+                "type": "*",
+                "link": 62
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": null
+              }
+            ],
+            "title": "03 · File details (JSON)",
+            "widgets_values": [],
+            "widgets_values_named": {},
+            "shape": 1
+          },
+          {
+            "id": 35,
+            "type": "PreviewAny",
+            "pos": [
+              1410,
+              695
+            ],
+            "size": [
+              690,
+              595
+            ],
+            "flags": {},
+            "order": 12,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "PreviewAny"
+            },
+            "inputs": [
+              {
+                "name": "source",
+                "type": "*",
+                "link": 63
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": null
+              }
+            ],
+            "title": "02 · Civitai parameters · exact PNG text",
+            "widgets_values": [],
+            "widgets_values_named": {},
+            "shape": 1
+          }
+        ],
+        "links": [
+          {
+            "id": 61,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 30,
+            "target_slot": 0,
+            "type": "IMAGE"
+          },
+          {
+            "id": 60,
+            "origin_id": 30,
+            "origin_slot": 1,
+            "target_id": 31,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 62,
+            "origin_id": 30,
+            "origin_slot": 0,
+            "target_id": 34,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 63,
+            "origin_id": 30,
+            "origin_slot": 2,
+            "target_id": 35,
+            "target_slot": 0,
+            "type": "STRING"
+          }
+        ]
+      }
+    ]
+  }
+}

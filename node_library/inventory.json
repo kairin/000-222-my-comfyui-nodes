@@ -309,6 +309,15 @@
       "SparkDownscaleLongestSide1536": 6
     }
   },
+  "spark_civitai_export": {
+    "group": "metadata",
+    "sources": [
+      "custom_nodes/spark_civitai_export"
+    ],
+    "nodes": {
+      "SparkCivitaiExport": 1
+    }
+  },
   "spark_image_output": {
     "group": "metadata",
     "sources": [

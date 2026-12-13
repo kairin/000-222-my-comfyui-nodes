@@ -415,6 +415,10 @@ export const catalog = {
     "geometry",
     "spark_downscale_1536"
   ],
+  "SparkCivitaiExport": [
+    "metadata",
+    "spark_civitai_export"
+  ],
   "CivitaiTwoPassSave": [
     "metadata",
     "spark_image_output"
