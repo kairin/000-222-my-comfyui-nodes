@@ -42,6 +42,26 @@ class TestUnifiedImageSave(unittest.TestCase):
         self.assertEqual(result[2], "test/a.png")
         self.assertEqual(json.loads(result[3]), ["test/a.png", "test/b.png"])
 
+    def test_native_json_is_namespaced(self):
+        fields = {"steps": 30, "cfg": 6.5, "parameters": "custom", "nested": [True, None]}
+        result = self.node.save_images(self.batch, embed_workflow=False, metadata_json=json.dumps(fields))
+        args = self.writer.save_images.call_args.args
+        self.assertEqual(args[4], {"spark_metadata": fields})
+        self.assertIsNone(args[3])
+        self.assertEqual(json.loads(result["result"][4])["profile"], "Civitai")
+        self.assertIn("Steps: 3", result["result"][1])
+
+    def test_invalid_native_json_stops_before_write(self):
+        for value in ("", "no match", "[]", '{"cfg": NaN}', '{"cfg": 1e999}'):
+            with self.assertRaisesRegex(ValueError, "metadata_json"):
+                self.node.save_images(self.batch, metadata_json=value)
+        self.writer.save_images.assert_not_called()
+
+    def test_disabled_native_json(self):
+        self.args.disable_metadata = True
+        self.node.save_images(self.batch, metadata_json='{"name":"sample"}')
+        self.assertNotIn("spark_metadata", self.writer.save_images.call_args.args[4])
+
     def test_selected_image_only(self):
         graph = {"s": {"inputs": {"images": ["pick", 0]}},
                  "pick": {"class_type": "easy imageIndexSwitch", "inputs": {

@@ -56,3 +56,7 @@ The package directory is `spark_image_output`. If you have the previous
 `ComfyUI-Civitai-Two-Pass` directory, rename it before you restart ComfyUI.
 Keep only one active copy. Both node IDs, `CivitaiWorkflowSave` and
 `CivitaiTwoPassSave`, remain available. Existing workflows keep their links.
+
+## Add JSON from built-in nodes
+
+Connect a JSON object as text to **metadata_json**. The [native workflow](../../../docs/native-metadata.md) shows how to use an editable pattern and preview the result. The saver validates the object and writes it to the PNG field **spark_metadata**. This field does not select a profile or replace Civitai parameters. It remains available when **embed_workflow** is off. The server option `--disable-metadata` suppresses it. Leave the socket disconnected to keep the existing behavior.
