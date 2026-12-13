@@ -144,8 +144,8 @@ def parameters_for_image(saver, fmt, node_id, dynprompt, prompt, size, texts, ca
     parameters = head + "\n" + ", ".join([details, *extra])
     return parameters, (
         f"Prompt enhancer  {enhancer or 'unavailable'}\n\n{base.positive}",
-        pass_summary("Pass 1 · Krea 2 Raw", base),
-        pass_summary("Pass 2 · Krea 2 Turbo", refiner),
+        pass_summary("Pass 1", base),
+        pass_summary("Pass 2", refiner),
     )
 
 
@@ -247,6 +247,15 @@ def _trace_inputs(prompt, node_id):
                 kind = node.get("class_type")
                 if kind == "BranchNode":
                     selected = _selected_branch(args)
+                elif kind == "ComfySwitchNode":
+                    choice = args.get("switch")
+                    if isinstance(choice, (list, tuple)) and len(choice) == 2 and choice[1] == 0:
+                        source = graph.get(str(choice[0]), {})
+                        if source.get("class_type") == "PrimitiveBoolean":
+                            choice = source.get("inputs", {}).get("value")
+                    if not isinstance(choice, bool):
+                        break
+                    selected = args.get("on_true" if choice else "on_false")
                 elif kind == "easy imageIndexSwitch" and isinstance(args.get("index"), int):
                     selected = args.get(f"image{args['index']}")
                 elif kind == "SparkDownscaleLongestSide1536" and key == str(node_id) and name == "images":
@@ -426,7 +435,10 @@ class CivitaiWorkflowSave:
     DESCRIPTION = ("Save one PNG per image. Auto selects the metadata format from the supplied inputs. "
                    "Catalog prefixes override the filename prefix. Workflow embedding is independent of PNG parameters.")
 
-    def save_images(self, images, filename_prefix="ComfyUI", embed_workflow=True,
+    def save_images(self, *args, **kwargs):
+        return _write_prepared(self.prepare(*args, **kwargs))
+
+    def prepare(self, images, filename_prefix="ComfyUI", embed_workflow=True,
                     prompt=None, extra_pnginfo=None, unique_id=None, dynprompt=None,
                     profile="Auto", positive_prompt="", negative_prompt="", refiner_positive="",
                     refiner_negative="", prompt_enhancer="", model="", generated_text=None,
@@ -523,7 +535,6 @@ class CivitaiWorkflowSave:
             if prompt_enhancer:
                 parameters += f", Prompt enhancer: {fmt.quote(prompt_enhancer)}"
 
-        writer = saver.SeeSeeCivitaiSaveImage()
         if args.disable_metadata:
             parameters = ""
             warnings.append("Server metadata disabled")
@@ -532,22 +543,127 @@ class CivitaiWorkflowSave:
                 parameters = _prompt_loras(saver, graph, dynamic, unique_id, parameters)
             except Exception as exc:
                 warnings.append(f"LoRA prompt list unavailable: {exc}")
-        writer._build = lambda *_: parameters
-        saved = writer.save_images(images, prefix, bool(info) or embed_workflow,
-                                   prompt if embed_workflow else None, info, unique_id, dynprompt)
-        paths = [(Path(f["subfolder"]) / f["filename"]).as_posix() for f in saved["ui"]["images"]]
-        details = json.dumps({"profile": profile, "size": [width, height], "files": paths,
-                              "workflow": embed_workflow and not args.disable_metadata,
-                              "warnings": warnings}, ensure_ascii=False)
-        saved["result"] = (images, parameters, paths[0], json.dumps(paths, ensure_ascii=False), details, *panels)
-        return saved
+        return (images, prefix, embed_workflow, info, parameters, profile, warnings, panels,
+                prompt if embed_workflow else None, unique_id)
+
+
+def _write_prepared(packet):
+    from comfy.cli_args import args
+
+    (images, prefix, embed_workflow, info, parameters, profile, warnings, panels,
+     prompt, unique_id) = packet
+    height, width = images.shape[1:3]
+    saver, _ = metadata_modules()
+    writer = saver.SeeSeeCivitaiSaveImage()
+    writer._build = lambda *_: parameters
+    saved = writer.save_images(images, prefix, bool(info) or embed_workflow,
+                               prompt if embed_workflow else None, info, unique_id, None)
+    paths = [(Path(f["subfolder"]) / f["filename"]).as_posix() for f in saved["ui"]["images"]]
+    details = json.dumps({"profile": profile, "size": [width, height], "files": paths,
+                          "workflow": embed_workflow and not args.disable_metadata,
+                          "warnings": warnings}, ensure_ascii=False)
+    saved["result"] = (images, parameters, paths[0], json.dumps(paths, ensure_ascii=False), details, *panels)
+    return saved
+
+
+class SparkInspectImage:
+    CATEGORY = "Spark/Image"
+    FUNCTION = "inspect_image"
+    RETURN_TYPES = ("STRING",)
+    RETURN_NAMES = ("report_json",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"images": ("IMAGE",)}, "hidden": {
+            "unique_id": "UNIQUE_ID", "prompt": "PROMPT", "dynprompt": "DYNPROMPT"}}
+
+    @classmethod
+    def IS_CHANGED(cls, **kwargs):
+        # Graph settings can change even when the resulting pixels are cached.
+        return float("nan")
+
+    def inspect_image(self, images, unique_id, prompt=None, dynprompt=None):
+        saver, _ = metadata_modules()
+        data, changed = _trace_inputs(prompt, unique_id)
+        adapter = saver._ComfyAdapter(None if changed else dynprompt, data)
+        graph = saver.Graph(adapter.get_node, adapter.get_runtime, adapter.get_class, adapter.find_file)
+        stages = []
+        report = {"width": int(images.shape[2]), "height": int(images.shape[1]),
+                  "batch_size": int(images.shape[0]), "passes": stages}
+        try:
+            generation = saver.trace(graph, str(unique_id)) if has_single_image_lineage(graph, str(unique_id)) else None
+            if generation:
+                for stage in generation.passes:
+                    stages.append({
+                        "node_id": str(stage.node_id), "model": getattr(stage.model, "name", None),
+                        "model_file": getattr(stage.model, "filename", None),
+                        "model_category": getattr(stage.model, "category", None),
+                        "seed": stage.seed, "steps": stage.steps, "cfg": stage.cfg,
+                        "sampler": stage.sampler, "scheduler": stage.scheduler, "denoise": stage.denoise,
+                        "positive": stage.positive, "negative": stage.negative,
+                        "loras": [{"file": name, "settings": settings}
+                                  for name, settings in _lora_settings(graph, stage)],
+                    })
+            json.dumps(stages, allow_nan=False)
+        except Exception:
+            log.warning("Incomplete generation trace for image input %s", unique_id, exc_info=True)
+            stages.clear()
+        # Native JsonExtractString reads top-level keys. Never guess from a previous pass.
+        report["primary_model_file"] = stages[-1]["model_file"] if stages else None
+        report["pass_count"] = len(stages)
+        report["trace"] = "available" if stages else "unavailable"
+        return (json.dumps(report, ensure_ascii=False),)
+
+
+class SparkPrepareImage(CivitaiWorkflowSave):
+    FUNCTION = "pack"
+    OUTPUT_NODE = False
+    RETURN_TYPES = ("SPARK_IMAGE_OUTPUT",)
+    RETURN_NAMES = ("prepared_image",)
+    DESCRIPTION = "Bundle the image and metadata for Save Image (Prepared). No file is written here."
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        spec = super().INPUT_TYPES()
+        spec["optional"]["profile"] = ("STRING", {"forceInput": True})
+        return spec
+
+    @classmethod
+    def IS_CHANGED(cls, **kwargs):
+        return float("nan")
+
+    def pack(self, **kwargs):
+        return (self.prepare(**kwargs),)
+
+
+class SparkSavePreparedImage:
+    CATEGORY = "Spark/Image"
+    FUNCTION = "write"
+    OUTPUT_NODE = True
+    RETURN_TYPES = ()
+    DESCRIPTION = "Write the prepared PNG files and show their previews."
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"prepared_image": ("SPARK_IMAGE_OUTPUT",)}}
+
+    def write(self, prepared_image):
+        saved = _write_prepared(prepared_image)
+        saved["ui"]["spark_details"] = [saved["result"][4]]
+        return {"ui": saved["ui"], "result": ()}
 
 
 NODE_CLASS_MAPPINGS = {
+    "SparkInspectImage": SparkInspectImage,
+    "SparkPrepareImage": SparkPrepareImage,
+    "SparkSavePreparedImage": SparkSavePreparedImage,
     "CivitaiTwoPassSave": CivitaiTwoPassSave,
     "CivitaiWorkflowSave": CivitaiWorkflowSave,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "SparkInspectImage": "Inspect Image Generation",
+    "SparkPrepareImage": "Prepare Image Metadata",
+    "SparkSavePreparedImage": "Save Image (Prepared)",
     "CivitaiTwoPassSave": "Save Two-Pass Image (Civitai Metadata)",
     "CivitaiWorkflowSave": "Save Image (Unified)",
 }

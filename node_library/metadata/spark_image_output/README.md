@@ -60,3 +60,17 @@ Keep only one active copy. Both node IDs, `CivitaiWorkflowSave` and
 ## Add JSON from built-in nodes
 
 Connect a JSON object as text to **metadata_json**. The [native workflow](../../../docs/native-metadata.md) shows how to use an editable pattern and preview the result. The saver validates the object and writes it to the PNG field **spark_metadata**. This field does not select a profile or replace Civitai parameters. It remains available when **embed_workflow** is off. The server option `--disable-metadata` suppresses it. Leave the socket disconnected to keep the existing behavior.
+
+## One image connection
+
+Load [one-wire image output](../../../docs/one-wire-image-output.json). Replace Empty Image with the final decoded image. Open the subgraph to set the filename prefix or workflow embedding. Keep the prepared output connected to Save Image (Prepared). The built-in Save Image socket accepts pixels only.
+
+Inspect Image Generation follows the selected image path. The native JSON reader, text comparison and If/Else Switch select the two-pass formatter for exactly two detected sampler stages. Other counts use Auto. Read the ordered `spark_metadata.passes` array for the full detected sequence. An empty array with `trace` set to `unavailable` means the source could not be traced. Separate sampler stages can be parts of one split schedule. The count does not prove artistic intent or measure the number of denoising iterations.
+
+The [native shared-controls example](../../../docs/native-shared-controls.json) needs an SDXL checkpoint. Select your local checkpoint and toggle stages B and C independently. Native switches select the latent and its matching JSON. Save Text writes a separate JSON file. The sample reports the connected controls only. Keep both routes in sync if you add another stage.
+
+## Use loader values
+
+In the native example, built-in Save Image reads `%BaseLoader.ckpt_name%` from the checkpoint widget. The name before the dot is the node's search and replace name. For a standalone diffusion loader, use its name and `unet_name` instead. The filename also records the base sampler, scheduler, steps, CFG and queue timestamp. ComfyUI expands these tokens in the browser. API clients must supply the expanded prefix. This fixed template describes the base settings even when a later pass uses other values.
+
+In the one-wire example, open the subgraph to see the final loader filename. Extract Text from JSON reads `primary_model_file` from the report. Each entry in `spark_metadata.passes` also has `model` (short name), `model_file` (loader filename) and `model_category`. The final field is empty if the tracer cannot identify the last model. A merged model may expose only one source. Provider identifiers and merge recipes require explicit source data. The filename does not establish which service or architecture ran.
