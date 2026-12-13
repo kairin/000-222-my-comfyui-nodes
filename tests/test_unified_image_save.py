@@ -62,6 +62,48 @@ class TestUnifiedImageSave(unittest.TestCase):
         self.node.save_images(self.batch, metadata_json='{"name":"sample"}')
         self.assertNotIn("spark_metadata", self.writer.save_images.call_args.args[4])
 
+    def test_prepared_image_does_not_write_until_connected(self):
+        packet, = self.lib.SparkPrepareImage().pack(images=self.batch, metadata_json='{"passes":[]}')
+        self.writer.save_images.assert_not_called()
+        result = self.lib.SparkSavePreparedImage().write(packet)
+        self.writer.save_images.assert_called_once()
+        self.assertEqual(self.writer.save_images.call_args.args[4]["spark_metadata"], {"passes": []})
+        self.assertEqual(json.loads(result["ui"]["spark_details"][0])["profile"], "Civitai")
+
+    def test_nested_native_switches_follow_shared_controls(self):
+        graph = {"s": {"inputs": {"images": ["c", 0]}},
+                 "flag": {"class_type": "PrimitiveBoolean", "inputs": {"value": False}},
+                 "c": {"class_type": "ComfySwitchNode", "inputs": {
+                     "switch": ["flag", 0], "on_true": ["third", 0], "on_false": ["b", 0]}},
+                 "b": {"class_type": "ComfySwitchNode", "inputs": {
+                     "switch": True, "on_true": ["second", 0], "on_false": ["first", 0]}}}
+        traced, changed = self.lib._trace_inputs(graph, "s")
+        self.assertTrue(changed)
+        self.assertEqual(traced["s"]["inputs"]["images"], ["second", 0])
+        self.assertEqual(graph["s"]["inputs"]["images"], ["c", 0])
+        graph["flag"]["class_type"] = "Unknown"
+        self.assertFalse(self.lib._trace_inputs(graph, "s")[1])
+
+    def test_inspector_exposes_loader_values_without_architecture_rules(self):
+        saver, _ = self.lib.metadata_modules()
+        def stage(name):
+            return SimpleNamespace(node_id="7", seed=1, steps=4, cfg=5, sampler="euler",
+                                   scheduler="normal", denoise=1, positive="", negative="",
+                                   model=SimpleNamespace(name="name", filename=name, category="diffusion_models"))
+        passes = [stage("folder/first.safetensors"), stage("next.gguf")]
+        saver.trace.return_value = SimpleNamespace(passes=passes)
+        self.lib.has_single_image_lineage = Mock(return_value=True)
+        self.lib._lora_settings = Mock(return_value=[])
+        inspect = self.lib.SparkInspectImage().inspect_image
+        report = json.loads(inspect(self.batch, "8")[0])
+        self.assertEqual(report["primary_model_file"], "next.gguf")
+        self.assertEqual(report["passes"][0]["model_file"], "folder/first.safetensors")
+        self.assertEqual(report["passes"][1]["model_category"], "diffusion_models")
+        passes[-1].model = None
+        self.assertIsNone(json.loads(inspect(self.batch, "8")[0])["primary_model_file"])
+        saver.trace.return_value = None
+        self.assertIsNone(json.loads(inspect(self.batch, "8")[0])["primary_model_file"])
+
     def test_selected_image_only(self):
         graph = {"s": {"inputs": {"images": ["pick", 0]}},
                  "pick": {"class_type": "easy imageIndexSwitch", "inputs": {

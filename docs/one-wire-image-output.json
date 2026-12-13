@@ -1,0 +1,760 @@
+{
+  "id": "e783984b-fb60-4426-a7c9-896e9690cd07",
+  "revision": 0,
+  "last_node_id": 12,
+  "last_link_id": 14,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "EmptyImage",
+      "pos": [
+        70,
+        180
+      ],
+      "size": [
+        345,
+        190
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "EmptyImage"
+      },
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": [
+            11
+          ]
+        }
+      ],
+      "title": "Image source · replace with your image",
+      "widgets_values": [
+        64,
+        64,
+        1,
+        2008704
+      ],
+      "widgets_values_named": {
+        "width": 64,
+        "height": 64,
+        "batch_size": 1,
+        "color": 2008704
+      },
+      "shape": 1
+    },
+    {
+      "id": 10,
+      "type": "7f43ec65-4d99-4794-9fa2-785836c832f9",
+      "pos": [
+        490,
+        180
+      ],
+      "size": [
+        360,
+        115
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "properties": {
+        "previewExposures": []
+      },
+      "inputs": [
+        {
+          "name": "image",
+          "type": "IMAGE",
+          "link": 11
+        }
+      ],
+      "outputs": [
+        {
+          "name": "prepared_image",
+          "type": "SPARK_IMAGE_OUTPUT",
+          "links": [
+            12
+          ]
+        }
+      ],
+      "color": "#206954"
+    },
+    {
+      "id": 9,
+      "type": "SparkSavePreparedImage",
+      "pos": [
+        942,
+        180
+      ],
+      "size": [
+        390,
+        400
+      ],
+      "flags": {},
+      "order": 8,
+      "mode": 0,
+      "properties": {
+        "Node name for S&R": "SparkSavePreparedImage"
+      },
+      "inputs": [
+        {
+          "name": "prepared_image",
+          "type": "SPARK_IMAGE_OUTPUT",
+          "link": 12
+        }
+      ],
+      "outputs": [],
+      "shape": 1
+    }
+  ],
+  "links": [
+    [
+      11,
+      1,
+      0,
+      10,
+      0,
+      "IMAGE"
+    ],
+    [
+      12,
+      10,
+      0,
+      9,
+      0,
+      "SPARK_IMAGE_OUTPUT"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [
+        100,
+        50
+      ]
+    }
+  },
+  "version": 0.4,
+  "seed_widgets": {},
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "7f43ec65-4d99-4794-9fa2-785836c832f9",
+        "name": "Prepare image metadata",
+        "version": 1,
+        "revision": 0,
+        "config": {},
+        "extra": {},
+        "groups": [],
+        "widgets": [],
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 12,
+          "lastLinkId": 14,
+          "lastRerouteId": 0
+        },
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -150,
+            200,
+            128,
+            70
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            2310,
+            210,
+            190,
+            70
+          ]
+        },
+        "inputs": [
+          {
+            "id": "8ff00429-4f8b-45ce-926d-22d85994f54b",
+            "name": "image",
+            "type": "IMAGE",
+            "linkIds": [
+              1,
+              2
+            ],
+            "pos": [
+              0,
+              0
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "id": "9cdf3196-8868-40d5-94fb-052d007b25f2",
+            "name": "prepared_image",
+            "type": "SPARK_IMAGE_OUTPUT",
+            "linkIds": [
+              10
+            ],
+            "pos": [
+              0,
+              0
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "id": 2,
+            "type": "SparkInspectImage",
+            "pos": [
+              100,
+              200
+            ],
+            "size": [
+              330,
+              100
+            ],
+            "flags": {},
+            "order": 3,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "SparkInspectImage"
+            },
+            "inputs": [
+              {
+                "name": "images",
+                "type": "IMAGE",
+                "link": 1
+              }
+            ],
+            "outputs": [
+              {
+                "name": "report_json",
+                "type": "STRING",
+                "links": [
+                  3,
+                  4,
+                  13
+                ]
+              }
+            ],
+            "title": "01 · Trace the active image",
+            "shape": 1
+          },
+          {
+            "id": 3,
+            "type": "JsonExtractString",
+            "pos": [
+              510,
+              210
+            ],
+            "size": [
+              320,
+              180
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "JsonExtractString"
+            },
+            "inputs": [
+              {
+                "name": "json_string",
+                "type": "STRING",
+                "widget": {
+                  "name": "json_string"
+                },
+                "link": 3
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": [
+                  5
+                ]
+              }
+            ],
+            "title": "02 · Read sampler count",
+            "widgets_values": [
+              "",
+              "pass_count"
+            ],
+            "widgets_values_named": {
+              "json_string": "",
+              "key": "pass_count"
+            },
+            "shape": 1
+          },
+          {
+            "id": 4,
+            "type": "StringCompare",
+            "pos": [
+              910,
+              195
+            ],
+            "size": [
+              315,
+              210
+            ],
+            "flags": {},
+            "order": 5,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "StringCompare"
+            },
+            "inputs": [
+              {
+                "name": "string_a",
+                "type": "STRING",
+                "widget": {
+                  "name": "string_a"
+                },
+                "link": 5
+              }
+            ],
+            "outputs": [
+              {
+                "name": "BOOLEAN",
+                "type": "BOOLEAN",
+                "links": [
+                  6
+                ]
+              }
+            ],
+            "title": "03 · Exactly two passes?",
+            "widgets_values": [
+              "",
+              "2",
+              "Equal",
+              true
+            ],
+            "widgets_values_named": {
+              "string_a": "",
+              "string_b": "2",
+              "mode": "Equal",
+              "case_sensitive": true
+            },
+            "shape": 1
+          },
+          {
+            "id": 5,
+            "type": "PrimitiveString",
+            "pos": [
+              905,
+              515
+            ],
+            "size": [
+              320,
+              100
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "PrimitiveString"
+            },
+            "inputs": [],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": [
+                  7
+                ]
+              }
+            ],
+            "title": "Two complete passes",
+            "widgets_values": [
+              "Two-pass"
+            ],
+            "widgets_values_named": {
+              "value": "Two-pass"
+            },
+            "shape": 1
+          },
+          {
+            "id": 6,
+            "type": "PrimitiveString",
+            "pos": [
+              905,
+              705
+            ],
+            "size": [
+              320,
+              100
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "PrimitiveString"
+            },
+            "inputs": [],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": [
+                  8
+                ]
+              }
+            ],
+            "title": "Standard or fallback",
+            "widgets_values": [
+              "Auto"
+            ],
+            "widgets_values_named": {
+              "value": "Auto"
+            },
+            "shape": 1
+          },
+          {
+            "id": 7,
+            "type": "ComfySwitchNode",
+            "pos": [
+              1320,
+              220
+            ],
+            "size": [
+              315,
+              145
+            ],
+            "flags": {},
+            "order": 6,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "ComfySwitchNode"
+            },
+            "inputs": [
+              {
+                "name": "switch",
+                "type": "BOOLEAN",
+                "widget": {
+                  "name": "switch"
+                },
+                "link": 6
+              },
+              {
+                "name": "on_false",
+                "shape": 7,
+                "type": "STRING",
+                "link": 8
+              },
+              {
+                "name": "on_true",
+                "shape": 7,
+                "type": "STRING",
+                "link": 7
+              }
+            ],
+            "outputs": [
+              {
+                "name": "output",
+                "type": "STRING",
+                "links": [
+                  9
+                ]
+              }
+            ],
+            "title": "04 · Choose the profile",
+            "widgets_values": [
+              false
+            ],
+            "widgets_values_named": {
+              "switch": false
+            },
+            "shape": 1
+          },
+          {
+            "id": 8,
+            "type": "SparkPrepareImage",
+            "pos": [
+              1740,
+              135
+            ],
+            "size": [
+              460,
+              930
+            ],
+            "flags": {},
+            "order": 7,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "SparkPrepareImage"
+            },
+            "inputs": [
+              {
+                "name": "images",
+                "type": "IMAGE",
+                "link": 2
+              },
+              {
+                "name": "profile",
+                "shape": 7,
+                "type": "STRING",
+                "link": 9
+              },
+              {
+                "name": "generated_text",
+                "shape": 7,
+                "type": "STRING",
+                "link": null
+              },
+              {
+                "name": "generation_prompt",
+                "shape": 7,
+                "type": "STRING",
+                "link": null
+              },
+              {
+                "name": "first_prompt",
+                "shape": 7,
+                "type": "STRING",
+                "link": null
+              },
+              {
+                "name": "caption_report",
+                "shape": 7,
+                "type": "STRING",
+                "link": null
+              },
+              {
+                "name": "catalog_prefix",
+                "shape": 7,
+                "type": "STRING",
+                "link": null
+              },
+              {
+                "name": "metadata_json",
+                "shape": 7,
+                "type": "STRING",
+                "link": 4
+              }
+            ],
+            "outputs": [
+              {
+                "name": "prepared_image",
+                "type": "SPARK_IMAGE_OUTPUT",
+                "links": [
+                  10
+                ]
+              }
+            ],
+            "title": "05 · Pack pixels and metadata",
+            "widgets_values": [
+              "Prepared/Image",
+              true,
+              "",
+              "",
+              "",
+              "",
+              "",
+              "",
+              1,
+              "first_pass"
+            ],
+            "widgets_values_named": {
+              "filename_prefix": "Prepared/Image",
+              "embed_workflow": true,
+              "positive_prompt": "",
+              "negative_prompt": "",
+              "refiner_positive": "",
+              "refiner_negative": "",
+              "prompt_enhancer": "",
+              "model": "",
+              "row": 1,
+              "pass_name": "first_pass"
+            },
+            "shape": 1
+          },
+          {
+            "id": 11,
+            "type": "JsonExtractString",
+            "pos": [
+              510,
+              585
+            ],
+            "size": [
+              320,
+              180
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "JsonExtractString"
+            },
+            "inputs": [
+              {
+                "name": "json_string",
+                "type": "STRING",
+                "widget": {
+                  "name": "json_string"
+                },
+                "link": 13
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": [
+                  14
+                ]
+              }
+            ],
+            "title": "Final model filename",
+            "widgets_values": [
+              "",
+              "primary_model_file"
+            ],
+            "widgets_values_named": {
+              "json_string": "",
+              "key": "primary_model_file"
+            },
+            "shape": 1
+          },
+          {
+            "id": 12,
+            "type": "PreviewAny",
+            "pos": [
+              500,
+              865
+            ],
+            "size": [
+              420,
+              165
+            ],
+            "flags": {},
+            "order": 25,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "PreviewAny"
+            },
+            "inputs": [
+              {
+                "name": "source",
+                "type": "*",
+                "link": 14
+              }
+            ],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": null
+              }
+            ],
+            "title": "Loader value · empty if unknown",
+            "widgets_values": [],
+            "widgets_values_named": {},
+            "shape": 1
+          }
+        ],
+        "links": [
+          {
+            "id": 1,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 2,
+            "target_slot": 0,
+            "type": "IMAGE"
+          },
+          {
+            "id": 2,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 8,
+            "target_slot": 0,
+            "type": "IMAGE"
+          },
+          {
+            "id": 3,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 3,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 4,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 8,
+            "target_slot": 7,
+            "type": "STRING"
+          },
+          {
+            "id": 5,
+            "origin_id": 3,
+            "origin_slot": 0,
+            "target_id": 4,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 6,
+            "origin_id": 4,
+            "origin_slot": 0,
+            "target_id": 7,
+            "target_slot": 0,
+            "type": "BOOLEAN"
+          },
+          {
+            "id": 7,
+            "origin_id": 5,
+            "origin_slot": 0,
+            "target_id": 7,
+            "target_slot": 2,
+            "type": "STRING"
+          },
+          {
+            "id": 8,
+            "origin_id": 6,
+            "origin_slot": 0,
+            "target_id": 7,
+            "target_slot": 1,
+            "type": "STRING"
+          },
+          {
+            "id": 9,
+            "origin_id": 7,
+            "origin_slot": 0,
+            "target_id": 8,
+            "target_slot": 1,
+            "type": "STRING"
+          },
+          {
+            "id": 10,
+            "origin_id": 8,
+            "origin_slot": 0,
+            "target_id": -20,
+            "target_slot": 0,
+            "type": "SPARK_IMAGE_OUTPUT"
+          },
+          {
+            "id": 13,
+            "origin_id": 2,
+            "origin_slot": 0,
+            "target_id": 11,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 14,
+            "origin_id": 11,
+            "origin_slot": 0,
+            "target_id": 12,
+            "target_slot": 0,
+            "type": "STRING"
+          }
+        ]
+      }
+    ]
+  }
+}
