@@ -1,0 +1,950 @@
+{
+  "id": "57a77c95-c3e3-4716-98c3-f1ea90ee8b06",
+  "revision": 0,
+  "last_node_id": 239,
+  "last_link_id": 571,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "PrimitiveStringMultiline",
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [
+            316
+          ]
+        }
+      ],
+      "title": "Shared prompt",
+      "properties": {
+        "Node name for S&R": "PrimitiveStringMultiline"
+      },
+      "pos": [
+        60,
+        180
+      ],
+      "size": [
+        480,
+        260
+      ],
+      "order": 5,
+      "mode": 0,
+      "flags": {},
+      "widgets_values": [
+        "A watercolor lighthouse on a small island."
+      ]
+    },
+    {
+      "id": 167,
+      "type": "ad8b6ff3-af58-4401-91c7-9569cf4583a3",
+      "pos": [
+        650,
+        180
+      ],
+      "size": [
+        450,
+        270
+      ],
+      "flags": {},
+      "order": 9,
+      "mode": 2,
+      "properties": {
+        "previewExposures": [],
+        "proxyWidgets": []
+      },
+      "inputs": [
+        {
+          "localized_name": "reference_images",
+          "name": "reference_images",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "reference_image_2",
+          "name": "reference_image_2",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "prompt",
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": 316
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "image",
+          "name": "image",
+          "type": "IMAGE",
+          "links": [],
+          "label": "RGB"
+        },
+        {
+          "localized_name": "image_1",
+          "name": "image_1",
+          "type": "IMAGE",
+          "links": [
+            337
+          ],
+          "label": "RGBA"
+        }
+      ],
+      "widgets_values": [
+        ""
+      ],
+      "widgets_values_named": {
+        "prompt": ""
+      },
+      "color": "#81432d",
+      "shape": 1,
+      "title": "Seedream 5.5 · Billing account"
+    },
+    {
+      "id": 2,
+      "type": "PreviewImage",
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 337
+        }
+      ],
+      "outputs": [],
+      "title": "Selected result",
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "pos": [
+        1230,
+        180
+      ],
+      "size": [
+        480,
+        480
+      ],
+      "order": 5,
+      "mode": 2,
+      "flags": {}
+    },
+    {
+      "id": 3,
+      "type": "MarkdownNote",
+      "inputs": [],
+      "outputs": [],
+      "title": "Paid generation · muted by default",
+      "properties": {
+        "Node name for S&R": "MarkdownNote"
+      },
+      "pos": [
+        60,
+        565
+      ],
+      "size": [
+        1010,
+        310
+      ],
+      "order": 5,
+      "mode": 0,
+      "flags": {},
+      "widgets_values": [
+        "Choose **Billing account** inside the subgraph. Attach up to two optional image inputs or batches. Both accounts can incur charges. Enable the subgraph and preview only when ready to pay. Mute both after use. Use the RGBA output for transparency."
+      ]
+    }
+  ],
+  "links": [
+    [
+      316,
+      1,
+      0,
+      167,
+      2,
+      "STRING"
+    ],
+    [
+      337,
+      167,
+      1,
+      2,
+      0,
+      "IMAGE"
+    ]
+  ],
+  "groups": [],
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "ad8b6ff3-af58-4401-91c7-9569cf4583a3",
+        "version": 1,
+        "state": {
+          "lastGroupId": 37,
+          "lastNodeId": 239,
+          "lastLinkId": 571,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Seedream 5.5 · Billing account",
+        "inputNode": {
+          "id": -10,
+          "bounding": [
+            -190,
+            140,
+            200,
+            130
+          ]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [
+            2330,
+            260,
+            155,
+            100
+          ]
+        },
+        "inputs": [
+          {
+            "id": "29f20e7a-616c-4e03-9408-a581ab377e0c",
+            "name": "reference_images",
+            "type": "IMAGE",
+            "linkIds": [
+              312,
+              565
+            ],
+            "localized_name": "reference_images",
+            "shape": 7,
+            "pos": [
+              51,
+              44
+            ]
+          },
+          {
+            "id": "7bc7fdc9-6148-478e-93f3-41fafbd04001",
+            "name": "reference_image_2",
+            "type": "IMAGE",
+            "linkIds": [
+              313,
+              566
+            ],
+            "localized_name": "reference_image_2",
+            "shape": 7,
+            "pos": [
+              51,
+              64
+            ]
+          },
+          {
+            "id": "6472f317-d31b-455d-9fd8-9108e6d8ac5f",
+            "name": "prompt",
+            "type": "STRING",
+            "linkIds": [
+              309,
+              311
+            ],
+            "localized_name": "prompt",
+            "pos": [
+              51,
+              24
+            ]
+          }
+        ],
+        "outputs": [
+          {
+            "id": "8c8e521c-ef4b-4492-b187-85327eac4eb7",
+            "name": "image",
+            "type": "IMAGE",
+            "linkIds": [
+              66
+            ],
+            "localized_name": "image",
+            "pos": [
+              24,
+              24
+            ],
+            "label": "RGB"
+          },
+          {
+            "id": "8dffa60e-f188-4a37-8c37-c00f809627b3",
+            "name": "image_1",
+            "type": "IMAGE",
+            "linkIds": [
+              67
+            ],
+            "localized_name": "image_1",
+            "pos": [
+              24,
+              44
+            ],
+            "label": "RGBA"
+          }
+        ],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 161,
+            "type": "ByteDanceSeedreamNodeV3",
+            "pos": [
+              460,
+              40
+            ],
+            "size": [
+              415,
+              415
+            ],
+            "flags": {},
+            "order": 6,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "ByteDanceSeedreamNodeV3"
+            },
+            "inputs": [
+              {
+                "localized_name": "prompt",
+                "name": "prompt",
+                "type": "STRING",
+                "widget": {
+                  "name": "prompt"
+                },
+                "link": 311
+              },
+              {
+                "localized_name": "model",
+                "name": "model",
+                "type": "COMFY_DYNAMICCOMBO_V3",
+                "widget": {
+                  "name": "model"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "size_preset",
+                "name": "model.size_preset",
+                "type": "COMBO",
+                "widget": {
+                  "name": "model.size_preset"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "width",
+                "name": "model.width",
+                "type": "INT",
+                "widget": {
+                  "name": "model.width"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "height",
+                "name": "model.height",
+                "type": "INT",
+                "widget": {
+                  "name": "model.height"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "background",
+                "name": "model.background",
+                "type": "COMBO",
+                "widget": {
+                  "name": "model.background"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "images",
+                "name": "model.images",
+                "type": "COMFY_AUTOGROW_V3",
+                "link": null
+              },
+              {
+                "localized_name": "image_1",
+                "name": "model.images.image_1",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": 565
+              },
+              {
+                "localized_name": "image_2",
+                "name": "model.images.image_2",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": 566
+              },
+              {
+                "localized_name": "image_3",
+                "name": "model.images.image_3",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "seed",
+                "name": "model.seed",
+                "type": "INT",
+                "widget": {
+                  "name": "model.seed"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "watermark",
+                "name": "model.watermark",
+                "type": "BOOLEAN",
+                "widget": {
+                  "name": "model.watermark"
+                },
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "IMAGE",
+                "name": "IMAGE",
+                "type": "IMAGE",
+                "links": [
+                  252
+                ]
+              }
+            ],
+            "widgets_values": [
+              "",
+              "seedream 5.5",
+              "(2K) Auto",
+              2048,
+              2048,
+              "auto",
+              42,
+              "fixed",
+              false,
+              "fixed"
+            ],
+            "widgets_values_named": {
+              "prompt": "",
+              "model": "seedream 5.5",
+              "model.size_preset": "(2K) Auto",
+              "model.width": 2048,
+              "model.height": 2048,
+              "model.background": "auto",
+              "model.seed": 42,
+              "control_after_generate#1": "fixed",
+              "model.watermark": false,
+              "control_after_generate": "fixed"
+            },
+            "color": "#432",
+            "bgcolor": "#653",
+            "shape": 1,
+            "title": "Comfy.org credits · Seedream 5.5"
+          },
+          {
+            "id": 43,
+            "type": "SparkArkImageGenerate",
+            "pos": [
+              460,
+              580
+            ],
+            "size": [
+              415,
+              605
+            ],
+            "flags": {},
+            "order": 4,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "SparkArkImageGenerate"
+            },
+            "inputs": [
+              {
+                "localized_name": "endpoint_id",
+                "name": "endpoint_id",
+                "type": "STRING",
+                "widget": {
+                  "name": "endpoint_id"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "prompt",
+                "name": "prompt",
+                "type": "STRING",
+                "widget": {
+                  "name": "prompt"
+                },
+                "link": 309
+              },
+              {
+                "localized_name": "size",
+                "name": "size",
+                "type": "STRING",
+                "widget": {
+                  "name": "size"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "background",
+                "name": "background",
+                "type": "COMBO",
+                "widget": {
+                  "name": "background"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "watermark",
+                "name": "watermark",
+                "type": "BOOLEAN",
+                "widget": {
+                  "name": "watermark"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "variation",
+                "name": "variation",
+                "type": "INT",
+                "widget": {
+                  "name": "variation"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "reference_images",
+                "name": "reference_images",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": 312
+              },
+              {
+                "localized_name": "reference_image_2",
+                "name": "reference_image_2",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": 313
+              },
+              {
+                "localized_name": "reference_image_3",
+                "name": "reference_image_3",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "reference_image_4",
+                "name": "reference_image_4",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "reference_image_5",
+                "name": "reference_image_5",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "reference_image_6",
+                "name": "reference_image_6",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "reference_image_7",
+                "name": "reference_image_7",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "reference_image_8",
+                "name": "reference_image_8",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "reference_image_9",
+                "name": "reference_image_9",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "reference_image_10",
+                "name": "reference_image_10",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              },
+              {
+                "localized_name": "composite_reference",
+                "name": "composite_reference",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "image",
+                "name": "image",
+                "type": "IMAGE",
+                "links": []
+              },
+              {
+                "localized_name": "rgba",
+                "name": "rgba",
+                "type": "IMAGE",
+                "links": [
+                  34
+                ]
+              },
+              {
+                "localized_name": "mask",
+                "name": "mask",
+                "type": "MASK",
+                "links": []
+              }
+            ],
+            "widgets_values": [
+              "seedream-5-5-261028",
+              "",
+              "2K",
+              "auto",
+              false,
+              0,
+              "fixed"
+            ],
+            "widgets_values_named": {
+              "endpoint_id": "seedream-5-5-261028",
+              "prompt": "",
+              "size": "2K",
+              "background": "auto",
+              "watermark": false,
+              "variation": 0,
+              "control_after_generate": "fixed"
+            },
+            "shape": 1,
+            "title": "BytePlus · direct billing"
+          },
+          {
+            "id": 33,
+            "type": "BranchNode",
+            "pos": [
+              970,
+              260
+            ],
+            "size": [
+              390,
+              190
+            ],
+            "flags": {},
+            "order": 2,
+            "mode": 0,
+            "properties": {
+              "Node name for S&R": "BranchNode"
+            },
+            "inputs": [
+              {
+                "name": "autogrow",
+                "type": "COMFY_AUTOGROW_V3",
+                "link": null
+              },
+              {
+                "label": "Comfy.org credits",
+                "localized_name": "branch0",
+                "name": "autogrow.branch0",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": 252
+              },
+              {
+                "label": "BytePlus · own account",
+                "localized_name": "branch1",
+                "name": "autogrow.branch1",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": 34
+              },
+              {
+                "localized_name": "branch",
+                "name": "branch",
+                "type": "STRING",
+                "widget": {
+                  "name": "branch"
+                },
+                "link": null
+              },
+              {
+                "localized_name": "branch2",
+                "name": "autogrow.branch2",
+                "shape": 7,
+                "type": "IMAGE",
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "output",
+                "name": "output",
+                "type": "IMAGE",
+                "links": [
+                  569
+                ]
+              }
+            ],
+            "title": "Billing account · choose one",
+            "widgets_values": [
+              "Comfy.org credits",
+              [
+                "Comfy.org credits",
+                "BytePlus · own account"
+              ]
+            ],
+            "widgets_values_named": {
+              "branch": "Comfy.org credits",
+              "branch_names": [
+                "Comfy.org credits",
+                "BytePlus · own account"
+              ]
+            },
+            "shape": 1
+          },
+          {
+            "id": 237,
+            "type": "SplitImageWithAlpha",
+            "inputs": [
+              {
+                "name": "image",
+                "type": "IMAGE",
+                "link": 569
+              }
+            ],
+            "outputs": [
+              {
+                "name": "IMAGE",
+                "type": "IMAGE",
+                "links": [
+                  570,
+                  66
+                ]
+              },
+              {
+                "name": "MASK",
+                "type": "MASK",
+                "links": [
+                  571
+                ]
+              }
+            ],
+            "title": "RGB and transparency",
+            "properties": {
+              "Node name for S&R": "SplitImageWithAlpha"
+            },
+            "pos": [
+              1450,
+              260
+            ],
+            "size": [
+              330,
+              120
+            ],
+            "order": 5,
+            "mode": 0,
+            "flags": {}
+          },
+          {
+            "id": 238,
+            "type": "JoinImageWithAlpha",
+            "inputs": [
+              {
+                "name": "image",
+                "type": "IMAGE",
+                "link": 570
+              },
+              {
+                "name": "alpha",
+                "type": "MASK",
+                "link": 571
+              }
+            ],
+            "outputs": [
+              {
+                "name": "IMAGE",
+                "type": "IMAGE",
+                "links": [
+                  67
+                ]
+              }
+            ],
+            "title": "Preserve RGBA",
+            "properties": {
+              "Node name for S&R": "JoinImageWithAlpha"
+            },
+            "pos": [
+              1890,
+              430
+            ],
+            "size": [
+              330,
+              120
+            ],
+            "order": 5,
+            "mode": 0,
+            "flags": {}
+          },
+          {
+            "id": 178,
+            "type": "MarkdownNote",
+            "pos": [
+              970,
+              620
+            ],
+            "size": [
+              1240,
+              810
+            ],
+            "flags": {},
+            "order": 1,
+            "mode": 0,
+            "properties": {},
+            "inputs": [],
+            "outputs": [],
+            "title": "Seedream 5.5 · one request per selected route",
+            "widgets_values": [
+              "![Process map](/extensions/spark_node_details/maps/seedream-billing.svg?v=1)\n\n### Billing account\n**Choose one route before you enable this group.** Both routes can incur charges. No automatic fallback.\n \n**Comfy.org credits** → native Partner Node → Comfy proxy → Seedream  \n**BytePlus · own account** → direct ModelArk request → Seedream\n\nBoth routes use the same prompt, reference images. Both default to watermark off. Defaults are Seedream 5.5, 2K Auto and automatic background. If you change a model or size, check both nodes. The Ark variation control refreshes the request. It does not send a seed.\n\n**RGB** removes transparency. **RGBA** keeps it when available. Connect previews and savers after the selector. A separate preview on a provider can trigger another paid request.\n\nKeep API keys out of widgets. The Ark endpoint field is a model ID. Mute this group after use."
+            ],
+            "widgets_values_named": {
+              "text": "![Process map](/extensions/spark_node_details/maps/seedream-billing.svg?v=1)\n\n### Billing account\n**Choose one route before you enable this group.** Both routes can incur charges. No automatic fallback.\n \n**Comfy.org credits** → native Partner Node → Comfy proxy → Seedream  \n**BytePlus · own account** → direct ModelArk request → Seedream\n\nBoth routes use the same prompt, reference images. Both default to watermark off. Defaults are Seedream 5.5, 2K Auto and automatic background. If you change a model or size, check both nodes. The Ark variation control refreshes the request. It does not send a seed.\n\n**RGB** removes transparency. **RGBA** keeps it when available. Connect previews and savers after the selector. A separate preview on a provider can trigger another paid request.\n\nKeep API keys out of widgets. The Ark endpoint field is a model ID. Mute this group after use."
+            },
+            "color": "#194461",
+            "bgcolor": "#152f43",
+            "shape": 1
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 309,
+            "origin_id": -10,
+            "origin_slot": 2,
+            "target_id": 43,
+            "target_slot": 1,
+            "type": "STRING"
+          },
+          {
+            "id": 311,
+            "origin_id": -10,
+            "origin_slot": 2,
+            "target_id": 161,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 312,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 43,
+            "target_slot": 6,
+            "type": "IMAGE"
+          },
+          {
+            "id": 565,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 161,
+            "target_slot": 7,
+            "type": "IMAGE"
+          },
+          {
+            "id": 313,
+            "origin_id": -10,
+            "origin_slot": 1,
+            "target_id": 43,
+            "target_slot": 7,
+            "type": "IMAGE"
+          },
+          {
+            "id": 566,
+            "origin_id": -10,
+            "origin_slot": 1,
+            "target_id": 161,
+            "target_slot": 8,
+            "type": "IMAGE"
+          },
+          {
+            "id": 252,
+            "origin_id": 161,
+            "origin_slot": 0,
+            "target_id": 33,
+            "target_slot": 1,
+            "type": "IMAGE"
+          },
+          {
+            "id": 34,
+            "origin_id": 43,
+            "origin_slot": 1,
+            "target_id": 33,
+            "target_slot": 2,
+            "type": "IMAGE"
+          },
+          {
+            "id": 569,
+            "origin_id": 33,
+            "origin_slot": 0,
+            "target_id": 237,
+            "target_slot": 0,
+            "type": "IMAGE"
+          },
+          {
+            "id": 570,
+            "origin_id": 237,
+            "origin_slot": 0,
+            "target_id": 238,
+            "target_slot": 0,
+            "type": "IMAGE"
+          },
+          {
+            "id": 571,
+            "origin_id": 237,
+            "origin_slot": 1,
+            "target_id": 238,
+            "target_slot": 1,
+            "type": "IMAGE"
+          },
+          {
+            "id": 66,
+            "origin_id": 237,
+            "origin_slot": 0,
+            "target_id": -20,
+            "target_slot": 0,
+            "type": "IMAGE"
+          },
+          {
+            "id": 67,
+            "origin_id": 238,
+            "origin_slot": 0,
+            "target_id": -20,
+            "target_slot": 1,
+            "type": "IMAGE"
+          }
+        ],
+        "extra": {}
+      }
+    ]
+  },
+  "config": {},
+  "extra": {},
+  "version": 0.4
+}

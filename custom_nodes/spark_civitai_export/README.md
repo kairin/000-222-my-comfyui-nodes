@@ -6,20 +6,20 @@ Open **Civitai · Format saved PNG** in the example to see the process map above
 
 ```mermaid
 flowchart TD
-  A[["29 · Save Image · native ComfyUI"]]:::native --> B[("Original PNG<br/>Pixels, workflow and API prompt")]:::file
-  A -->|"images wire"| C[["30 · Format Saved PNG<br/>Read this saver's file list from the execution cache"]]:::custom
+  A[["Save Image · native ComfyUI"]]:::native --> B[("Original PNG<br/>Pixels, workflow and API prompt")]:::file
+  A -->|"images wire"| C[["Format Saved PNG<br/>Read this saver's file list from the execution cache"]]:::custom
   B -.->|"Open the exact file for each image"| D
-  C --> D{"Native PNG with graph<br/>and traceable sampler?"}:::check
-  D -->|No| E["Stop and report the problem<br/>Keep the original PNG"]:::warn
-  D -->|Yes| F["Follow the selected image path<br/>Resolve switches and read each sampling pass"]:::custom
-  F --> G["Civitai parameters<br/>Base prompt, negative prompt, seed, steps,<br/>CFG, sampler, size and available resource IDs"]:::native
-  F --> H["Readable prompt and JSON<br/>Pass settings, model names and LoRA strengths<br/>Include LoRAs without a registry entry"]:::native
+  C --> D{"Traceable sampler or<br/>supported provider?"}:::check
+  D -->|No| E["Skip the copy and explain why<br/>Keep the original PNG"]:::warn
+  D -->|Yes| F["Follow the selected image path<br/>Read active passes or the provider record"]:::custom
+  F --> G["Civitai parameters<br/>Available prompts, seed and sampler settings,<br/>CFG, size and known resource IDs"]:::native
+  F --> H["Readable prompt and JSON<br/>Pass settings, model names and LoRA strengths<br/>Provider only · Steps 0 means unavailable"]:::native
   G --> I[["Add metadata without changing the original chunks"]]:::custom
   H --> I
   I --> J[("Civitai subfolder<br/>One new copy per image")]:::file
-  I --> K["31 · Readable report<br/>Pass settings, LoRAs and warnings"]:::native
-  I --> L["34 · JSON details<br/>Files, sizes, timing and warnings"]:::native
-  I --> M["35 · PNG parameters<br/>Exact embedded Civitai text"]:::native
+  I --> K["Readable report<br/>Pass settings, LoRAs and warnings"]:::native
+  I --> L["JSON details<br/>Files, sizes, timing and warnings"]:::native
+  I --> M["PNG parameters<br/>Exact embedded Civitai text"]:::native
   classDef native fill:#e5f1ff,stroke:#4679aa,color:#163a60
   classDef custom fill:#d6f6ec,stroke:#007c67,color:#06483c,stroke-width:2px
   classDef file fill:#efe8ff,stroke:#795ab4,color:#3a2863
@@ -43,7 +43,13 @@ Use `--output folder` to choose a directory. For a graph with several output nod
 
 ## Scope
 
-Tested on ComfyUI 0.48.2. Supports ordinary KSampler and KSampler Advanced chains, direct prompts, selected native switches and branches, primitive values and standard LoRA loaders. Dynamic text, custom sampling, provider images and merged paths may have missing information. Check the details output. Unsupported sampler paths, missing graphs and previously formatted PNGs are rejected. Use native Save Image alone when no copy is needed.
+Tested on ComfyUI 0.48.2. Supports ordinary KSampler and KSampler Advanced chains, direct prompts, selected native switches and branches, primitive values and standard LoRA loaders. Dynamic text, custom sampling, provider images and merged paths may have missing information. Check the details output. The live node keeps the original and reports a skipped copy when it cannot trace generation. The standalone command reports an error for these files. Use native Save Image alone when no copy is needed.
+
+## Additional generation paths
+
+The formatter follows supported SamplerCustomAdvanced chains and reads configured detailer settings. A detailer in the graph does not prove that it found a region. The node uses available cached controls and prompt text. The standalone command only has the saved graph. Check the report for missing values. A routed Seedream request with a recognized provider node can supply a model, prompt and seed without sampler settings. For that path, `Steps: 0` and `Sampler trace: unavailable` mark missing information.
+
+New workflows need only the saved image connection. Existing workflows can also connect their prompt strings. The formatter includes those strings in the copy. Review the prompts before you share the image.
 
 ## Inspect a run
 

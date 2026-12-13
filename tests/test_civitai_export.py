@@ -120,3 +120,94 @@ class TestExport(unittest.TestCase):
             Image.new("RGB", (8, 8)).save(src)
             with self.assertRaisesRegex(ValueError, "prompt and workflow"):
                 export(src, temp)
+
+    def test_provider_has_no_invented_sampler(self):
+        from custom_nodes.spark_civitai_export.formatter import parameters
+
+        graph = workflow()
+        graph["save"]["inputs"]["images"] = ["choice", 0]
+        graph["choice"] = {
+            "class_type": "SeedreamProviderImage",
+            "inputs": {
+                "use_comfy_balance": True,
+                "comfy_balance": ["provider", 0],
+                "bypass_image": ["decode", 0],
+            },
+        }
+        graph["provider"] = {
+            "class_type": "ByteDanceSeedreamNodeV3",
+            "inputs": {"model": "seedream 5.5", "model.seed": 47, "prompt": "a garden"},
+        }
+        report = trace(graph)
+        text = parameters(report, (64, 64))
+        self.assertIn("Steps: 0, Sampler trace: unavailable", text)
+        self.assertIn("a garden", text)
+        self.assertNotIn("CFG scale:", text)
+        self.assertEqual(report["passes"], [])
+        graph["choice"]["inputs"]["use_comfy_balance"] = False
+        self.assertEqual(trace(graph)["passes"][0]["seed"], 123)
+
+    def test_custom_sampler_without_cfg(self):
+        from custom_nodes.spark_civitai_export.formatter import parameters
+
+        graph = workflow()
+        graph.update(
+            {
+                "base": {
+                    "class_type": "SamplerCustomAdvanced",
+                    "inputs": {
+                        "noise": ["noise", 0],
+                        "guider": ["guider", 0],
+                        "sampler": ["selector", 0],
+                        "sigmas": ["scheduler", 0],
+                    },
+                },
+                "noise": {"class_type": "RandomNoise", "inputs": {"noise_seed": 543}},
+                "guider": {
+                    "class_type": "BasicGuider",
+                    "inputs": {"model": ["load", 0], "conditioning": ["positive", 0]},
+                },
+                "selector": {
+                    "class_type": "KSamplerSelect",
+                    "inputs": {"sampler_name": "euler"},
+                },
+                "scheduler": {
+                    "class_type": "Ideogram4Scheduler",
+                    "inputs": {"steps": 12},
+                },
+            }
+        )
+        text = parameters(trace(graph), (32, 32))
+        for value in ("a ceramic cup", "Steps: 12", "Seed: 543", "Ideogram4Scheduler"):
+            self.assertIn(value, text)
+        self.assertNotIn("CFG scale:", text)
+
+    def test_runtime_switch_and_lora_stack(self):
+        graph = workflow()
+        graph["switch"]["inputs"]["switch"] = ["test", 0]
+        graph["test"] = {"class_type": "ImpactIsNotEmptySEGS", "inputs": {}}
+        graph["lora"] = {
+            "class_type": "Lora Loader (LoraManager)",
+            "inputs": {
+                "model": ["load", 0],
+                "loras": {
+                    "__value__": [
+                        {
+                            "name": "one",
+                            "active": True,
+                            "strength": "0.8",
+                            "clipStrength": "0.6",
+                        },
+                        {"name": "off", "active": False, "strength": "1"},
+                        {"name": "two", "active": True, "strength": "0.4"},
+                    ]
+                },
+            },
+        }
+        report = trace(
+            graph, runtime=lambda node, slot: False if node == "test" else None
+        )
+        self.assertEqual(
+            [row["file"] for row in report["passes"][0]["loras"]], ["one", "two"]
+        )
+        self.assertEqual(report["passes"][0]["loras"][0]["clip"], 0.6)
