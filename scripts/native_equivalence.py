@@ -1,14 +1,22 @@
-"""Compare a custom node with its built-in replacement on a running ComfyUI.
+"""Compare a custom node with its built-in replacement on a test ComfyUI.
 
-Both versions run in one API-format graph on small CPU-only images, so the
-test needs no models and no provider calls. It uses the raw ComfyUI routes
-(`/prompt`, `/history`, `/view`), which have no compatibility guarantee.
+Run this only against a separate test installation of ComfyUI, for example
+`--url http://127.0.0.1:8199`. Do not run it against a live server unless the
+owner approves.
 
-Usage (set COMFY_URL, for example https://host:port):
+The graphs are API-format, on small CPU-only images. The tests cover image
+selection and alpha handling, and check that only the selected branch
+executes. They use the raw ComfyUI routes (`/prompt`, `/history`, `/view`),
+which have no compatibility guarantee.
 
-    uv run --no-project python scripts/native_equivalence.py provider-gate
+It cannot see browser scripts, bypassed nodes, muted nodes, or the behaviour of
+real paid provider nodes. A pass is not evidence about any of those.
+
+Usage (--url is required):
+
+    uv run --no-project python scripts/native_equivalence.py provider-gate --url http://127.0.0.1:8199
     uv run --no-project --with websocket-client \
-        python scripts/native_equivalence.py provider-lazy
+        python scripts/native_equivalence.py provider-lazy --url http://127.0.0.1:8199
 
 Add --insecure for a server with a self-signed certificate.
 """
@@ -16,7 +24,6 @@ Add --insecure for a server with a self-signed certificate.
 import argparse
 import itertools
 import json
-import os
 import ssl
 import sys
 import time
@@ -184,11 +191,11 @@ def provider_lazy(server: Server, base: str, insecure: bool) -> bool:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("test", choices=("provider-gate", "provider-lazy"))
-    parser.add_argument("--url", default=os.environ.get("COMFY_URL"))
+    parser.add_argument("--url", required=True)
     parser.add_argument("--insecure", action="store_true")
     args = parser.parse_args()
     if not args.url:
-        parser.error("Set COMFY_URL or pass --url.")
+        parser.error("Pass a non-empty --url.")
     server = Server(args.url, args.insecure)
     if args.test == "provider-gate":
         passed = provider_gate(server)
