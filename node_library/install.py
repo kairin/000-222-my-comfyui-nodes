@@ -7,12 +7,15 @@ from pathlib import Path
 
 LIB = Path(__file__).resolve().parent
 ROOT = LIB.parent
+LEGACY_OUTPUT = "ComfyUI-Civitai-Two-Pass"
 
 
 def plan(names):
     packages = json.loads((LIB / "inventory.json").read_text())
     paths = {"custom_nodes/spark_node_details"}
     for name in names:
+        if name == LEGACY_OUTPUT:
+            name = "spark_image_output"
         selected = [
             entry for key, entry in packages.items() if name in (key, entry["group"])
         ]
@@ -43,6 +46,10 @@ def main():
         parser.error(str(exc))
     for source in sources:
         target = args.custom_nodes / source.name
+        legacy = args.custom_nodes / LEGACY_OUTPUT
+        if source.name == "spark_image_output" and (legacy.exists() or legacy.is_symlink()):
+            print("KEEP", legacy, "Review and rename the original package before installing spark_image_output.")
+            continue
         if target.exists() or target.is_symlink():
             print("KEEP", target)
             continue

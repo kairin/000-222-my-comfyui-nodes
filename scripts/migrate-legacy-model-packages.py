@@ -281,11 +281,10 @@ def migrate_one(
     lines.append(f"  write: {desc_path}")
     if apply:
         for comp in pkg.components:
-            if comp.path != ".":
-                if not (dest / comp.path).exists():
-                    raise SystemExit(
-                        f"Missing component path after move: {dest / comp.path}"
-                    )
+            if comp.path != "." and not (dest / comp.path).exists():
+                raise SystemExit(
+                    f"Missing component path after move: {dest / comp.path}"
+                )
         desc_path.write_text(
             json.dumps(_descriptor(pkg), indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",

@@ -27,6 +27,10 @@ and browser-observed execution events. Browser times are approximate and
 exclude work that finished before the tab opened. The panel never invents
 network traffic from socket types. Only instrumented services report bytes.
 
+The shared extension wraps long names and text in library nodes. Change the node width to reflow the text.
+Nodes grow to fit the content and return to their previous height when the text gets shorter.
+Custom editors keep their own internal scroll controls. The extension does not move nearby nodes.
+
 ## Compatibility and consolidation
 
 Keep each registered ID and positional widget order stable. Group installation
@@ -123,7 +127,7 @@ The restore tool copies files only. It does not activate services.
 
 | Package | Registered IDs and workflow counts |
 |---|---|
-| [ComfyUI-Civitai-Two-Pass](metadata/ComfyUI-Civitai-Two-Pass) | `CivitaiTwoPassSave` (1), `CivitaiWorkflowSave` (46) |
+| [spark_image_output](metadata/spark_image_output/README.md) | `CivitaiTwoPassSave` (1), `CivitaiWorkflowSave` (46) |
 | [comfy_krea_civitai_save](metadata/comfy_krea_civitai_save.py) | `KreaCivitaiSaveImage` (5) |
 | [spark_contextual_lora](metadata/spark_contextual_lora) | `SparkSelectLoraTriggers` (2) |
 | [spark_lora_metadata](metadata/spark_lora_metadata) | `SparkLoraMetadataTags` (9) |

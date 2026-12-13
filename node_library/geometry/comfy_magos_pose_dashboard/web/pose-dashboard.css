@@ -1,4 +1,4 @@
-.ipd, .ipd-launcher {
+.ipd {
   --ipd-surface: #142024;
   --ipd-panel: #19282c;
   --ipd-line: #355055;
@@ -8,19 +8,6 @@
   font-family: "Inter", system-ui, sans-serif;
   color: var(--ipd-ink);
   color-scheme: dark;
-}
-.ipd-launcher {
-  position: fixed;
-  inset: 88px 16px auto auto;
-  z-index: 101;
-  padding: 9px 14px;
-  border: 1px solid var(--ipd-line);
-  border-radius: 8px;
-  background: var(--ipd-surface);
-  box-shadow: 0 4px 18px #0006;
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
 }
 .ipd {
   box-sizing: border-box;
@@ -48,8 +35,8 @@
 }
 .ipd button { padding: 7px 11px; cursor: pointer; }
 .ipd button:disabled { opacity: .47; cursor: default; }
-.ipd button:not(:disabled):hover, .ipd-launcher:hover { border-color: var(--ipd-accent); }
-.ipd :focus-visible, .ipd-launcher:focus-visible { outline: 2px solid var(--ipd-accent); outline-offset: 3px; }
+.ipd button:not(:disabled):hover { border-color: var(--ipd-accent); }
+.ipd :focus-visible { outline: 2px solid var(--ipd-accent); outline-offset: 3px; }
 .ipd button[aria-pressed=true] { color: #b5f7eb; border-color: #5fa798; background: #254b48; }
 .ipd .ipd-primary { color: #102620; background: var(--ipd-accent); border-color: var(--ipd-accent); font-weight: 690; }
 .ipd-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

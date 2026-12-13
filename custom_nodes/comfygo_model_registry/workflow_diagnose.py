@@ -102,7 +102,7 @@ def load_workflow_file(path: pathlib.Path) -> dict[str, Any]:
     text = path.read_text(encoding="utf-8")
     data = json.loads(text)
     if not isinstance(data, dict):
-        raise ValueError(f"Workflow file must be a JSON object: {path}")
+        raise ValueError(f"Workflow file must be a JSON object: {path}")  # noqa: TRY004 - invalid file content, preserve ValueError
     return normalize_workflow(data)
 
 

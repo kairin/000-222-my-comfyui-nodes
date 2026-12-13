@@ -8,12 +8,11 @@ phases.
 from __future__ import annotations
 
 import errno
-import os
-from datetime import date
-
 import json
+import os
 import pathlib
 import time
+from datetime import date
 
 import pytest
 
@@ -62,9 +61,8 @@ def test_dry_run_creates_no_trash(managed_folder: pathlib.Path) -> None:
     """Dry-run must never create .comfygo_trash directory."""
     model_root = managed_folder.parent
     gc.scan_model_root(model_root)
-    assert not (
-        model_root / ".comfygo_trash"
-    ).exists(), "Dry-run must not create .comfygo_trash/"
+    trash = model_root / ".comfygo_trash"
+    assert not trash.exists(), "Dry-run must not create .comfygo_trash/"
 
 
 # ── T010: dry-run with ambiguous folders ───────────────────────────

@@ -45,7 +45,7 @@ def _normalize_hf_repo(value: str) -> str:
 
     try:
         parsed = urllib.parse.urlparse(value)
-    except Exception:
+    except ValueError:
         return value
 
     host = (parsed.hostname or "").lower()
@@ -119,10 +119,8 @@ def _read_token() -> str:
     for path in candidates:
         try:
             return path.read_text(encoding="utf-8").strip()
-        except FileNotFoundError:
-            continue
-        except Exception:
-            continue
+        except (OSError, UnicodeError):
+            pass
 
     return ""
 
@@ -146,7 +144,7 @@ def _fetch_civitai(model_name: str, token: str) -> dict[str, Any] | None:
                     "nsfw": item.get("nsfw"),
                     "description": item.get("description"),
                 }
-    except Exception as e:
+    except (OSError, ValueError, AttributeError, KeyError, IndexError, TypeError) as e:
         print(f"Civitai query failed for {model_name}: {e}")
     return None
 
@@ -364,7 +362,7 @@ def _to_output_location(
     root = _resolve_models_root(models_root)
     if root is None:
         # Fallback to current behavior if no known model root is configured.
-        fallback = Path(".").resolve()
+        fallback = Path.cwd()
         return fallback, False, fallback.name
 
     name = _default_package_name(repo, revision)
@@ -1154,7 +1152,7 @@ def main() -> int:
         package_mode = True
     else:
         if not repo:
-            current_dir = Path(".").resolve()
+            current_dir = Path.cwd()
             inferred_repo = inferred_revision = inferred_package_name = None
             if current_dir.is_dir():
                 try:
