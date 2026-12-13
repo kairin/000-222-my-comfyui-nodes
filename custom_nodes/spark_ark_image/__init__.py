@@ -155,6 +155,9 @@ def generate_image(body, key):
     return rgba[..., :3].contiguous(), rgba, 1 - rgba[..., 3]
 
 
+MAX_REFERENCE_IMAGES = 10
+
+
 class ArkImageGenerate:
     @classmethod
     def INPUT_TYPES(cls):
@@ -190,14 +193,13 @@ class ArkImageGenerate:
                     "IMAGE",
                     {"tooltip": "First reference image or an existing image batch."},
                 ),
-                "reference_image_2": (
-                    "IMAGE",
-                    {"tooltip": "Second reference at its own dimensions."},
-                ),
-                "reference_image_3": (
-                    "IMAGE",
-                    {"tooltip": "Third reference at its own dimensions."},
-                ),
+                **{
+                    f"reference_image_{index}": (
+                        "IMAGE",
+                        {"tooltip": f"Reference {index} at its own dimensions."},
+                    )
+                    for index in range(2, MAX_REFERENCE_IMAGES + 1)
+                },
             },
         }
 
@@ -221,27 +223,48 @@ class ArkImageGenerate:
         reference_images=None,
         reference_image_2=None,
         reference_image_3=None,
+        reference_image_4=None,
+        reference_image_5=None,
+        reference_image_6=None,
+        reference_image_7=None,
+        reference_image_8=None,
+        reference_image_9=None,
+        reference_image_10=None,
     ):
-        if not endpoint_id.strip() or not prompt.strip() or not size.strip():
+        size = size.strip()
+        if not endpoint_id.strip() or not prompt.strip() or not size:
             raise ValueError("Enter the Ark endpoint ID, a prompt, and a size.")
+        dimensions = re.fullmatch(r"([0-9]+)\s*[xX×]\s*([0-9]+)", size)
+        if dimensions:
+            size = f"{dimensions[1]}x{dimensions[2]}"
         key = read_api_key()
         body = {
             "model": endpoint_id.strip(),
             "prompt": prompt,
-            "size": size.strip(),
+            "size": size,
             "response_format": "b64_json",
             "output_format": "png",
             "background": background,
             "watermark": watermark,
         }
-        batches = [
-            images
-            for images in (reference_images, reference_image_2, reference_image_3)
-            if images is not None
-        ]
+        inputs = (
+            reference_images,
+            reference_image_2,
+            reference_image_3,
+            reference_image_4,
+            reference_image_5,
+            reference_image_6,
+            reference_image_7,
+            reference_image_8,
+            reference_image_9,
+            reference_image_10,
+        )
+        batches = [images for images in inputs if images is not None]
         if batches:
-            if sum(len(images) for images in batches) > 10:
-                raise ValueError("Ark accepts up to 10 reference images per request.")
+            if sum(len(images) for images in batches) > MAX_REFERENCE_IMAGES:
+                raise ValueError(
+                    f"Ark accepts up to {MAX_REFERENCE_IMAGES} reference images per request."
+                )
             references = []
             for images in batches:
                 references.extend(encode_references(images))
