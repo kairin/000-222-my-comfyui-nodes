@@ -37,7 +37,7 @@ diff --git a/tools/server/ideogram-encode.h b/tools/server/ideogram-encode.h
 new file mode 100644
 --- /dev/null
 +++ b/tools/server/ideogram-encode.h
-@@ -0,0 +1,191 @@
+@@ -0,0 +1,194 @@
 +#pragma once
 +
 +#include "llama.h"
@@ -140,6 +140,9 @@ new file mode 100644
 +    cparams.n_outputs_max = 1;
 +    cparams.embeddings    = false;
 +    cparams.no_perf       = true;
++    cparams.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_DISABLED;
++    cparams.type_k          = GGML_TYPE_F32;
++    cparams.type_v          = GGML_TYPE_F32;
 +
 +    struct ctx_deleter {
 +        void operator()(llama_context * p) const noexcept {

@@ -16,17 +16,18 @@ Layout convention (from ``comfy/text_encoders/ideogram4.py``):
     ComfyUI interleaves it via ``permute(0, 2, 3, 1).reshape(1, T, 4096 * 13)``,
     so feature index ``h * 13 + tap_idx`` holds hidden dim ``h`` of tap ``tap_idx``.
 
-Documented default tolerances (strict same-weights / float-precision parity):
-    - ``atol = 1e-3``, ``rtol = 1e-2``: elementwise ``|c - r| <= atol + rtol * |r|``
-      must hold for every element of every tap and overall.
-    - ``min_cosine = 0.999``: minimum per-token cosine similarity across all ``T``
-      tokens must be ``>= 0.999`` for every tap and overall.
-    - ``max_rel_l2 = 0.05``: relative L2 error ``||c - r||_2 / ||r||_2`` must be
-      ``<= 0.05`` for every tap and overall.
-
-For quantized (e.g. Q4 GGUF) vs unquantized (BF16/INT8) comparisons, override
-tolerances explicitly on the CLI (e.g. ``--atol 5.0 --rtol 0.5 --min-cosine 0.90
---max-rel-l2 0.35``).
+Documented acceptance profiles:
+    - ``same-weights`` (default): ``atol=5e-3``, ``rtol=1e-2``,
+      ``min_cosine=0.9999``, ``max_rel_l2=0.01`` (passes identical-weight
+      float32 comparisons, and rejects negative controls).
+    - ``strict``: ``atol=1e-4``, ``rtol=1e-3``, ``min_cosine=0.99999``,
+      ``max_rel_l2=1e-3`` (for exact F32-KV synthetic parity).
+    - ``real-weights``: provisional cosine-primary + relative-L2 acceptance rule
+      (``min_cosine=0.98``, ``max_rel_l2=0.25``, provisional and uncalibrated
+      until measured on real weights; elementwise ``allclose`` disabled unless
+      the caller explicitly passes ``--atol`` or ``--rtol``). A numerical pass
+      in ``real-weights`` mode still requires a paired Ideogram 4.6 image check
+      before acceptance.
 
 Exit codes:
     0: All checks passed.
@@ -55,10 +56,36 @@ NUM_TAPS = len(TAP_LAYERS)  # 13
 HIDDEN_SIZE = 4096
 INTERLEAVED_SIZE = NUM_TAPS * HIDDEN_SIZE  # 53248
 
-DEFAULT_ATOL = 1e-3
+DEFAULT_PROFILE = "same-weights"
+PROFILES: dict[str, dict[str, float | None]] = {
+    "same-weights": {
+        "atol": 5e-3,
+        "rtol": 1e-2,
+        "min_cosine": 0.9999,
+        "max_rel_l2": 0.01,
+    },
+    "strict": {
+        "atol": 1e-4,
+        "rtol": 1e-3,
+        "min_cosine": 0.99999,
+        "max_rel_l2": 1e-3,
+    },
+    "real-weights": {
+        "atol": None,
+        "rtol": None,
+        "min_cosine": 0.98,
+        "max_rel_l2": 0.25,
+    },
+}
+
+DEFAULT_ATOL = 5e-3
 DEFAULT_RTOL = 1e-2
-DEFAULT_MIN_COSINE = 0.999
-DEFAULT_MAX_REL_L2 = 0.05
+DEFAULT_MIN_COSINE = 0.9999
+DEFAULT_MAX_REL_L2 = 0.01
+REAL_WEIGHTS_NOTE = (
+    "real-weights thresholds are provisional (uncalibrated until measured on real weights); "
+    "a numerical pass still requires a paired Ideogram 4.6 image check before acceptance."
+)
 
 
 class InputValidationError(ValueError):
@@ -74,7 +101,7 @@ class SliceMetrics:
     rel_l2: float
     min_token_cosine: float
     mean_token_cosine: float
-    allclose_pass: bool
+    allclose_pass: bool | None
     cosine_pass: bool
     rel_l2_pass: bool
     passed: bool
@@ -182,8 +209,8 @@ def _compute_slice_metrics(
     c: np.ndarray,
     r: np.ndarray,
     *,
-    atol: float,
-    rtol: float,
+    atol: float | None,
+    rtol: float | None,
     min_cosine: float,
     max_rel_l2: float,
 ) -> SliceMetrics:
@@ -204,10 +231,17 @@ def _compute_slice_metrics(
     min_token_cosine = float(np.min(token_cos))
     mean_token_cosine = float(np.mean(token_cos))
 
-    allclose_pass = bool(np.all(abs_diff <= (atol + rtol * np.abs(r))))
+    if atol is not None and rtol is not None:
+        allclose_pass: bool | None = bool(np.all(abs_diff <= (atol + rtol * np.abs(r))))
+    else:
+        allclose_pass = None
     cosine_pass = bool(min_token_cosine >= min_cosine)
     rel_l2_pass = bool(rel_l2 <= max_rel_l2)
-    passed = allclose_pass and cosine_pass and rel_l2_pass
+    passed = (
+        (allclose_pass if allclose_pass is not None else True)
+        and cosine_pass
+        and rel_l2_pass
+    )
 
     return SliceMetrics(
         label=label,
@@ -224,22 +258,65 @@ def _compute_slice_metrics(
     )
 
 
+def _resolve_tolerances(
+    profile: str,
+    atol: float | None,
+    rtol: float | None,
+    min_cosine: float | None,
+    max_rel_l2: float | None,
+) -> tuple[float | None, float | None, float, float, bool]:
+    if profile not in PROFILES:
+        raise InputValidationError(
+            f"Unknown profile {profile!r}; expected one of {sorted(PROFILES)}"
+        )
+    prof = PROFILES[profile]
+    eff_min_cosine = (
+        float(min_cosine) if min_cosine is not None else float(prof["min_cosine"])  # type: ignore[arg-type]
+    )
+    eff_max_rel_l2 = (
+        float(max_rel_l2) if max_rel_l2 is not None else float(prof["max_rel_l2"])  # type: ignore[arg-type]
+    )
+
+    if profile == "real-weights" and atol is None and rtol is None:
+        eff_atol: float | None = None
+        eff_rtol: float | None = None
+        allclose_enabled = False
+    else:
+        base_atol = prof["atol"] if prof["atol"] is not None else DEFAULT_ATOL
+        base_rtol = prof["rtol"] if prof["rtol"] is not None else DEFAULT_RTOL
+        eff_atol = float(atol) if atol is not None else float(base_atol)
+        eff_rtol = float(rtol) if rtol is not None else float(base_rtol)
+        allclose_enabled = True
+
+    if (
+        (eff_atol is not None and eff_atol < 0)
+        or (eff_rtol is not None and eff_rtol < 0)
+        or eff_max_rel_l2 < 0
+        or not (-1.0 <= eff_min_cosine <= 1.0)
+    ):
+        raise InputValidationError(
+            "Tolerances must satisfy atol>=0, rtol>=0, max_rel_l2>=0, -1<=min_cosine<=1"
+        )
+    return eff_atol, eff_rtol, eff_min_cosine, eff_max_rel_l2, allclose_enabled
+
+
 def compare_arrays(
     candidate: np.ndarray,
     reference: np.ndarray,
     *,
     candidate_tokens: np.ndarray | None = None,
     reference_tokens: np.ndarray | None = None,
-    atol: float = DEFAULT_ATOL,
-    rtol: float = DEFAULT_RTOL,
-    min_cosine: float = DEFAULT_MIN_COSINE,
-    max_rel_l2: float = DEFAULT_MAX_REL_L2,
+    profile: str = DEFAULT_PROFILE,
+    atol: float | None = None,
+    rtol: float | None = None,
+    min_cosine: float | None = None,
+    max_rel_l2: float | None = None,
 ) -> dict[str, Any]:
     """Compare candidate [1, T, 53248] against raw reference [1, 13, T, 4096]."""
-    if atol < 0 or rtol < 0 or max_rel_l2 < 0 or not (-1.0 <= min_cosine <= 1.0):
-        raise InputValidationError(
-            "Tolerances must satisfy atol>=0, rtol>=0, max_rel_l2>=0, -1<=min_cosine<=1"
-        )
+    eff_atol, eff_rtol, eff_min_cosine, eff_max_rel_l2, allclose_enabled = (
+        _resolve_tolerances(profile, atol, rtol, min_cosine, max_rel_l2)
+    )
+    note = REAL_WEIGHTS_NOTE if profile == "real-weights" else None
 
     cand_t = _validate_candidate(candidate)
     ref_t = _validate_reference(reference)
@@ -277,17 +354,24 @@ def compare_arrays(
     if ref_nonfinite is not None:
         failures.append(ref_nonfinite)
 
+    tol_dict = {
+        "profile": profile,
+        "allclose_enabled": allclose_enabled,
+        "atol": eff_atol,
+        "rtol": eff_rtol,
+        "min_cosine": eff_min_cosine,
+        "max_rel_l2": eff_max_rel_l2,
+    }
+
     if cand_nonfinite is not None or ref_nonfinite is not None:
         return {
             "passed": False,
+            "profile": profile,
+            "provisional_thresholds": bool(profile == "real-weights"),
             "num_tokens": cand_t,
             "token_match": token_match,
-            "tolerances": {
-                "atol": atol,
-                "rtol": rtol,
-                "min_cosine": min_cosine,
-                "max_rel_l2": max_rel_l2,
-            },
+            "tolerances": tol_dict,
+            "note": note,
             "failures": failures,
             "layout_hint": None,
             "overall": None,
@@ -306,10 +390,10 @@ def compare_arrays(
         "overall",
         cand_f64[0],
         ref_interleaved[0],
-        atol=atol,
-        rtol=rtol,
-        min_cosine=min_cosine,
-        max_rel_l2=max_rel_l2,
+        atol=eff_atol,
+        rtol=eff_rtol,
+        min_cosine=eff_min_cosine,
+        max_rel_l2=eff_max_rel_l2,
     )
     if not overall.passed:
         failures.append(
@@ -323,10 +407,10 @@ def compare_arrays(
             f"tap[{tap_idx}]=layer_{layer_id}",
             cand_taps[0, tap_idx],
             ref_f64[0, tap_idx],
-            atol=atol,
-            rtol=rtol,
-            min_cosine=min_cosine,
-            max_rel_l2=max_rel_l2,
+            atol=eff_atol,
+            rtol=eff_rtol,
+            min_cosine=eff_min_cosine,
+            max_rel_l2=eff_max_rel_l2,
         )
         per_tap.append(m)
         if not m.passed:
@@ -341,7 +425,7 @@ def compare_arrays(
         wrong_rel_l2 = float(np.linalg.norm(cand_f64[0] - wrong_tap_major[0])) / max(
             float(np.linalg.norm(wrong_tap_major[0])), 1e-12
         )
-        if wrong_rel_l2 < overall.rel_l2 * 0.25 and wrong_rel_l2 <= max_rel_l2:
+        if wrong_rel_l2 < overall.rel_l2 * 0.25 and wrong_rel_l2 <= eff_max_rel_l2:
             layout_hint = (
                 "candidate matches non-interleaved tap-major reshape better than "
                 "Ideogram interleaved (H, taps) layout"
@@ -350,14 +434,12 @@ def compare_arrays(
 
     return {
         "passed": len(failures) == 0,
+        "profile": profile,
+        "provisional_thresholds": bool(profile == "real-weights"),
         "num_tokens": cand_t,
         "token_match": token_match,
-        "tolerances": {
-            "atol": atol,
-            "rtol": rtol,
-            "min_cosine": min_cosine,
-            "max_rel_l2": max_rel_l2,
-        },
+        "tolerances": tol_dict,
+        "note": note,
         "failures": failures,
         "layout_hint": layout_hint,
         "overall": asdict(overall),
@@ -370,13 +452,18 @@ def _format_report(report: dict[str, Any]) -> str:
     status = "PASS" if report["passed"] else "FAIL"
     tol = report["tolerances"]
     lines.append(
-        f"Ideogram 4.6 comparison: {status} | T={report['num_tokens']} | "
+        f"Ideogram 4.6 comparison: {status} | profile={tol['profile']} | "
+        f"T={report['num_tokens']} | "
         f"tokens={report['token_match'] if report['token_match'] is not None else 'not_checked'}"
     )
+    atol_str = f"{tol['atol']:.3g}" if tol["atol"] is not None else "disabled"
+    rtol_str = f"{tol['rtol']:.3g}" if tol["rtol"] is not None else "disabled"
     lines.append(
-        f"Tolerances: atol={tol['atol']:.3g}, rtol={tol['rtol']:.3g}, "
+        f"Tolerances: atol={atol_str}, rtol={rtol_str}, "
         f"min_cosine={tol['min_cosine']:.6g}, max_rel_l2={tol['max_rel_l2']:.3g}"
     )
+    if report.get("note"):
+        lines.append(f"NOTE: {report['note']}")
 
     if report["overall"] is not None:
         lines.append("")
@@ -427,28 +514,34 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Optional .npy integer token IDs for reference (shape (T,) or (1, T))",
     )
     parser.add_argument(
+        "--profile",
+        choices=sorted(PROFILES),
+        default=DEFAULT_PROFILE,
+        help=f"Acceptance tolerance profile (default: {DEFAULT_PROFILE})",
+    )
+    parser.add_argument(
         "--atol",
         type=float,
-        default=DEFAULT_ATOL,
-        help=f"Absolute tolerance (default: {DEFAULT_ATOL})",
+        default=None,
+        help="Override profile absolute tolerance (enables allclose in real-weights)",
     )
     parser.add_argument(
         "--rtol",
         type=float,
-        default=DEFAULT_RTOL,
-        help=f"Relative tolerance (default: {DEFAULT_RTOL})",
+        default=None,
+        help="Override profile relative tolerance (enables allclose in real-weights)",
     )
     parser.add_argument(
         "--min-cosine",
         type=float,
-        default=DEFAULT_MIN_COSINE,
-        help=f"Minimum per-token cosine similarity (default: {DEFAULT_MIN_COSINE})",
+        default=None,
+        help="Override profile minimum per-token cosine similarity",
     )
     parser.add_argument(
         "--max-rel-l2",
         type=float,
-        default=DEFAULT_MAX_REL_L2,
-        help=f"Maximum relative L2 error (default: {DEFAULT_MAX_REL_L2})",
+        default=None,
+        help="Override profile maximum relative L2 error",
     )
     parser.add_argument(
         "--json", action="store_true", help="Emit JSON report to stdout"
@@ -488,6 +581,7 @@ def main(argv: list[str] | None = None) -> int:
             ref,
             candidate_tokens=cand_tok,
             reference_tokens=ref_tok,
+            profile=args.profile,
             atol=args.atol,
             rtol=args.rtol,
             min_cosine=args.min_cosine,
