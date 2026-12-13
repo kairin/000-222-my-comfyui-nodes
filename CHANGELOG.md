@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-13 Civitai PNG export
+
+- Format native ComfyUI PNGs after Save Image or from the command line. Keep the original file and include pass and LoRA details in the copy.
+- Add an example workflow, process map and previews for the report, JSON and embedded parameters.
+
 ## 2026-10-11 Website artifact intent
 
 - Added docs/website-artifact-intent.md with the current implementation, adoption tasks, source authority and acceptance checks.

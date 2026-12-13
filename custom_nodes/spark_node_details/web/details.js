@@ -211,6 +211,7 @@ function fitNode(node) {
 }
 let current, panel, timer;
 const calls = {
+  SparkCivitaiExport: "Read the saved PNG and create a local Civitai copy. No upload.",
   LlamaCppChat: "llama.cpp chat · text and optional images",
   SparkTextEncode: "SSH → Spark · native ComfyUI encoder → conditioning",
   SparkArkImageGenerate: "Ark image generation · external API",
@@ -245,6 +246,21 @@ function draw() {
   const last = observed.get(node);
   line("Observed in this tab", last ? last.state + (last.start != null ?
     "  ·  " + (((last.end ?? performance.now()) - last.start) / 1000).toFixed(1) + " s" : "") : "No execution observed");
+  if (node.type === "SparkCivitaiExport") {
+    line("Export report", last?.report || "Run the workflow to see the files, sampling passes and warnings.");
+    for (const [i, text] of (last?.parameters ?? []).entries()) {
+      const disclosure = document.createElement("details");
+      const summary = document.createElement("summary");
+      summary.style.cssText = "cursor:pointer;color:#8ddad4;padding:12px 0";
+      summary.textContent = "PNG parameters · image " + (i + 1);
+      const value = document.createElement("div");
+      value.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;user-select:text";
+      value.textContent = text;
+      disclosure.append(summary, value);
+      content.append(disclosure);
+    }
+    return;
+  }
   const inputs = [];
   for (const [i, input] of (node.inputs ?? []).entries()) {
     if (input.link == null) continue;
@@ -285,15 +301,25 @@ function open(node) {
   draw();
   timer = setInterval(() => {
     if (!current?.graph || (current.graph !== app.graph && !current.graph.rootGraph)) close();
-    else draw();
+    else if (node.type !== "SparkCivitaiExport" || observed.get(node)?.state === "Executing") draw();
   }, 1000);
 }
 function mark(id, state, output) {
-  const node = app.graph?.getNodeById(id);
+  if (id == null) return;
+  let graph = app.rootGraph ?? app.graph;
+  let node;
+  for (const part of String(id).split(":")) {
+    node = graph?.getNodeById(part) ?? graph?.getNodeById(Number(part));
+    graph = node?.subgraph;
+  }
   if (!node || !Object.hasOwn(catalog,node.type)) return;
   const previous = observed.get(node);
   const now = performance.now();
-  observed.set(node,{state, start:state === "Executing" ? now : previous?.state === "Executing" ? previous.start : undefined,
+  const cached = state === "Cached";
+  observed.set(node,{state,
+    report: output?.export_report?.[0] ?? (cached ? previous?.report : undefined),
+    parameters: output?.png_parameters ?? (cached ? previous?.parameters : undefined),
+    start:state === "Executing" ? now : previous?.state === "Executing" ? previous.start : undefined,
     end:state === "Executing" ? undefined : now, images:Array.isArray(output?.images) ? output.images.length : 0});
   if (node === current) draw();
 }
