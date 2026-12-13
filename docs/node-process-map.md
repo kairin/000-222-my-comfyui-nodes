@@ -6,6 +6,8 @@ Open **Library → Node Library - Integrated** in ComfyUI. Use the subgraph icon
 Use the breadcrumb to return. **Run** previews the local SDXL test. All other branches are muted inside their blocks.
 Use **Node Library - 94 Types** to inspect the expanded version.
 
+[Native alternatives for 94 node types and the JSON workflow](native-metadata.md)
+
 ## A · Integrated canvas
 
 The arrows show connections between blocks. Parallel links share one arrow. The next diagram shows the ten routes to block 10.

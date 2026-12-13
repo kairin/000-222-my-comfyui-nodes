@@ -409,7 +409,7 @@ class CivitaiWorkflowSave:
                 "row": ("INT", {"default": 1, "min": 1, "max": 4}),
                 "pass_name": (["first_pass", "refined", "face_detail"],),
                 **{k: ("STRING", {"forceInput": True}) for k in (
-                    "generated_text", "generation_prompt", "first_prompt", "caption_report", "catalog_prefix"
+                    "generated_text", "generation_prompt", "first_prompt", "caption_report", "catalog_prefix", "metadata_json"
                 )},
             },
             "hidden": {
@@ -431,7 +431,7 @@ class CivitaiWorkflowSave:
                     profile="Auto", positive_prompt="", negative_prompt="", refiner_positive="",
                     refiner_negative="", prompt_enhancer="", model="", generated_text=None,
                     generation_prompt=None, first_prompt=None, caption_report=None, catalog_prefix=None,
-                    row=1, pass_name="first_pass"):
+                    row=1, pass_name="first_pass", metadata_json=None):
         from comfy.cli_args import args
 
         if profile not in self.PROFILES:
@@ -460,6 +460,16 @@ class CivitaiWorkflowSave:
         panels = ("", "", "")
         info = dict(extra_pnginfo or {}) if embed_workflow else {}
         info.pop("parameters", None)
+        # Keep user data separate from workflow, parameters and profile-owned fields.
+        if metadata_json is not None and not args.disable_metadata:
+            try:
+                fields = json.loads(metadata_json)
+                if not isinstance(fields, dict):
+                    raise ValueError
+                json.dumps(fields, allow_nan=False)
+            except (TypeError, ValueError, RecursionError) as exc:
+                raise ValueError("metadata_json must contain a valid JSON object. Check the input pattern.") from exc
+            info["spark_metadata"] = fields
         warnings = []
         positive = positive_prompt or generation_prompt or generated_text or ""
         if prompt_enhancer:
