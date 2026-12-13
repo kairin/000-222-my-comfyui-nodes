@@ -44,3 +44,14 @@ class TestLibrary(unittest.TestCase):
                 marker.write_text("local change")
                 main()
                 self.assertEqual(marker.read_text(), "local change")
+
+    def test_previous_image_output_name_does_not_install_duplicate_nodes(self):
+        old = "ComfyUI-Civitai-Two-Pass"
+        self.assertEqual(plan([old]), plan(["spark_image_output"]))
+        with TemporaryDirectory() as temp:
+            dest = Path(temp) / "custom_nodes"
+            (dest / old).mkdir(parents=True)
+            with patch.object(sys, "argv", ["install", str(dest), "spark_image_output", "--apply"]):
+                main()
+            self.assertTrue((dest / old).is_dir())
+            self.assertFalse((dest / "spark_image_output").exists())

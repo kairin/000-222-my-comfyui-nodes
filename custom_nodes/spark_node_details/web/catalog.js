@@ -417,11 +417,11 @@ export const catalog = {
   ],
   "CivitaiTwoPassSave": [
     "metadata",
-    "ComfyUI-Civitai-Two-Pass"
+    "spark_image_output"
   ],
   "CivitaiWorkflowSave": [
     "metadata",
-    "ComfyUI-Civitai-Two-Pass"
+    "spark_image_output"
   ],
   "KreaCivitaiSaveImage": [
     "metadata",

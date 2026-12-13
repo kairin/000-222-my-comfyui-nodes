@@ -278,12 +278,19 @@ function installDashboard(node) {
     controlsHeader.append(button("Close controls", () => controls.close()));
     controls.append(controlsHeader);
     const launcher = button("Review workflow", openControls, "subject-review-launcher");
-    document.body.append(controls, launcher);
+    // The graph and widget values are assigned after nodeCreated.
+    const ready = () => node.mode !== 2 && node.graph && node.graph === workflowCanvas() &&
+        node.graph.getNodeById(node.id) === node &&
+        [[3, "image"], [148, "value"], [631, "value"], [632, "value"]].every(
+            ([id, name]) => node.graph.getNodeById(id)?.widgets?.some(widget => widget.name === name)
+        );
+    launcher.reviewReady = ready;
+    document.body.append(controls);
     controls.addEventListener("close", () => {
         if (!controls.open && content.parentNode === controls) body.append(content);
     });
     function openControls() {
-        if (routing) return;
+        if (routing || !ready()) return;
         evaluation.close();
         controls.append(content);
         if (!controls.open) controls.showModal();
@@ -1663,6 +1670,13 @@ function installDashboard(node) {
     };
     requestAnimationFrame(() => {
         if (disposed) return;
+        if (!ready()) {
+            content.textContent = node.mode === 2
+                ? "Review controls are muted."
+                : "Open the subject review workflow to use its image and edit controls.";
+            return;
+        }
+        document.body.append(launcher);
         restoreInputs();
         if (state.source === sourceRevision() && state.datasetFields) {
             for (const [id, saved] of Object.entries(state.datasetFields)) setValue(Number(id), "value", saved);
@@ -1688,6 +1702,11 @@ function installDashboard(node) {
 
 app.registerExtension({
     name: "subject-review.approval-dashboard",
+    afterConfigureGraph() {
+        for (const launcher of document.querySelectorAll(".subject-review-launcher")) {
+            if (!launcher.reviewReady?.()) launcher.remove();
+        }
+    },
     nodeCreated(node) {
         if (node.comfyClass === nodeType || node.type === nodeType) installDashboard(node);
     },

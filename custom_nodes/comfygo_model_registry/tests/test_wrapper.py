@@ -277,9 +277,8 @@ def test_live_validate_creates_evidence_on_failure() -> None:
     assert proc.returncode != 0, f"Expected non-zero exit, got {proc.returncode}"
     # Must print an evidence path in stdout or stderr.
     combined = proc.stdout + proc.stderr
-    assert (
-        "Evidence:" in combined or "/tmp/comfygo-live." in combined
-    ), "No evidence directory reported on failure"
+    reported = "Evidence:" in combined or "/tmp/comfygo-live." in combined
+    assert reported, "No evidence directory reported on failure"
 
 
 def test_live_validate_check_line_patterns() -> None:

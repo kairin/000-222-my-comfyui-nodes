@@ -87,7 +87,7 @@ def load_checkpoint(
         raise ValueError(f"Invalid checkpoint file: {checkpoint_id}")
     workflow = record["workflow"]
     if not isinstance(workflow, dict):
-        raise ValueError(f"Invalid workflow in checkpoint: {checkpoint_id}")
+        raise ValueError(f"Invalid workflow in checkpoint: {checkpoint_id}")  # noqa: TRY004 - invalid serialized value, preserve ValueError
     return record
 
 
@@ -110,10 +110,10 @@ def load_patches(path: pathlib.Path) -> list[dict[str, Any]]:
     if isinstance(data, dict) and "patches" in data:
         data = data["patches"]
     if not isinstance(data, list):
-        raise ValueError("Patch file must be a JSON array or {patches: [...]}")
+        raise ValueError("Patch file must be a JSON array or {patches: [...]}")  # noqa: TRY004 - invalid serialized value, preserve ValueError
     for i, patch in enumerate(data):
         if not isinstance(patch, dict):
-            raise ValueError(f"Patch {i} must be an object")
+            raise ValueError(f"Patch {i} must be an object")  # noqa: TRY004 - invalid serialized value, preserve ValueError
         op = patch.get("op")
         if op not in SUPPORTED_OPS:
             raise ValueError(f"Unsupported patch op: {op!r}")
@@ -174,7 +174,7 @@ def _apply_add_node(workflow: dict[str, Any], patch: dict[str, Any]) -> dict[str
     class_type = patch["class_type"]
     inputs = patch.get("inputs") or {}
     if not isinstance(inputs, dict):
-        raise ValueError("add_node inputs must be an object")
+        raise ValueError("add_node inputs must be an object")  # noqa: TRY004 - invalid serialized value, preserve ValueError
     meta = patch.get("meta") or {"title": class_type}
     workflow[node_id] = {
         "class_type": class_type,

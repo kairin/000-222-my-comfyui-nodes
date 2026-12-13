@@ -15,7 +15,7 @@ if [[ ! -f "$upstreams" ]]; then
   exit 2
 fi
 
-while IFS=$'\t' read -r folder url source ref notes; do
+while IFS=$'\t' read -r folder url _source _ref _notes; do
   [[ -z "${folder:-}" || "$folder" == \#* ]] && continue
   [[ -z "${url:-}" ]] && continue
 

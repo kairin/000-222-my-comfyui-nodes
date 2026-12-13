@@ -31,7 +31,6 @@ const MODES = {
 };
 const sessions = new WeakMap();
 let visibleDialog;
-let launcher;
 let landingHandled = false;
 let landingChecks = 0;
 
@@ -63,21 +62,8 @@ async function openRequestedIllustriousCanvas() {
         throw new Error("ComfyUI did not return the saved Illustrious workflow.");
     }
     await app.loadGraphData(workflow);
-    // Keep the requested canvas visible on arrival. The prominent launcher is
-    // the explicit entry point for the modal dashboard.
 }
 
-function showProtectedLanding(graph) {
-    if (!launcher || launcher.dataset.landingProtected) return;
-    launcher.dataset.landingProtected = "true";
-    launcher.textContent = "Open requested Illustrious canvas";
-    launcher.title = "Your current canvas was kept. Click to open the requested Illustrious workflow.";
-    launcher.onclick = () => {
-        if (window.confirm("Open the requested Illustrious workflow? This replaces the current canvas. Save any unsaved work first.")) {
-            void openRequestedIllustriousCanvas().catch(error => { launcher.title = error.message; });
-        }
-    };
-}
 
 function handleLiteralLanding(graph) {
     if (landingHandled || !requestedLandingId() || graph !== app.graph) return;
@@ -89,13 +75,9 @@ function handleLiteralLanding(graph) {
         return;
     }
     landingHandled = true;
-    if (!isComfyStarterGraph(graph)) {
-        showProtectedLanding(graph);
-        return;
-    }
-    void openRequestedIllustriousCanvas().catch(error => {
-        if (launcher) launcher.title = `Could not open requested Illustrious workflow: ${error.message}`;
-    });
+    if (supportedGraph(graph)) return;
+    const open = isComfyStarterGraph(graph) ? openRequestedIllustriousCanvas : openIllustriousWorkflow;
+    void open().catch(error => window.alert(error.message));
 }
 
 function supportedGraph(graph) {
@@ -630,10 +612,6 @@ function openDashboard(graph, index) {
 
 function addButtons(graph) {
     const supported = supportedGraph(graph);
-    if (launcher && graph === app.graph) {
-        launcher.hidden = false;
-        launcher.title = supported ? "Open the Illustrious pose dashboard" : "Open the pose dashboard; load the Illustrious workflow to edit guides";
-    }
     handleLiteralLanding(graph);
     if (!supported) return;
     BRANCHES.forEach(({editor}, index) => {
@@ -651,10 +629,6 @@ app.registerExtension({
         stylesheet.rel = "stylesheet";
         stylesheet.href = new URL("./pose-dashboard.css", import.meta.url).href;
         document.head.append(stylesheet);
-        launcher = button("Pose Dashboard", () => openDashboard(app.graph, 0), "ipd-launcher");
-        launcher.setAttribute("aria-label", "Pose Dashboard");
-        launcher.title = "Open the pose dashboard; load the Illustrious workflow to edit guides";
-        document.body.append(launcher);
         addButtons(app.graph);
     },
     afterConfigureGraph() { addButtons(app.graph); },

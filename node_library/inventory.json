@@ -309,10 +309,10 @@
       "SparkDownscaleLongestSide1536": 6
     }
   },
-  "ComfyUI-Civitai-Two-Pass": {
+  "spark_image_output": {
     "group": "metadata",
     "sources": [
-      "node_library/metadata/ComfyUI-Civitai-Two-Pass"
+      "node_library/metadata/spark_image_output"
     ],
     "nodes": {
       "CivitaiTwoPassSave": 1,

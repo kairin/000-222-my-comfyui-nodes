@@ -87,6 +87,7 @@ function attach(node) {
   for(const event of ["pointerdown","wheel","keydown"])panel.addEventListener(event,e=>e.stopPropagation());
   node.addDOMWidget("selected_photo_roles","custom",panel,{serialize:false,hideOnZoom:false,getMinHeight:()=>240});
   node.refreshThumbnailRoles=()=>{
+    if (!node.graph) return;
     const source=node.getInputNode(0);
     const selection=data(source?.widgets?.find(w=>w.name==="selection"));
     node.scheduleCaptionDirections?.();
