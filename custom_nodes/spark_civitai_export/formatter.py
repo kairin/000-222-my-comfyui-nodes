@@ -235,8 +235,12 @@ def trace(nodes, save_id=None, lookup=None, runtime=None):
             ref = resolve(args.get(field))
             return nodes[str(ref[0])]["inputs"] if isinstance(ref, list) else {}
 
-        if kind in {"ByteDanceSeedreamNodeV3", "SparkArkImageGenerate"} and not passes:
-            if kind == "SparkArkImageGenerate":
+        if kind in {"ByteDanceSeedreamNodeV3", "SparkArkImageGenerate", "SparkCLIImage"} and not passes:
+            if kind == "SparkCLIImage":
+                model = resolve(args.get("provider"))
+                seed = None
+                warnings.append("CLI provider only. Image model and seed unavailable.")
+            elif kind == "SparkArkImageGenerate":
                 model = resolve(args.get("endpoint_id"))
                 if not isinstance(model, str) or not model.startswith(("dola-seedream-", "seedream-")):
                     model = "BytePlus ModelArk"

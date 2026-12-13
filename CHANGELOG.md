@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-13 Optional CLI image generation
+
+- Add an opt-in image generator, workflow example and tests. Refresh Spec Kit integration files.
+
 ## 2026-12-13 Civitai PNG export
 
 - Format native ComfyUI PNGs after Save Image or from the command line. Keep the original file and include pass and LoRA details in the copy.
