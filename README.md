@@ -1,9 +1,9 @@
 # ComfyUI node library
 
-This library contains 110 node types in seven groups. You can install one package or a complete group.
+This library contains 112 node types in seven groups. You can install one package or a complete group.
 The installer keeps your existing packages.
 
-[Node catalog](node_library/README.md) · [Spark setup](custom_nodes/spark_text_encoder/README.md) · [Contribute](CONTRIBUTING.md)
+[Seedream setup and example](docs/seedream.md) · [Node catalog](node_library/README.md) · [Spark setup](custom_nodes/spark_text_encoder/README.md) · [Contribute](CONTRIBUTING.md)
 
 ## Install your first node
 

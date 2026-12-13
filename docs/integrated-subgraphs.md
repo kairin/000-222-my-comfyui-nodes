@@ -325,7 +325,7 @@ the group outputs. A preview directly on a provider can incur a separate charge.
 There is no automatic fallback. The Comfy route uses the native Partner Node.
 The direct route requires Spark Ark Image Generate and a server-side BytePlus key.
 Both receive the same prompt and optional references. Set size and watermark
-on each provider separately. Ark variation is a cache control, not a seed.
+on each provider separately. Ark uses the seed for local reruns by default. See the [reference sheet guide](seedream.md) for experimental seed forwarding.
 
 ### Seedream 5.5 API reference for Comfy Router
 

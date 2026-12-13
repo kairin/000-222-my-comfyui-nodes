@@ -26,6 +26,22 @@ class TestLibrary(unittest.TestCase):
         sources = plan(list(index))
         self.assertEqual(len(sources), len({p.name for p in sources}))
 
+    def test_generation_installs_current_nodes_and_example_starts_muted(self):
+        packages = {p.name: p for p in plan(["generation"])}
+        for name in ("spark_reference_sheet", "spark_ark_image"):
+            self.assertEqual(packages[name], ROOT / "custom_nodes" / name)
+            self.assertTrue(list((packages[name] / "web").glob("*.js")))
+        example = json.loads((ROOT / "docs/seedream-reference-sheet.json").read_text())
+        by_id = {node["id"]: node for node in example["nodes"]}
+        self.assertEqual(by_id[17]["mode"], 2)
+        self.assertEqual(by_id[99]["mode"], 2)
+        for link, source, output, target, slot, _ in example["links"]:
+            self.assertIn(link, by_id[source]["outputs"][output]["links"])
+            self.assertEqual(by_id[target]["inputs"][slot]["link"], link)
+        for node in example["definitions"]["subgraphs"][0]["nodes"]:
+            if node["type"] in {"ByteDanceSeedreamNodeV3", "SparkArkImageGenerate"}:
+                self.assertEqual(node["mode"], 2)
+
     def test_unknown_group(self):
         with self.assertRaises(ValueError):
             plan(["../outside"])

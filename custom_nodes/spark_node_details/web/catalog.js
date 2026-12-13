@@ -442,5 +442,9 @@ export const catalog = {
   "ComfygoModelRegistry": [
     "metadata",
     "comfygo_model_registry"
+  ],
+  "SparkReferenceSheet": [
+    "generation",
+    "spark_reference_sheet"
   ]
 };

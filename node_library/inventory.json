@@ -5,7 +5,7 @@
       "custom_nodes/spark_text_encoder"
     ],
     "nodes": {
-      "SparkTextEncode": 2
+      "SparkTextEncode": 4
     }
   },
   "spark_legacy_clip_loader": {
@@ -14,7 +14,7 @@
       "node_library/encoding/spark_legacy_clip_loader"
     ],
     "nodes": {
-      "CLIPLoaderGGUFDynamicVRAM": 9
+      "CLIPLoaderGGUFDynamicVRAM": 11
     }
   },
   "llama_cpp_chat": {
@@ -23,13 +23,13 @@
       "node_library/language/llama_cpp_chat"
     ],
     "nodes": {
-      "LlamaCppBenchmarkControl": 6,
-      "LlamaCppBenchmarkReport": 6,
-      "LlamaCppChat": 21,
-      "LlamaCppImageNames": 6,
-      "LlamaCppKreaRowPrompt": 6,
-      "LlamaCppModelTiming": 6,
-      "LlamaCppSaveImage": 2,
+      "LlamaCppBenchmarkControl": 8,
+      "LlamaCppBenchmarkReport": 8,
+      "LlamaCppChat": 23,
+      "LlamaCppImageNames": 8,
+      "LlamaCppKreaRowPrompt": 8,
+      "LlamaCppModelTiming": 8,
+      "LlamaCppSaveImage": 1,
       "LlamaCppSelectPrompt": 0
     }
   },
@@ -39,7 +39,7 @@
       "node_library/language/llama_cpp_image_prompt_action"
     ],
     "nodes": {
-      "LlamaCppImagePromptAction": 1
+      "LlamaCppImagePromptAction": 3
     }
   },
   "llama_prompt_presets": {
@@ -48,7 +48,7 @@
       "node_library/language/llama_prompt_presets"
     ],
     "nodes": {
-      "LlamaPromptPresets": 1
+      "LlamaPromptPresets": 3
     }
   },
   "spark_inkling_gguf": {
@@ -58,10 +58,10 @@
     ],
     "nodes": {
       "SparkInklingPrompt": 0,
-      "SparkLlamaModel": 1,
-      "SparkLlamaRewrite": 1,
-      "SparkLlamaServer": 1,
-      "SparkLlamaStatus": 1
+      "SparkLlamaModel": 3,
+      "SparkLlamaRewrite": 3,
+      "SparkLlamaServer": 3,
+      "SparkLlamaStatus": 3
     }
   },
   "spark_krea_llama": {
@@ -70,8 +70,8 @@
       "node_library/language/spark_krea_llama"
     ],
     "nodes": {
-      "KreaDescribeFiveImages": 2,
-      "KreaLocalPrompt": 20
+      "KreaDescribeFiveImages": 4,
+      "KreaLocalPrompt": 22
     }
   },
   "spark_vision_benchmark": {
@@ -80,8 +80,8 @@
       "node_library/language/spark_vision_benchmark"
     ],
     "nodes": {
-      "SparkVisionBenchmark": 1,
-      "SparkVisionBenchmarkScores": 1
+      "SparkVisionBenchmark": 3,
+      "SparkVisionBenchmarkScores": 3
     }
   },
   "llama_cpp_v2_trace": {
@@ -97,38 +97,38 @@
       "node_library/generation/seedream_catalog"
     ],
     "nodes": {
-      "SeedreamApplyCaptionedReferences": 1,
+      "SeedreamApplyCaptionedReferences": 3,
       "SeedreamApprovedRequests": 0,
-      "SeedreamBodyPoseReferences": 3,
-      "SeedreamCaptionReview": 4,
-      "SeedreamCaptionSlots": 1,
+      "SeedreamBodyPoseReferences": 5,
+      "SeedreamCaptionReview": 6,
+      "SeedreamCaptionSlots": 3,
       "SeedreamCatalogImage": 0,
-      "SeedreamCatalogSave": 4,
-      "SeedreamCollectCaptions": 1,
-      "SeedreamCompositeEditTracks": 1,
-      "SeedreamConfirmedCatalog": 9,
-      "SeedreamConsolidate": 3,
+      "SeedreamCatalogSave": 5,
+      "SeedreamCollectCaptions": 3,
+      "SeedreamCompositeEditTracks": 2,
+      "SeedreamConfirmedCatalog": 11,
+      "SeedreamConsolidate": 5,
       "SeedreamCroppedCatalog": 0,
       "SeedreamDetectorCrop": 0,
-      "SeedreamEditTracks": 2,
-      "SeedreamFinalRequest": 3,
+      "SeedreamEditTracks": 4,
+      "SeedreamFinalRequest": 5,
       "SeedreamFolderCatalog": 0,
-      "SeedreamLlamaChat": 4,
+      "SeedreamLlamaChat": 6,
       "SeedreamPersonBoxSuggestions": 0,
-      "SeedreamProviderChoice": 26,
-      "SeedreamProviderImage": 20,
-      "SeedreamProviderImageRGBA": 6,
+      "SeedreamProviderChoice": 27,
+      "SeedreamProviderImage": 21,
+      "SeedreamProviderImageRGBA": 7,
       "SeedreamReferenceRoles": 0,
       "SeedreamReviewedCaptions": 0,
-      "SeedreamRoleChat": 1,
-      "SeedreamStudiesAssemble": 2,
-      "SeedreamStudiesCaption": 2,
-      "SeedreamStudiesModels": 2,
-      "SeedreamStudiesPhotos": 2,
+      "SeedreamRoleChat": 3,
+      "SeedreamStudiesAssemble": 4,
+      "SeedreamStudiesCaption": 4,
+      "SeedreamStudiesModels": 4,
+      "SeedreamStudiesPhotos": 4,
       "SeedreamStudiesRefiner": 0,
-      "SeedreamStudiesRunControls": 2,
+      "SeedreamStudiesRunControls": 4,
       "SeedreamStudiesStageControls": 0,
-      "SeedreamThumbnailRoles": 4
+      "SeedreamThumbnailRoles": 6
     }
   },
   "seedream_reference_writer": {
@@ -137,16 +137,16 @@
       "node_library/generation/seedream_reference_writer"
     ],
     "nodes": {
-      "SeedreamReferenceMap": 2
+      "SeedreamReferenceMap": 4
     }
   },
   "spark_ark_image": {
     "group": "generation",
     "sources": [
-      "node_library/generation/spark_ark_image"
+      "custom_nodes/spark_ark_image"
     ],
     "nodes": {
-      "SparkArkImageGenerate": 26
+      "SparkArkImageGenerate": 28
     }
   },
   "spark_folder_photo_prompts": {
@@ -155,28 +155,28 @@
       "node_library/captioning/spark_folder_photo_prompts"
     ],
     "nodes": {
-      "SparkAnyPaintGrowMask": 2,
-      "SparkAnyPaintWorkingImage": 2,
-      "SparkCaptionCanvasPreview": 2,
-      "SparkCaptionEffectivePrompt": 2,
-      "SparkCaptionEvidence": 1,
+      "SparkAnyPaintGrowMask": 4,
+      "SparkAnyPaintWorkingImage": 4,
+      "SparkCaptionCanvasPreview": 4,
+      "SparkCaptionEffectivePrompt": 4,
+      "SparkCaptionEvidence": 3,
       "SparkCaptionPartRewrite": 0,
-      "SparkCaptionPlaceholderValues": 2,
-      "SparkCaptionRunResults": 2,
-      "SparkCaptionTemplateEditor": 2,
-      "SparkCaptionTemplateStudio": 2,
-      "SparkCaptionVisionLoader": 2,
-      "SparkCaptionWordReview": 2,
-      "SparkCaptionWordingRules": 2,
-      "SparkCheckedAnyPaintPrepare": 2,
-      "SparkFirstCaptionVisionLoader": 2,
-      "SparkFolderKandinskyUpscale": 1,
-      "SparkFolderPhotoPrompts": 2,
+      "SparkCaptionPlaceholderValues": 4,
+      "SparkCaptionRunResults": 4,
+      "SparkCaptionTemplateEditor": 4,
+      "SparkCaptionTemplateStudio": 4,
+      "SparkCaptionVisionLoader": 4,
+      "SparkCaptionWordReview": 4,
+      "SparkCaptionWordingRules": 4,
+      "SparkCheckedAnyPaintPrepare": 4,
+      "SparkFirstCaptionVisionLoader": 4,
+      "SparkFolderKandinskyUpscale": 3,
+      "SparkFolderPhotoPrompts": 4,
       "SparkFolderThemeOrganizer": 0,
-      "SparkKandinskyBatchResults": 1,
-      "SparkPromptEnhancerLoader": 1,
-      "SparkSAMCoordinates": 1,
-      "SparkWriteEditPrompt": 1
+      "SparkKandinskyBatchResults": 3,
+      "SparkPromptEnhancerLoader": 3,
+      "SparkSAMCoordinates": 3,
+      "SparkWriteEditPrompt": 3
     }
   },
   "spark_tensorrt_vision": {
@@ -194,9 +194,9 @@
       "node_library/captioning/photo_organizer"
     ],
     "nodes": {
-      "PhotoFolderOrganizer": 2,
-      "PhotoOrganizerDinoLoader": 2,
-      "PhotoOrganizerProgress": 2
+      "PhotoFolderOrganizer": 4,
+      "PhotoOrganizerDinoLoader": 4,
+      "PhotoOrganizerProgress": 4
     }
   },
   "anatomy_tagger": {
@@ -205,8 +205,8 @@
       "node_library/review/anatomy_tagger"
     ],
     "nodes": {
-      "AnatomyFolderImage": 1,
-      "AnatomyFolderReview": 1
+      "AnatomyFolderImage": 3,
+      "AnatomyFolderReview": 3
     }
   },
   "comfyui-subject-review": {
@@ -215,14 +215,14 @@
       "node_library/review/comfyui-subject-review"
     ],
     "nodes": {
-      "SubjectApprovalDashboard": 3,
-      "SubjectCandidatePlan": 3,
-      "SubjectDatasetExport": 3,
-      "SubjectDatasetLoad": 3,
-      "SubjectDatasetReview": 3,
-      "SubjectReviewNudeNet": 3,
-      "SubjectReviewScaleBox": 3,
-      "SubjectReviewSelect": 3
+      "SubjectApprovalDashboard": 5,
+      "SubjectCandidatePlan": 5,
+      "SubjectDatasetExport": 5,
+      "SubjectDatasetLoad": 5,
+      "SubjectDatasetReview": 5,
+      "SubjectReviewNudeNet": 5,
+      "SubjectReviewScaleBox": 5,
+      "SubjectReviewSelect": 5
     }
   },
   "subject_review_agreement": {
@@ -231,7 +231,7 @@
       "node_library/review/subject_review_agreement"
     ],
     "nodes": {
-      "SubjectReviewCompare": 1
+      "SubjectReviewCompare": 3
     }
   },
   "locate_placement": {
@@ -240,8 +240,8 @@
       "node_library/geometry/locate_placement"
     ],
     "nodes": {
-      "LocateAllPlacementCandidates": 1,
-      "PlacementMasks": 1
+      "LocateAllPlacementCandidates": 3,
+      "PlacementMasks": 3
     }
   },
   "locate_sam_boxes": {
@@ -250,8 +250,8 @@
       "node_library/geometry/locate_sam_boxes"
     ],
     "nodes": {
-      "LocateAnythingPairBoxes": 1,
-      "LocateSelectPairMask": 1
+      "LocateAnythingPairBoxes": 3,
+      "LocateSelectPairMask": 3
     }
   },
   "spark_da3_nested": {
@@ -260,9 +260,9 @@
       "node_library/geometry/spark_da3_nested"
     ],
     "nodes": {
-      "DepthAnythingV2Analysis": 1,
-      "DepthAnything_V3": 4,
-      "DownloadAndLoadDepthAnythingV3Model": 4
+      "DepthAnythingV2Analysis": 3,
+      "DepthAnything_V3": 6,
+      "DownloadAndLoadDepthAnythingV3Model": 6
     }
   },
   "comfy_magos_photo_sequence": {
@@ -271,8 +271,8 @@
       "node_library/geometry/comfy_magos_photo_sequence.py"
     ],
     "nodes": {
-      "MagosOpenPoseSequence": 4,
-      "MagosPhotoTimeline": 4
+      "MagosOpenPoseSequence": 6,
+      "MagosPhotoTimeline": 6
     }
   },
   "comfy_magos_pose_dashboard": {
@@ -297,7 +297,7 @@
       "node_library/geometry/llama_pose_motion.py"
     ],
     "nodes": {
-      "LlamaPoseMotion": 1
+      "LlamaPoseMotion": 3
     }
   },
   "spark_downscale_1536": {
@@ -306,7 +306,7 @@
       "node_library/geometry/spark_downscale_1536.py"
     ],
     "nodes": {
-      "SparkDownscaleLongestSide1536": 6
+      "SparkDownscaleLongestSide1536": 8
     }
   },
   "spark_civitai_export": {
@@ -315,7 +315,7 @@
       "custom_nodes/spark_civitai_export"
     ],
     "nodes": {
-      "SparkCivitaiExport": 1
+      "SparkCivitaiExport": 82
     }
   },
   "spark_image_output": {
@@ -325,7 +325,7 @@
     ],
     "nodes": {
       "CivitaiTwoPassSave": 1,
-      "CivitaiWorkflowSave": 46
+      "CivitaiWorkflowSave": 1
     }
   },
   "comfy_krea_civitai_save": {
@@ -334,7 +334,7 @@
       "node_library/metadata/comfy_krea_civitai_save.py"
     ],
     "nodes": {
-      "KreaCivitaiSaveImage": 5
+      "KreaCivitaiSaveImage": 1
     }
   },
   "spark_contextual_lora": {
@@ -343,7 +343,7 @@
       "node_library/metadata/spark_contextual_lora"
     ],
     "nodes": {
-      "SparkSelectLoraTriggers": 2
+      "SparkSelectLoraTriggers": 4
     }
   },
   "spark_lora_metadata": {
@@ -352,7 +352,7 @@
       "node_library/metadata/spark_lora_metadata"
     ],
     "nodes": {
-      "SparkLoraMetadataTags": 9
+      "SparkLoraMetadataTags": 11
     }
   },
   "comfygo_model_registry": {
@@ -378,5 +378,14 @@
       "node_library/metadata/comfy_storage_sidebar.py"
     ],
     "nodes": {}
+  },
+  "spark_reference_sheet": {
+    "group": "generation",
+    "sources": [
+      "custom_nodes/spark_reference_sheet"
+    ],
+    "nodes": {
+      "SparkReferenceSheet": 1
+    }
   }
 }

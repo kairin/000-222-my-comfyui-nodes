@@ -147,6 +147,27 @@ class TestExport(unittest.TestCase):
         graph["choice"]["inputs"]["use_comfy_balance"] = False
         self.assertEqual(trace(graph)["passes"][0]["seed"], 123)
 
+    def test_direct_provider_prefers_generated_output_and_only_sent_seed(self):
+        graph = workflow()
+        graph["save"]["inputs"]["images"] = ["choice", 0]
+        graph["choice"] = {
+            "class_type": "SeedreamProviderImage",
+            "inputs": {"use_comfy_balance": False, "byteplus": ["ark", 0],
+                       "bypass_image": ["decode", 0]},
+        }
+        graph["ark"] = {
+            "class_type": "SparkArkImageGenerate",
+            "inputs": {"endpoint_id": "ep-private", "seed": 42, "prompt": "a lighthouse"},
+        }
+        provider = trace(graph)["provider"]
+        self.assertEqual(provider["model"], "BytePlus ModelArk")
+        self.assertEqual(provider["positive"], "a lighthouse")
+        self.assertNotIn("seed", provider)
+        graph["ark"]["inputs"].update(send_seed=True, endpoint_id="dola-seedream-5-5-261028")
+        provider = trace(graph)["provider"]
+        self.assertEqual(provider["seed"], 42)
+        self.assertEqual(provider["model"], "dola-seedream-5-5-261028")
+
     def test_custom_sampler_without_cfg(self):
         from custom_nodes.spark_civitai_export.formatter import parameters
 

@@ -55,7 +55,8 @@ export function syncProviderModes(graph) {
     if (!graph || graph._is_configuring) return;
     let changed = false;
     for (const gate of graph._nodes) {
-        const branches = gate.properties?.seedreamProviderBranches;
+        const nested = gate.properties?.submissionProviders;
+        const branches = nested ?? gate.properties?.seedreamProviderBranches;
         if (!branches) continue;
         const [choiceId, comfyId, arkId] = branches;
         const choice = graph.getNodeById(choiceId);
@@ -63,7 +64,7 @@ export function syncProviderModes(graph) {
         const enabled = gate.mode === modeAlways && choice?.mode === modeAlways;
         const comfy = toggle?.value === true;
         for (const [id, selected] of [[comfyId, comfy], [arkId, !comfy]]) {
-            const generator = graph.getNodeById(id);
+            const generator = (nested ? gate.subgraph : graph)?.getNodeById(id);
             const target = enabled && toggle && selected ? modeAlways : modeNever;
             if (generator && generator.mode !== target) {
                 generator.mode = target;

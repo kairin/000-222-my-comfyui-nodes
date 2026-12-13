@@ -1,5 +1,7 @@
 """Create a single reference sheet with independent, repeatable image roles."""
 
+import sys
+
 ROLES = (
     "General reference", "Base image", "Character identity", "Face", "Hair",
     "Pose and action", "Clothing and accessories", "Object or product",
@@ -196,3 +198,11 @@ class ReferenceSheet:
 
 NODE_CLASS_MAPPINGS = {"SparkReferenceSheet": ReferenceSheet}
 NODE_DISPLAY_NAME_MAPPINGS = {"SparkReferenceSheet": "Reference Sheet · Assign Roles"}
+
+WEB_DIRECTORY = "./web"
+
+_server = getattr(sys.modules.get("server"), "PromptServer", None)
+if getattr(_server, "instance", None):
+    from .estimate import register
+
+    register(_server.instance.routes)
