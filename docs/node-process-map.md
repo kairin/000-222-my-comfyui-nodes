@@ -55,6 +55,51 @@ The 23 connections on the main canvas represent 239 links when you include inter
 
 The expanded inventory retains all 94 types. Four older savers remain available for compatibility. Use Save Image (Unified) for new workflows.
 
+
+### 10 · Image Output
+
+Follow green for the default SDXL route. Blue shows other inputs. Orange marks missing metadata.
+
+Enable Branch 95 and Save Image 90. Install ComfyUI-SeeSee-Civitai-Metadata. Auto checks nonempty values. A manual profile skips the Auto decision.
+
+```mermaid
+flowchart TD
+  A["0 · Seedream RGB     /     1 · Seedream RGBA<br/>2 · Contact Sheet     /     3 · Mask Preparation<br/>4 · Pose     /     5 · Ideogram"]:::port
+  B(["6 · SDXL Test<br/>Selected by default"]):::live
+  C["7 · Depth<br/>8 · Anatomy     /     9 · Subject"]:::port
+  A --> S
+  B ==> S
+  C --> S
+  S[["01   ·   Branch 95 sends one image route<br/>to Save Image 90"]]:::live
+  S ==> P{"02   ·   Auto<br/>Values supplied?"}:::ask
+  P ==>|Image only · current| D["Civitai<br/>Use traced prompts and settings<br/>Prefix · Library_Test"]:::live
+  P -->|Some optional values| E["First match wins, in this order<br/>1   Refiner text or caption report → Two-pass<br/>2   Prompt enhancer → Krea<br/>3   Model or generated text or generation prompt → llama.cpp<br/>4   Catalog prefix → Seedream catalog<br/>5   Otherwise → Civitai"]:::step
+  P -->|All values supplied| F["Two-pass wins · SDXL Test falls back<br/>Supplied prompts take priority<br/>Catalog prefix overrides the file prefix"]:::step
+  D ==> T
+  E --> T
+  F --> T
+  T[["03   ·   Trace the selected path in the execution graph<br/>Read available model, prompts, seed, steps, CFG and sampler"]]:::live
+  T ==> U["Standard trace · one clear image path<br/>Default SDXL Test has one sampler"]:::live
+  T --> V["Two-pass needs two traceable samplers<br/>Each needs model, seed, steps and CFG<br/>If incomplete, warn and try standard tracing"]:::step
+  T --> W["Krea and llama.cpp use their helpers<br/>Catalog uses standard tracing"]:::step
+  U ==> X
+  V --> X
+  W --> X
+  X{"Usable record after<br/>standard fallback?"}:::ask
+  X ==>|Yes| Y["04   ·   Check each pass for enabled LoRAs<br/>Append detected names and available model and CLIP<br/>strengths to the positive prompt when traceable"]:::live
+  X -->|No| Z["Sampler unavailable · warn in details<br/>Keep image size,<br/>mark Steps 0 and omit the LoRA list"]:::warn
+  Y ==> O
+  Z --> O
+  O[("05   ·   Save one PNG per image<br/>embed_workflow adds the graph · --disable-metadata writes image only<br/>Check details for profile, paths, size and warnings")]:::live
+  classDef port fill:#edf4fb,stroke:#7594b2,color:#203f60
+  classDef live fill:#d6f6ec,stroke:#007c67,color:#06483c,stroke-width:2px
+  classDef step fill:#e8efff,stroke:#5077b1,color:#163a68
+  classDef ask fill:#fff1c9,stroke:#c28814,color:#553600,stroke-width:2px
+  classDef warn fill:#ffebe4,stroke:#c16140,color:#772f1a
+```
+
+Additional links can run upstream nodes. The positive prompt uses positive_prompt, then generation_prompt, then generated_text. The saver can include prompt_enhancer, caption_report and llama.cpp metadata even when Two-pass wins. A catalog prefix overrides the file prefix in every profile.
+
 ### Subgraph index
 
 | Block | Internal nodes | Library types |
