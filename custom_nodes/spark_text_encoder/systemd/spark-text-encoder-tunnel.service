@@ -1,0 +1,9 @@
+[Unit]
+Description=Forward the native Spark text encoder to ComfyUI
+After=network-online.target
+[Service]
+ExecStart=/usr/bin/ssh -N -T -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -L 127.0.0.1:18246:127.0.0.1:18246 spark-encoder-host
+Restart=always
+RestartSec=10
+[Install]
+WantedBy=default.target

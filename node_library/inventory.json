@@ -1,0 +1,373 @@
+{
+  "spark_text_encoder": {
+    "group": "encoding",
+    "sources": [
+      "custom_nodes/spark_text_encoder"
+    ],
+    "nodes": {
+      "SparkTextEncode": 2
+    }
+  },
+  "spark_legacy_clip_loader": {
+    "group": "encoding",
+    "sources": [
+      "node_library/encoding/spark_legacy_clip_loader"
+    ],
+    "nodes": {
+      "CLIPLoaderGGUFDynamicVRAM": 9
+    }
+  },
+  "llama_cpp_chat": {
+    "group": "language",
+    "sources": [
+      "node_library/language/llama_cpp_chat"
+    ],
+    "nodes": {
+      "LlamaCppBenchmarkControl": 6,
+      "LlamaCppBenchmarkReport": 6,
+      "LlamaCppChat": 21,
+      "LlamaCppImageNames": 6,
+      "LlamaCppKreaRowPrompt": 6,
+      "LlamaCppModelTiming": 6,
+      "LlamaCppSaveImage": 2,
+      "LlamaCppSelectPrompt": 0
+    }
+  },
+  "llama_cpp_image_prompt_action": {
+    "group": "language",
+    "sources": [
+      "node_library/language/llama_cpp_image_prompt_action"
+    ],
+    "nodes": {
+      "LlamaCppImagePromptAction": 1
+    }
+  },
+  "llama_prompt_presets": {
+    "group": "language",
+    "sources": [
+      "node_library/language/llama_prompt_presets"
+    ],
+    "nodes": {
+      "LlamaPromptPresets": 1
+    }
+  },
+  "spark_inkling_gguf": {
+    "group": "language",
+    "sources": [
+      "node_library/language/spark_inkling_gguf"
+    ],
+    "nodes": {
+      "SparkInklingPrompt": 0,
+      "SparkLlamaModel": 1,
+      "SparkLlamaRewrite": 1,
+      "SparkLlamaServer": 1,
+      "SparkLlamaStatus": 1
+    }
+  },
+  "spark_krea_llama": {
+    "group": "language",
+    "sources": [
+      "node_library/language/spark_krea_llama"
+    ],
+    "nodes": {
+      "KreaDescribeFiveImages": 2,
+      "KreaLocalPrompt": 20
+    }
+  },
+  "spark_vision_benchmark": {
+    "group": "language",
+    "sources": [
+      "node_library/language/spark_vision_benchmark"
+    ],
+    "nodes": {
+      "SparkVisionBenchmark": 1,
+      "SparkVisionBenchmarkScores": 1
+    }
+  },
+  "llama_cpp_v2_trace": {
+    "group": "language",
+    "sources": [
+      "node_library/language/llama_cpp_v2_trace"
+    ],
+    "nodes": {}
+  },
+  "seedream_catalog": {
+    "group": "generation",
+    "sources": [
+      "node_library/generation/seedream_catalog"
+    ],
+    "nodes": {
+      "SeedreamApplyCaptionedReferences": 1,
+      "SeedreamApprovedRequests": 0,
+      "SeedreamBodyPoseReferences": 3,
+      "SeedreamCaptionReview": 4,
+      "SeedreamCaptionSlots": 1,
+      "SeedreamCatalogImage": 0,
+      "SeedreamCatalogSave": 4,
+      "SeedreamCollectCaptions": 1,
+      "SeedreamCompositeEditTracks": 1,
+      "SeedreamConfirmedCatalog": 9,
+      "SeedreamConsolidate": 3,
+      "SeedreamCroppedCatalog": 0,
+      "SeedreamDetectorCrop": 0,
+      "SeedreamEditTracks": 2,
+      "SeedreamFinalRequest": 3,
+      "SeedreamFolderCatalog": 0,
+      "SeedreamLlamaChat": 4,
+      "SeedreamPersonBoxSuggestions": 0,
+      "SeedreamProviderChoice": 26,
+      "SeedreamProviderImage": 20,
+      "SeedreamProviderImageRGBA": 6,
+      "SeedreamReferenceRoles": 0,
+      "SeedreamReviewedCaptions": 0,
+      "SeedreamRoleChat": 1,
+      "SeedreamStudiesAssemble": 2,
+      "SeedreamStudiesCaption": 2,
+      "SeedreamStudiesModels": 2,
+      "SeedreamStudiesPhotos": 2,
+      "SeedreamStudiesRefiner": 0,
+      "SeedreamStudiesRunControls": 2,
+      "SeedreamStudiesStageControls": 0,
+      "SeedreamThumbnailRoles": 4
+    }
+  },
+  "seedream_reference_writer": {
+    "group": "generation",
+    "sources": [
+      "node_library/generation/seedream_reference_writer"
+    ],
+    "nodes": {
+      "SeedreamReferenceMap": 2
+    }
+  },
+  "spark_ark_image": {
+    "group": "generation",
+    "sources": [
+      "node_library/generation/spark_ark_image"
+    ],
+    "nodes": {
+      "SparkArkImageGenerate": 26
+    }
+  },
+  "spark_folder_photo_prompts": {
+    "group": "captioning",
+    "sources": [
+      "node_library/captioning/spark_folder_photo_prompts"
+    ],
+    "nodes": {
+      "SparkAnyPaintGrowMask": 2,
+      "SparkAnyPaintWorkingImage": 2,
+      "SparkCaptionCanvasPreview": 2,
+      "SparkCaptionEffectivePrompt": 2,
+      "SparkCaptionEvidence": 1,
+      "SparkCaptionPartRewrite": 0,
+      "SparkCaptionPlaceholderValues": 2,
+      "SparkCaptionRunResults": 2,
+      "SparkCaptionTemplateEditor": 2,
+      "SparkCaptionTemplateStudio": 2,
+      "SparkCaptionVisionLoader": 2,
+      "SparkCaptionWordReview": 2,
+      "SparkCaptionWordingRules": 2,
+      "SparkCheckedAnyPaintPrepare": 2,
+      "SparkFirstCaptionVisionLoader": 2,
+      "SparkFolderKandinskyUpscale": 1,
+      "SparkFolderPhotoPrompts": 2,
+      "SparkFolderThemeOrganizer": 0,
+      "SparkKandinskyBatchResults": 1,
+      "SparkPromptEnhancerLoader": 1,
+      "SparkSAMCoordinates": 1,
+      "SparkWriteEditPrompt": 1
+    }
+  },
+  "spark_tensorrt_vision": {
+    "group": "captioning",
+    "sources": [
+      "node_library/captioning/spark_tensorrt_vision"
+    ],
+    "nodes": {
+      "SparkDinoTensorRTLoader": 0
+    }
+  },
+  "photo_organizer": {
+    "group": "captioning",
+    "sources": [
+      "node_library/captioning/photo_organizer"
+    ],
+    "nodes": {
+      "PhotoFolderOrganizer": 2,
+      "PhotoOrganizerDinoLoader": 2,
+      "PhotoOrganizerProgress": 2
+    }
+  },
+  "anatomy_tagger": {
+    "group": "review",
+    "sources": [
+      "node_library/review/anatomy_tagger"
+    ],
+    "nodes": {
+      "AnatomyFolderImage": 1,
+      "AnatomyFolderReview": 1
+    }
+  },
+  "comfyui-subject-review": {
+    "group": "review",
+    "sources": [
+      "node_library/review/comfyui-subject-review"
+    ],
+    "nodes": {
+      "SubjectApprovalDashboard": 3,
+      "SubjectCandidatePlan": 3,
+      "SubjectDatasetExport": 3,
+      "SubjectDatasetLoad": 3,
+      "SubjectDatasetReview": 3,
+      "SubjectReviewNudeNet": 3,
+      "SubjectReviewScaleBox": 3,
+      "SubjectReviewSelect": 3
+    }
+  },
+  "subject_review_agreement": {
+    "group": "review",
+    "sources": [
+      "node_library/review/subject_review_agreement"
+    ],
+    "nodes": {
+      "SubjectReviewCompare": 1
+    }
+  },
+  "locate_placement": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/locate_placement"
+    ],
+    "nodes": {
+      "LocateAllPlacementCandidates": 1,
+      "PlacementMasks": 1
+    }
+  },
+  "locate_sam_boxes": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/locate_sam_boxes"
+    ],
+    "nodes": {
+      "LocateAnythingPairBoxes": 1,
+      "LocateSelectPairMask": 1
+    }
+  },
+  "spark_da3_nested": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/spark_da3_nested"
+    ],
+    "nodes": {
+      "DepthAnythingV2Analysis": 1,
+      "DepthAnything_V3": 4,
+      "DownloadAndLoadDepthAnythingV3Model": 4
+    }
+  },
+  "comfy_magos_photo_sequence": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/comfy_magos_photo_sequence.py"
+    ],
+    "nodes": {
+      "MagosOpenPoseSequence": 4,
+      "MagosPhotoTimeline": 4
+    }
+  },
+  "comfy_magos_pose_dashboard": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/comfy_magos_pose_dashboard"
+    ],
+    "nodes": {}
+  },
+  "comfy_single_pose_person": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/comfy_single_pose_person.py"
+    ],
+    "nodes": {
+      "SinglePosePerson": 0
+    }
+  },
+  "llama_pose_motion": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/llama_pose_motion.py"
+    ],
+    "nodes": {
+      "LlamaPoseMotion": 1
+    }
+  },
+  "spark_downscale_1536": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/spark_downscale_1536.py"
+    ],
+    "nodes": {
+      "SparkDownscaleLongestSide1536": 6
+    }
+  },
+  "ComfyUI-Civitai-Two-Pass": {
+    "group": "metadata",
+    "sources": [
+      "node_library/metadata/ComfyUI-Civitai-Two-Pass"
+    ],
+    "nodes": {
+      "CivitaiTwoPassSave": 1,
+      "CivitaiWorkflowSave": 46
+    }
+  },
+  "comfy_krea_civitai_save": {
+    "group": "metadata",
+    "sources": [
+      "node_library/metadata/comfy_krea_civitai_save.py"
+    ],
+    "nodes": {
+      "KreaCivitaiSaveImage": 5
+    }
+  },
+  "spark_contextual_lora": {
+    "group": "metadata",
+    "sources": [
+      "node_library/metadata/spark_contextual_lora"
+    ],
+    "nodes": {
+      "SparkSelectLoraTriggers": 2
+    }
+  },
+  "spark_lora_metadata": {
+    "group": "metadata",
+    "sources": [
+      "node_library/metadata/spark_lora_metadata"
+    ],
+    "nodes": {
+      "SparkLoraMetadataTags": 9
+    }
+  },
+  "comfygo_model_registry": {
+    "group": "metadata",
+    "sources": [
+      "custom_nodes/comfygo_model_registry"
+    ],
+    "nodes": {
+      "ComfygoModelRegistry": 0
+    }
+  },
+  "comfy_nas_catalog": {
+    "group": "metadata",
+    "sources": [
+      "node_library/metadata/comfy_nas_catalog.py"
+    ],
+    "nodes": {}
+  },
+  "comfy_storage_sidebar": {
+    "group": "metadata",
+    "sources": [
+      "node_library/metadata/comfy_storage_sidebar.js",
+      "node_library/metadata/comfy_storage_sidebar.py"
+    ],
+    "nodes": {}
+  }
+}

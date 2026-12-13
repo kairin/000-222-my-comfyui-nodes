@@ -7,6 +7,10 @@ phases.
 
 from __future__ import annotations
 
+import errno
+import os
+from datetime import date
+
 import json
 import pathlib
 import time
@@ -270,10 +274,6 @@ def test_invalid_descriptor_marker_is_managed_with_warning(
 # ═══════════════════════════════════════════════════════════════════
 # US3 — Quarantine apply tests
 # ═══════════════════════════════════════════════════════════════════
-
-import errno
-import os
-from datetime import date
 
 
 def _make_managed(name: str, root: pathlib.Path) -> gc.ManagedFolder:

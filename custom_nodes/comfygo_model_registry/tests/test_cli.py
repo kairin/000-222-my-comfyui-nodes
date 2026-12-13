@@ -10,6 +10,12 @@ import sys
 
 import pytest
 
+from custom_nodes.comfygo_model_registry import (
+    cli,
+    compat_views,
+    scanner,
+)
+
 
 def _run_registry_subprocess(
     *,
@@ -77,13 +83,6 @@ print(
 
     last_line = proc.stdout.strip().splitlines()[-1]
     return json.loads(last_line)
-
-
-from custom_nodes.comfygo_model_registry import (
-    cli,
-    compat_views,
-    scanner,
-)
 
 
 def test_cli_filter_list(tmp_path: pathlib.Path) -> None:
