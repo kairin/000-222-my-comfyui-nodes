@@ -149,11 +149,21 @@ def provider_lazy(server: Server, base: str, insecure: bool) -> bool:
     for choice in (True, False):
         client_id = str(uuid.uuid4())
         sslopt = {"cert_reqs": ssl.CERT_NONE} if insecure else None
-        ws = create_connection(f"{ws_url}/ws?clientId={client_id}", sslopt=sslopt)
-        width = 65 + int(time.time()) % 50  # new sizes avoid cached results
+        ws = create_connection(
+            f"{ws_url}/ws?clientId={client_id}", sslopt=sslopt, timeout=120
+        )
+        fresh = uuid.uuid4().int  # new colours on every run avoid cached results
         graph = Graph()
-        left = graph.add("EmptyImage", width=width, height=48, batch_size=1, color=255)
-        right = graph.add("EmptyImage", width=width, height=49, batch_size=1, color=1)
+        left = graph.add(
+            "EmptyImage", width=64, height=48, batch_size=1, color=fresh & 0xFFFFFF
+        )
+        right = graph.add(
+            "EmptyImage",
+            width=64,
+            height=48,
+            batch_size=1,
+            color=(fresh >> 24) & 0xFFFFFF,
+        )
         paid_a = graph.add("ImageInvert", image=[left, 0])
         paid_b = graph.add("ImageInvert", image=[right, 0])
         switch = graph.add(
@@ -170,21 +180,35 @@ def provider_lazy(server: Server, base: str, insecure: bool) -> bool:
         reply = json.loads(
             server.call("/prompt", {"prompt": graph.nodes, "client_id": client_id})
         )
-        ran = []
+        ran, cached, error = [], [], None
         while True:
-            message = json.loads(ws.recv())
-            if isinstance(message, dict) and message.get("type") == "executing":
-                data = message["data"]
-                if data["prompt_id"] != reply["prompt_id"]:
-                    continue
+            frame = ws.recv()
+            if not isinstance(frame, str):
+                continue
+            message = json.loads(frame)
+            data = message.get("data") or {}
+            if data.get("prompt_id") != reply["prompt_id"]:
+                continue
+            kind = message.get("type")
+            if kind == "execution_cached":
+                cached = data.get("nodes") or []
+            elif kind == "execution_error":
+                error = f"{data.get('node_type')}: {data.get('exception_message')}"
+                break
+            elif kind == "executing":
                 if data["node"] is None:
                     break
                 ran.append(data["node"])
         ws.close()
         skipped, used = (paid_b, paid_a) if choice else (paid_a, paid_b)
-        good = used in ran and skipped not in ran
+        from_cache = paid_a in cached or paid_b in cached
+        good = error is None and not from_cache and used in ran and skipped not in ran
         ok &= good
         print("OK  " if good else "FAIL", f"comfy_balance={choice} nodes run: {ran}")
+        if error:
+            print("     the run failed:", " ".join(error.split()))
+        if from_cache:
+            print("     a stand-in result came from the cache; run the test again")
     return ok
 
 
