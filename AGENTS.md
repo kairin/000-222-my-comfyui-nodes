@@ -109,6 +109,15 @@ comfygo workflow checkpoint restore --id <checkpoint_id> --output restored.json
 
 Do not queue workflows or mutate the canvas directly. Run `remediation[].command` only with user approval.
 
+## Specification-driven changes
+
+When work or tests justify a plan change, keep the intended outcomes instead of a stale task count.
+
+- Record the decision, evidence, tradeoffs, and reason.
+- Require independent review for material technical or architecture changes before you change the approach.
+- Update affected specs, plans, tasks, checks, and tests together, invalidate only changed evidence, and keep unaffected work moving.
+- Require explicit owner approval before you change goals, scope, authority, cost, production access, or publication.
+
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
