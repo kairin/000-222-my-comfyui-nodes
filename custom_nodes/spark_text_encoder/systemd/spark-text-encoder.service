@@ -1,0 +1,9 @@
+[Unit]
+Description=Spark native ComfyUI text encoder
+[Service]
+WorkingDirectory=%h/.local/share/spark-text-encoder
+Environment=PYTHONPATH=%h/.local/share/spark-text-encoder/core
+Environment=SPARK_ENCODER_CONFIG=%h/.local/share/spark-text-encoder/profiles.json
+ExecStart=%h/.local/bin/uv run --no-project --python %h/.local/share/spark-text-encoder/.venv/bin/python python -m spark_text_encoder.service
+[Install]
+WantedBy=default.target

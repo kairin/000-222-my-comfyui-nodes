@@ -1,0 +1,116 @@
+.anatomy-folder-review {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 14px;
+  background: #242424;
+  color: #f2f2f2;
+  font: 13px/1.4 Inter, sans-serif;
+}
+
+.anatomy-folder-review > * {
+  flex: none;
+  min-width: 0;
+}
+
+.anatomy-folder-review header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.anatomy-folder-review .drawing,
+.anatomy-folder-review fieldset {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #555;
+  border-radius: 6px;
+}
+
+.anatomy-folder-review .drawing {
+  background: #303030;
+}
+
+.anatomy-folder-review .draw-tool,
+.anatomy-folder-review .box-rows > div,
+.anatomy-folder-review footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.anatomy-folder-review .draw-tool,
+.anatomy-folder-review legend {
+  font-weight: 600;
+}
+
+.anatomy-folder-review canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 340px;
+  margin-top: 10px;
+  touch-action: none;
+  cursor: crosshair;
+  background: #111;
+}
+
+.anatomy-folder-review legend {
+  padding: 0 6px;
+}
+
+.anatomy-folder-review .box-rows,
+.anatomy-folder-review .class-states {
+  display: grid;
+  gap: 10px 14px;
+}
+
+.anatomy-folder-review .class-states {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+
+.anatomy-folder-review .class-states label {
+  display: grid;
+  gap: 4px;
+}
+
+.anatomy-folder-review .class-states + button {
+  margin-top: 10px;
+}
+
+.anatomy-folder-review button,
+.anatomy-folder-review select {
+  padding: 4px 9px;
+  max-width: 100%;
+  min-height: 28px;
+  border: 1px solid #686868;
+  border-radius: 4px;
+  background: #383838;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.anatomy-folder-review footer {
+  border-top: 1px solid #555;
+  padding-top: 14px;
+}
+
+.anatomy-folder-review button:disabled {
+  background: #292929;
+  color: #a0a0a0;
+  border-color: #484848;
+  cursor: not-allowed;
+}
+
+.anatomy-folder-review output,
+.anatomy-folder-review .action-hint {
+  flex-basis: 100%;
+}

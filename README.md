@@ -27,6 +27,10 @@ pre-commit run --all-files
 
 This runs Ruff, Bandit, ShellCheck, and the registry tests locally.
 
+## Node library
+
+Browse the [grouped inventory and selective installer](node_library/README.md) or set up the [Spark text encoder](custom_nodes/spark_text_encoder/README.md).
+
 ## Layout
 
 ```text
