@@ -2,6 +2,8 @@
 
 This library contains 112 node types in seven groups. You can install one package or a complete group.
 The installer keeps your existing packages.
+[Optional AI CLI Image Generator](docs/cli-image.md)
+
 
 [Seedream setup and example](docs/seedream.md) · [Node catalog](node_library/README.md) · [Native node survey](docs/native-node-survey.md) · [Spark setup](custom_nodes/spark_text_encoder/README.md) · [Contribute](CONTRIBUTING.md)
 
