@@ -8,6 +8,8 @@ nested subgraphs, across 103 workflows, including library examples. A zero means
 that type. Registration and usage do not establish authorship. The collection
 includes local adapters and customized upstream software.
 
+The [llama.cpp Ideogram 4.6 encoder](../docs/ideogram-llama.md) is a new addition outside this inventory. It requires a patched server.
+
 ## Restore selected nodes
 
 Run these commands from the repository root. Replace the path with your
