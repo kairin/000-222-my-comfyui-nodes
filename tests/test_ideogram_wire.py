@@ -198,7 +198,14 @@ class TestIdeogramWire(unittest.TestCase):
                 self.assertRaises(RuntimeError) as ctx,
             ):
                 ideogram_wire.fetch("qwen3-vl-8b-abliterated-q4", tokens)
-            self.assertNotIn("secret prompt leak", str(ctx.exception))
+            err_msg = str(ctx.exception)
+            self.assertNotIn("secret prompt leak", err_msg)
+            if status == 404:
+                self.assertIn("--host", err_msg)
+                self.assertIn("127.0.0.1", err_msg)
+                self.assertIn("::1", err_msg)
+                self.assertIn("[::1]", err_msg)
+                self.assertIn("not localhost", err_msg)
             conn.close.assert_called_once()
 
         resp_ct = _make_mock_response(
@@ -241,6 +248,98 @@ class TestIdeogramWire(unittest.TestCase):
             ideogram_wire.fetch("qwen3-vl-8b-abliterated-q4", tokens)
         conn_read_err.close.assert_called_once()
 
+    def test_surfaces_bounded_sanitized_known_server_errors(self) -> None:
+        tokens = [1]
+        cases = [
+            (
+                {"message": "model is not loaded"},
+                (
+                    "model is not loaded (autoload=false; preload encoder or enable "
+                    "load_model_if_needed)"
+                ),
+            ),
+            (
+                {"error": {"message": "model 'foo' not found"}},
+                "unknown model",
+            ),
+            (
+                {"error": "model '../secret' not found"},
+                "unknown model",
+            ),
+            (
+                {"error": "model 'C:\\win\\x' not found"},
+                "unknown model",
+            ),
+            (
+                {"error": "model '/home/user/x' not found"},
+                "unknown model",
+            ),
+            (
+                {"message": "model mismatch"},
+                "model mismatch",
+            ),
+            (
+                {"error": {"message": "context limit"}},
+                "context limit",
+            ),
+            (
+                {"message": "unsupported Ideogram model or token sequence"},
+                "unsupported Ideogram model or token sequence",
+            ),
+            (
+                {"message": "invalid Ideogram request"},
+                "invalid Ideogram request",
+            ),
+            (
+                {"message": "Ideogram encoding failed"},
+                "Ideogram encoding failed",
+            ),
+            (
+                {"message": "unexpected encoding result"},
+                "unexpected encoding result",
+            ),
+        ]
+        for payload_obj, expected_substr in cases:
+            body = json.dumps(payload_obj).encode("utf-8")
+            resp = _make_mock_response(status=400, body=body)
+            conn = _make_mock_conn(resp)
+            with (
+                patch.object(http.client, "HTTPConnection", return_value=conn),
+                self.assertRaises(RuntimeError) as ctx,
+            ):
+                ideogram_wire.fetch("qwen3-vl-8b-abliterated-q4", tokens)
+            err_msg = str(ctx.exception)
+            self.assertIn("HTTP 400", err_msg)
+            self.assertIn(expected_substr, err_msg)
+            for forbidden in ("'foo'", "../secret", "C:\\win\\x", "/home/user/x"):
+                self.assertNotIn(forbidden, err_msg)
+            resp.read.assert_called_once_with(ideogram_wire.MAX_ERROR_BODY_BYTES)
+            conn.close.assert_called_once()
+
+    def test_never_leaks_arbitrary_paths_prompts_or_oversized_error_bodies(
+        self,
+    ) -> None:
+        tokens = [1]
+        for payload in (
+            json.dumps(
+                {"error": {"message": "failed at /home/user/private/prompt.txt"}}
+            ).encode("utf-8"),
+            json.dumps({"message": "user prompt: secret cat picture"}).encode("utf-8"),
+            b'{"message": "' + (b"A" * 2048) + b'"}',
+            b"not-json /home/secret/path",
+        ):
+            resp = _make_mock_response(status=400, body=payload)
+            conn = _make_mock_conn(resp)
+            with (
+                patch.object(http.client, "HTTPConnection", return_value=conn),
+                self.assertRaises(RuntimeError) as ctx,
+            ):
+                ideogram_wire.fetch("qwen3-vl-8b-abliterated-q4", tokens)
+            err_msg = str(ctx.exception)
+            self.assertEqual(err_msg, "llama.cpp ideogram encode failed with HTTP 400.")
+            resp.read.assert_called_once_with(ideogram_wire.MAX_ERROR_BODY_BYTES)
+            conn.close.assert_called_once()
+
     def test_validates_inputs_before_connecting(self) -> None:
         with patch.object(http.client, "HTTPConnection") as mock_http:
             for bad_model in ("", "   ", "m" * 257, "bad\nmodel", "bad\x00model"):
@@ -259,10 +358,283 @@ class TestIdeogramWire(unittest.TestCase):
             for bad_timeout in (0.0, -5.0, math.nan, math.inf):
                 with self.assertRaises(ValueError):
                     ideogram_wire.fetch("valid-model", [1], timeout=bad_timeout)
+                with self.assertRaises(ValueError):
+                    ideogram_wire.fetch("valid-model", [1], load_timeout=bad_timeout)
             with self.assertRaises(TypeError):
                 ideogram_wire.fetch("valid-model", [1], timeout=True)  # type: ignore[arg-type]
+            with self.assertRaises(TypeError):
+                ideogram_wire.fetch(
+                    "valid-model",
+                    [1],
+                    load_model_if_needed="yes",  # type: ignore[arg-type]
+                )
+            with self.assertRaises(TypeError):
+                ideogram_wire.ensure_model_loaded(
+                    "valid-model",
+                    poll_interval=True,  # type: ignore[arg-type]
+                )
+            with self.assertRaises(ValueError):
+                ideogram_wire.ensure_model_loaded("valid-model", poll_interval=-0.1)
 
             mock_http.assert_not_called()
+
+    def test_opt_in_load_model_if_needed_behaviors(self) -> None:
+        tokens = [10]
+        raw_payload = b"\x00" * BYTES_PER_TOKEN
+
+        # 1. Already loaded -> GET /v1/models + POST /ideogram/encode (no /models/load)
+        conns_loaded = [
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps(
+                        {"data": [{"id": "enc-a", "status": {"value": "loaded"}}]}
+                    ).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=raw_payload,
+                    content_length=str(len(raw_payload)),
+                )
+            ),
+        ]
+        with patch.object(http.client, "HTTPConnection", side_effect=conns_loaded):
+            out = ideogram_wire.fetch("enc-a", tokens, load_model_if_needed=True)
+        self.assertEqual(out.shape, (1, 1, NUM_LAYERS * HIDDEN_SIZE))
+        self.assertEqual(
+            conns_loaded[0].request.call_args.args[:2], ("GET", "/v1/models")
+        )
+        self.assertEqual(
+            conns_loaded[1].request.call_args.args[:2], ("POST", "/ideogram/encode")
+        )
+
+        # 2. Single-model direct mode (no status field) -> GET /v1/models + POST /ideogram/encode
+        conns_direct = [
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps({"data": [{"id": "enc-direct"}]}).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=raw_payload,
+                    content_length=str(len(raw_payload)),
+                )
+            ),
+        ]
+        with patch.object(http.client, "HTTPConnection", side_effect=conns_direct):
+            ideogram_wire.fetch("enc-direct", tokens, load_model_if_needed=True)
+        self.assertEqual(
+            conns_direct[0].request.call_args.args[:2], ("GET", "/v1/models")
+        )
+        self.assertEqual(
+            conns_direct[1].request.call_args.args[:2], ("POST", "/ideogram/encode")
+        )
+
+        # 3. Unloaded -> loading -> loaded, zero /models/unload calls
+        conns_seq = [
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps(
+                        {"data": [{"id": "enc-b", "status": {"value": "unloaded"}}]}
+                    ).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200, body=b"{}", content_type="application/json"
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps(
+                        {"data": [{"id": "enc-b", "status": {"value": "loading"}}]}
+                    ).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps(
+                        {"data": [{"id": "enc-b", "status": {"value": "loaded"}}]}
+                    ).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=raw_payload,
+                    content_length=str(len(raw_payload)),
+                )
+            ),
+        ]
+        with patch.object(http.client, "HTTPConnection", side_effect=conns_seq):
+            ideogram_wire.fetch("enc-b", tokens, load_model_if_needed=True)
+        reqs = [c.request.call_args.args[:2] for c in conns_seq]
+        self.assertEqual(
+            reqs,
+            [
+                ("GET", "/v1/models"),
+                ("POST", "/models/load"),
+                ("GET", "/v1/models"),
+                ("GET", "/v1/models"),
+                ("POST", "/ideogram/encode"),
+            ],
+        )
+        self.assertNotIn("/models/unload", [path for _, path in reqs])
+
+    def test_ensure_model_loaded_error_and_redirect_cases(self) -> None:
+        # Unregistered model: never echoes server list
+        conn_unreg = _make_mock_conn(
+            _make_mock_response(
+                status=200,
+                body=json.dumps({"data": [{"id": "secret-other-model"}]}).encode(
+                    "utf-8"
+                ),
+                content_type="application/json",
+            )
+        )
+        with (
+            patch.object(http.client, "HTTPConnection", return_value=conn_unreg),
+            self.assertRaises(RuntimeError) as ctx,
+        ):
+            ideogram_wire.ensure_model_loaded("missing-model", poll_interval=0.0)
+        self.assertNotIn("secret-other-model", str(ctx.exception))
+
+        # Load error / failed status
+        for bad_state in ("error", "failed"):
+            conns_err = [
+                _make_mock_conn(
+                    _make_mock_response(
+                        status=200,
+                        body=json.dumps(
+                            {"data": [{"id": "enc", "status": {"value": "unloaded"}}]}
+                        ).encode("utf-8"),
+                        content_type="application/json",
+                    )
+                ),
+                _make_mock_conn(
+                    _make_mock_response(
+                        status=200, body=b"{}", content_type="application/json"
+                    )
+                ),
+                _make_mock_conn(
+                    _make_mock_response(
+                        status=200,
+                        body=json.dumps(
+                            {"data": [{"id": "enc", "status": {"value": bad_state}}]}
+                        ).encode("utf-8"),
+                        content_type="application/json",
+                    )
+                ),
+            ]
+            with (
+                patch.object(http.client, "HTTPConnection", side_effect=conns_err),
+                self.assertRaises(RuntimeError),
+            ):
+                ideogram_wire.ensure_model_loaded("enc", poll_interval=0.0)
+
+        # Load timeout
+        conns_to = [
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps(
+                        {"data": [{"id": "enc", "status": {"value": "unloaded"}}]}
+                    ).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200, body=b"{}", content_type="application/json"
+                )
+            ),
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps(
+                        {"data": [{"id": "enc", "status": {"value": "loading"}}]}
+                    ).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+        ]
+        with (
+            patch.object(http.client, "HTTPConnection", side_effect=conns_to),
+            patch.object(
+                ideogram_wire.time,
+                "monotonic",
+                side_effect=[0.0, 0.0, 0.1, 10.0],
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            ideogram_wire.ensure_model_loaded("enc", timeout=5.0, poll_interval=0.0)
+
+        # 3xx redirect rejected on /v1/models and /models/load
+        conn_redir_models = _make_mock_conn(
+            _make_mock_response(status=302, body=b"redirect")
+        )
+        with (
+            patch.object(http.client, "HTTPConnection", return_value=conn_redir_models),
+            self.assertRaises(RuntimeError),
+        ):
+            ideogram_wire.ensure_model_loaded("enc", poll_interval=0.0)
+
+        conns_redir_load = [
+            _make_mock_conn(
+                _make_mock_response(
+                    status=200,
+                    body=json.dumps(
+                        {"data": [{"id": "enc", "status": {"value": "unloaded"}}]}
+                    ).encode("utf-8"),
+                    content_type="application/json",
+                )
+            ),
+            _make_mock_conn(_make_mock_response(status=307, body=b"redirect")),
+        ]
+        with (
+            patch.object(http.client, "HTTPConnection", side_effect=conns_redir_load),
+            self.assertRaises(RuntimeError),
+        ):
+            ideogram_wire.ensure_model_loaded("enc", poll_interval=0.0)
+
+        # 404/500 on /models/load without path leaks
+        for status in (404, 500):
+            conns_fail = [
+                _make_mock_conn(
+                    _make_mock_response(
+                        status=200,
+                        body=json.dumps(
+                            {"data": [{"id": "enc", "status": {"value": "unloaded"}}]}
+                        ).encode("utf-8"),
+                        content_type="application/json",
+                    )
+                ),
+                _make_mock_conn(
+                    _make_mock_response(
+                        status=status,
+                        body=b'{"message": "/home/secret/model.gguf"}',
+                    )
+                ),
+            ]
+            with (
+                patch.object(http.client, "HTTPConnection", side_effect=conns_fail),
+                self.assertRaises(RuntimeError) as ctx,
+            ):
+                ideogram_wire.ensure_model_loaded("enc", poll_interval=0.0)
+            self.assertNotIn("/home/secret", str(ctx.exception))
 
 
 if __name__ == "__main__":
