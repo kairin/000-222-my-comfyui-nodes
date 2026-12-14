@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "reference_versions": {
+    "comfyui": "0.48.2",
+    "frontend": "1.61.13"
+  },
+  "editor_reference": {
+    "comfyui": "0.48.2",
+    "frontend": "1.61.13"
+  },
+  "decisions": [
+    {
+      "id": "OD-1",
+      "state": "in_force",
+      "text": "Keep custom node classes registered."
+    },
+    {
+      "id": "OPEN-1",
+      "state": "open",
+      "text": "Gate replacement policy.",
+      "rule_until_decided": "Store and test layouts; never apply."
+    }
+  ],
+  "editor_templates": {
+    "DemoWidgetSwap": {
+      "class_type": "DemoWidgetSwap",
+      "widget_names": ["text", "legacy_flag"],
+      "node": {
+        "type": "DemoWidgetSwap",
+        "inputs": [
+          {"name": "in_str", "type": "STRING", "link": null},
+          {"name": "unused_opt", "type": "STRING", "link": null},
+          {"name": "text", "type": "STRING", "widget": {"name": "text"}, "link": null},
+          {"name": "legacy_flag", "type": "BOOLEAN", "widget": {"name": "legacy_flag"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "out_str", "type": "STRING", "links": null}
+        ],
+        "widgets_values": ["default", false],
+        "widgets_values_named": {"text": "default", "legacy_flag": false}
+      }
+    },
+    "DemoBuiltinText": {
+      "class_type": "DemoBuiltinText",
+      "widget_names": ["value"],
+      "node": {
+        "type": "DemoBuiltinText",
+        "inputs": [
+          {"name": "in_str", "type": "STRING", "link": null},
+          {"name": "value", "type": "STRING", "widget": {"name": "value"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "STRING", "type": "STRING", "links": null}
+        ],
+        "widgets_values": ["default"],
+        "widgets_values_named": {"value": "default"}
+      }
+    },
+    "DemoNoSocketSwap": {
+      "class_type": "DemoNoSocketSwap",
+      "widget_names": ["text"],
+      "node": {
+        "type": "DemoNoSocketSwap",
+        "inputs": [
+          {"name": "text", "type": "STRING", "widget": {"name": "text"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "out_str", "type": "STRING", "links": null}
+        ],
+        "widgets_values": ["default"],
+        "widgets_values_named": {"text": "default"}
+      }
+    },
+    "DemoBuiltinNoSocket": {
+      "class_type": "DemoBuiltinNoSocket",
+      "widget_names": ["value"],
+      "node": {
+        "type": "DemoBuiltinNoSocket",
+        "inputs": [],
+        "outputs": [
+          {"name": "STRING", "type": "STRING", "links": null}
+        ],
+        "widgets_values": ["default"],
+        "widgets_values_named": {"value": "default"}
+      }
+    },
+    "DemoFanoutSwap": {
+      "class_type": "DemoFanoutSwap",
+      "widget_names": ["scale_mode"],
+      "node": {
+        "type": "DemoFanoutSwap",
+        "inputs": [
+          {"name": "image", "type": "IMAGE", "link": null},
+          {"name": "cond", "type": "BOOLEAN", "link": null},
+          {"name": "extra_in", "type": "STRING", "link": null},
+          {"name": "scale_mode", "type": "COMBO", "widget": {"name": "scale_mode"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "image", "type": "IMAGE", "links": null}
+        ],
+        "widgets_values": ["nearest"],
+        "widgets_values_named": {"scale_mode": "nearest"}
+      }
+    },
+    "DemoBuiltinScale": {
+      "class_type": "DemoBuiltinScale",
+      "widget_names": ["method"],
+      "node": {
+        "type": "DemoBuiltinScale",
+        "inputs": [
+          {"name": "image", "type": "IMAGE", "link": null},
+          {"name": "method", "type": "COMBO", "widget": {"name": "method"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "IMAGE", "type": "IMAGE", "links": null}
+        ],
+        "widgets_values": ["nearest"],
+        "widgets_values_named": {"method": "nearest"}
+      }
+    },
+    "DemoBuiltinSelect": {
+      "class_type": "DemoBuiltinSelect",
+      "widget_names": [],
+      "node": {
+        "type": "DemoBuiltinSelect",
+        "inputs": [
+          {"name": "a", "type": "IMAGE", "link": null},
+          {"name": "b", "type": "IMAGE", "link": null},
+          {"name": "cond", "type": "BOOLEAN", "link": null}
+        ],
+        "outputs": [
+          {"name": "IMAGE", "type": "IMAGE", "links": null}
+        ],
+        "widgets_values": [],
+        "widgets_values_named": {}
+      }
+    },
+    "DemoConsumer": {
+      "class_type": "DemoConsumer",
+      "widget_names": [],
+      "node": {
+        "type": "DemoConsumer",
+        "inputs": [
+          {"name": "image", "type": "*", "link": null}
+        ],
+        "outputs": [],
+        "widgets_values": [],
+        "widgets_values_named": {}
+      }
+    },
+    "DemoProducer": {
+      "class_type": "DemoProducer",
+      "widget_names": [],
+      "node": {
+        "type": "DemoProducer",
+        "inputs": [],
+        "outputs": [
+          {"name": "out", "type": "*", "links": null}
+        ],
+        "widgets_values": [],
+        "widgets_values_named": {}
+      }
+    },
+    "DemoBlocked": {
+      "class_type": "DemoBlocked",
+      "widget_names": ["text", "legacy_flag"],
+      "node": {
+        "type": "DemoBlocked",
+        "inputs": [
+          {"name": "in_str", "type": "STRING", "link": null},
+          {"name": "unused_opt", "type": "STRING", "link": null},
+          {"name": "text", "type": "STRING", "widget": {"name": "text"}, "link": null},
+          {"name": "legacy_flag", "type": "BOOLEAN", "widget": {"name": "legacy_flag"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "out_str", "type": "STRING", "links": null}
+        ],
+        "widgets_values": ["default", false],
+        "widgets_values_named": {"text": "default", "legacy_flag": false}
+      }
+    }
+  },
+  "entries": [
+    {
+      "class_name": "DemoWidgetSwap",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "native_node",
+      "map_option": "DemoBuiltinText",
+      "map_note": "Swap text node.",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "DemoBuiltinText",
+            "values": {}
+          }
+        ],
+        "links": [],
+        "inputs": {"in_str": "p.in_str"},
+        "unused_inputs": ["unused_opt"],
+        "outputs": {"0": "p.0"},
+        "widgets": {"text": "p.value"},
+        "dropped_widgets": {"legacy_flag": false, "ui_note": null},
+        "bypass": "keep_mode"
+      },
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinText",
+          "flag": "none",
+          "inputs": ["in_str", "value"]
+        }
+      ],
+      "behaviours": {
+        "bypass": {"kept": "yes"},
+        "mute": {"kept": "yes"},
+        "missing_input": {"kept": "yes"},
+        "browser_script": {"kept": "not_applicable"}
+      },
+      "tests": [
+        {
+          "name": "demo-widget-swap",
+          "target": "test_installation",
+          "cases_total": 2,
+          "cases_passed": 2,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoNoSocketSwap",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "native_node",
+      "map_option": "DemoBuiltinNoSocket",
+      "map_note": "Target has no socket for widget.",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "DemoBuiltinNoSocket",
+            "values": {}
+          }
+        ],
+        "links": [],
+        "inputs": {},
+        "unused_inputs": [],
+        "outputs": {"0": "p.0"},
+        "widgets": {"text": "p.value"},
+        "dropped_widgets": {},
+        "bypass": "keep_mode"
+      },
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinNoSocket",
+          "flag": "none",
+          "inputs": ["value"]
+        }
+      ],
+      "behaviours": {
+        "bypass": {"kept": "yes"},
+        "mute": {"kept": "yes"},
+        "missing_input": {"kept": "yes"},
+        "browser_script": {"kept": "not_applicable"}
+      },
+      "tests": [
+        {
+          "name": "demo-no-socket-swap",
+          "target": "test_installation",
+          "cases_total": 1,
+          "cases_passed": 1,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoFanoutSwap",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "native_subgraph",
+      "map_option": "DemoBuiltinScale + DemoBuiltinSelect",
+      "map_note": "Fanout and multi-node replacement.",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "layout": {
+        "nodes": [
+          {
+            "key": "a",
+            "class_type": "DemoBuiltinScale",
+            "values": {}
+          },
+          {
+            "key": "b",
+            "class_type": "DemoBuiltinSelect",
+            "values": {}
+          }
+        ],
+        "links": [
+          {"from": "a.0", "to": "b.a"}
+        ],
+        "inputs": {
+          "image": ["a.image", "b.b"],
+          "cond": "b.cond"
+        },
+        "unused_inputs": ["extra_in"],
+        "outputs": {"0": "b.0"},
+        "widgets": {"scale_mode": "a.method"},
+        "dropped_widgets": {},
+        "bypass": "skip"
+      },
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinScale",
+          "flag": "none",
+          "inputs": ["image", "method"]
+        },
+        {
+          "name": "DemoBuiltinSelect",
+          "flag": "none",
+          "inputs": ["a", "b", "cond"]
+        }
+      ],
+      "behaviours": {
+        "bypass": {"kept": "no", "note": "Multi-node bypass skipped."},
+        "mute": {"kept": "yes"},
+        "missing_input": {"kept": "yes"},
+        "browser_script": {"kept": "not_applicable"}
+      },
+      "tests": [
+        {
+          "name": "demo-fanout-swap",
+          "target": "test_installation",
+          "cases_total": 2,
+          "cases_passed": 2,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoUnverified",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "native_node",
+      "workflows": 0,
+      "instances": 0,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoBlocked",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "native_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "DemoBuiltinText",
+            "values": {"value": "x"}
+          }
+        ],
+        "links": [],
+        "inputs": {"in_str": "p.in_str"},
+        "unused_inputs": ["unused_opt"],
+        "outputs": {"0": "p.0"},
+        "widgets": {"text": "p.value"},
+        "dropped_widgets": {"legacy_flag": false},
+        "bypass": "keep_mode"
+      },
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinText",
+          "flag": "none",
+          "inputs": ["in_str", "value"]
+        }
+      ],
+      "behaviours": {
+        "bypass": {"kept": "yes"},
+        "mute": {"kept": "yes"},
+        "missing_input": {"kept": "yes"},
+        "browser_script": {"kept": "not_applicable"}
+      },
+      "tests": [
+        {
+          "name": "demo-blocked",
+          "target": "test_installation",
+          "cases_total": 1,
+          "cases_passed": 1,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": ["OPEN-1"],
+      "updated": "2026-12-13"
+    }
+  ]
+}

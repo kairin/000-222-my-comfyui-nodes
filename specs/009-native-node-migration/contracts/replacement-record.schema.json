@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReplacementRecord",
+  "description": "Schema for docs/native-migration-record.json. The conditional rules (required-when, set membership by kind, uniqueness, cases_passed <= cases_total, instances >= workflows) are in data-model.md and are enforced by `comfygo workflow record check`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "reference_versions", "editor_reference", "editor_templates", "decisions", "entries"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "reference_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["comfyui", "frontend"],
+      "properties": {
+        "comfyui": { "type": "string", "minLength": 1 },
+        "frontend": { "type": "string", "minLength": 1 }
+      }
+    },
+    "editor_reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["comfyui", "frontend"],
+      "properties": {
+        "comfyui": { "type": "string", "minLength": 1 },
+        "frontend": { "type": "string", "minLength": 1 }
+      }
+    },
+    "editor_templates": {
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "$ref": "#/$defs/EditorTemplate" }
+    },
+    "decisions": { "type": "array", "items": { "$ref": "#/$defs/OwnerDecision" } },
+    "entries": { "type": "array", "items": { "$ref": "#/$defs/Replacement" } }
+  },
+  "$defs": {
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "EditorTemplate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class_type", "node", "widget_names"],
+      "properties": {
+        "class_type": { "type": "string", "minLength": 1 },
+        "node": {
+          "type": "object",
+          "required": ["inputs", "outputs"],
+          "not": {
+            "anyOf": [
+              { "required": ["id"] },
+              { "required": ["pos"] },
+              { "required": ["order"] }
+            ]
+          },
+          "properties": {
+            "inputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "type"],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "type": { "type": "string" },
+                  "link": { "type": "null" },
+                  "widget": { "type": "object" }
+                }
+              }
+            },
+            "outputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["name", "type"],
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "type": { "type": "string" },
+                  "links": { "type": "null" }
+                }
+              }
+            },
+            "widgets_values": { "type": "array" },
+            "widgets_values_named": { "type": "object" }
+          }
+        },
+        "widget_names": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "OwnerDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state", "text"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(OD|OPEN)-[0-9]+$" },
+        "state": { "enum": ["in_force", "open", "decided"] },
+        "text": { "type": "string", "minLength": 1 },
+        "rule_until_decided": { "type": "string" },
+        "decided_on": { "$ref": "#/$defs/date" },
+        "answer": { "type": "string" }
+      }
+    },
+    "BuiltinNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "flag", "inputs"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "flag": { "enum": ["none", "experimental", "deprecated"] },
+        "inputs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "BehaviourNote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kept"],
+      "properties": {
+        "kept": { "enum": ["yes", "no", "not_applicable"] },
+        "note": { "type": "string" }
+      }
+    },
+    "Behaviours": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bypass", "mute", "missing_input", "browser_script"],
+      "properties": {
+        "bypass": { "$ref": "#/$defs/BehaviourNote" },
+        "mute": { "$ref": "#/$defs/BehaviourNote" },
+        "missing_input": { "$ref": "#/$defs/BehaviourNote" },
+        "browser_script": { "$ref": "#/$defs/BehaviourNote" }
+      }
+    },
+    "LayoutNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "class_type", "values"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "class_type": { "type": "string", "minLength": 1 },
+        "values": { "type": "object" }
+      }
+    },
+    "LayoutLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\.[0-9]+$" },
+        "to": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\..+$" }
+      }
+    },
+    "Layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "links", "inputs", "unused_inputs", "outputs", "widgets", "dropped_widgets", "bypass"],
+      "properties": {
+        "nodes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/LayoutNode" } },
+        "links": { "type": "array", "items": { "$ref": "#/$defs/LayoutLink" } },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\..+$" },
+              {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\..+$" }
+              }
+            ]
+          }
+        },
+        "unused_inputs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "outputs": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[0-9]+$" },
+          "additionalProperties": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\.[0-9]+$" }
+        },
+        "widgets": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\..+$" } },
+        "dropped_widgets": { "type": "object" },
+        "bypass": { "enum": ["keep_mode", "skip"] }
+      }
+    },
+    "TestResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "target", "cases_total", "cases_passed", "comfyui", "frontend", "date"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "target": { "enum": ["test_installation", "owner_run"] },
+        "cases_total": { "type": "integer", "minimum": 1 },
+        "cases_passed": { "type": "integer", "minimum": 0 },
+        "comfyui": { "type": "string", "minLength": 1 },
+        "frontend": { "type": "string", "minLength": 1 },
+        "date": { "$ref": "#/$defs/date" },
+        "notes": { "type": "string" }
+      }
+    },
+    "Replacement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "class_name", "kind", "pack", "map_verdict", "workflows", "instances",
+        "replacement_type", "builtin_nodes", "tests", "status", "blocked_by", "updated"
+      ],
+      "properties": {
+        "class_name": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["own", "third_party"] },
+        "pack": { "type": "string", "minLength": 1 },
+        "map_verdict": {
+          "enum": [
+            "native_node", "native_subgraph", "simplify", "retain",
+            "core_only", "core_partial", "needs_own_node", "not_assessed"
+          ]
+        },
+        "workflows": { "type": ["integer", "null"], "minimum": 0 },
+        "instances": { "type": ["integer", "null"], "minimum": 0 },
+        "replacement_type": { "enum": ["builtin_layout", "own_node", "none"] },
+        "layout": { "$ref": "#/$defs/Layout" },
+        "own_node": { "type": "string" },
+        "builtin_nodes": { "type": "array", "items": { "$ref": "#/$defs/BuiltinNode" } },
+        "behaviours": { "$ref": "#/$defs/Behaviours" },
+        "tests": { "type": "array", "items": { "$ref": "#/$defs/TestResult" } },
+        "status": {
+          "enum": ["candidate", "verified", "failed", "not_run", "own_node_needed", "retain", "out_of_scope"]
+        },
+        "blocked_by": { "type": "array", "items": { "type": "string", "pattern": "^OPEN-[0-9]+$" } },
+        "reason": { "type": "string" },
+        "licence_note": { "type": "string" },
+        "map_option": { "type": "string" },
+        "map_check": { "type": "string" },
+        "map_note": { "type": "string" },
+        "updated": { "$ref": "#/$defs/date" }
+      }
+    }
+  }
+}
