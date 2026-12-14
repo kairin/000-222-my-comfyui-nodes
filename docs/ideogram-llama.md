@@ -4,6 +4,16 @@ This document describes the patched `llama.cpp` endpoint (`patches/llama-ideogra
 
 No automated deployment is included. Building on the Spark and restarting live services remain explicit owner actions.
 
+## Feature 010 Decision (2026-12-14)
+
+- **Status**: `patches/llama-ideogram.patch` and `LlamaCppIdeogramEncode` are **optional and experimental**.
+- **Owner goal**: offload planning, vision, chat, and conditioning to Spark with minimal downstream patch maintenance.
+- **Hybrid baseline**: use standard upstream `llama.cpp` interfaces for planning, vision, and chat, and use native `SparkTextEncode` (`custom_nodes/spark_text_encoder`, loopback port `18246`) for diffusion conditioning.
+- **2026-12-14 visual vs numerical evidence**: the owner judged `3` portrait pairs close using fixed captions and replayed F16 tensors (supervised visual evaluation only). `4` of `6` distinct prompts passed provisional numerical checks, while repeated text and the synthetic GPU control failed. Direct integration remains unverified. Keep existing thresholds, source, regression tests, and historical evidence.
+- **Downstream patch discipline (`R10`)**: demonstrate the production path without the patch. Any required downstream patch must document a capability gap, measured benefit, independent review, regression tests, and a retirement plan.
+- **Dynamo backend gate (`R11`)**: adopt Dynamo with a named inference backend only when it covers every required Spark role on GB10 and both efficiency and reliability improve reproducibly under `specs/010-distributed-encoding/checks.md`. A tie, missing evidence, or failure on either axis retains the hybrid baseline. Production cutover remains a separate owner action.
+- **Network link observation**: `1 Gbps` observed on both hosts is a link observation only, not a throughput measurement.
+
 ## Workflow Split: Chat Planner vs Ideogram Encoder
 
 Keep prompt generation and text encoding as separate nodes with independent model selection:

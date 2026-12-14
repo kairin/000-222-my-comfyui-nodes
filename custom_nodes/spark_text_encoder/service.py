@@ -1,5 +1,6 @@
 """Single-worker native ComfyUI encoder. Run with the ComfyUI root on PYTHONPATH."""
 
+import hashlib
 import json
 import logging
 import os
@@ -9,22 +10,118 @@ import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .wire import LIMIT, PORT, ROUTE, encode_result, unpack
+from .wire import (
+    LIMIT,
+    PORT,
+    ROUTE,
+    _validate_verified,
+    bind_result,
+    encode_result,
+    unpack,
+    validate_identity,
+)
 
 
 class Encoder:
-    def __init__(self, profiles):
+    def __init__(self, profiles, worker=None, release=None):
         self.profiles = profiles
+        self.worker = worker
+        self.release = release
         self.lock = threading.Lock()
         self.last = {}
         self.running = None
         self.active = None
         self.clip = self.magic = None
+        self._identity_cache = {}
+        self._invalid_profiles = set()
+        if self.worker:
+            # Hash once at service start. Later probes only stat artifacts.
+            for profile in self.profiles:
+                self._identity(profile)
+
+    def _artifact_stamp(self, profile):
+        spec = self.profiles[profile]
+        paths = [*spec["files"]]
+        if spec.get("magic_lora"):
+            paths.append(spec["magic_lora"])
+        try:
+            stamps = []
+            for path in paths:
+                st = Path(path).stat()
+                stamps.append(
+                    (
+                        str(path),
+                        st.st_dev,
+                        st.st_ino,
+                        st.st_size,
+                        st.st_mtime_ns,
+                    )
+                )
+            return tuple(stamps)
+        except OSError:
+            self._invalid_profiles.add(profile)
+            return None
+
+    def _identity(self, profile):
+        if not self.worker:
+            return None
+        if profile in self._invalid_profiles:
+            return None
+        spec = self.profiles[profile]
+        stamp = self._artifact_stamp(profile)
+        if stamp is None:
+            return None
+        cached = self._identity_cache.get(profile)
+        if cached:
+            if cached[0] == stamp:
+                return cached[1]
+            # A replacement after startup is never silently trusted or rehashed.
+            self._invalid_profiles.add(profile)
+            return None
+        hashes = []
+        for path in spec["files"]:
+            digest = hashlib.sha256()
+            with open(path, "rb") as source:
+                for block in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(block)
+            hashes.append(digest.hexdigest())
+        lora_hash = None
+        if spec.get("magic_lora"):
+            digest = hashlib.sha256()
+            with open(spec["magic_lora"], "rb") as source:
+                for block in iter(lambda: source.read(1024 * 1024), b""):
+                    digest.update(block)
+            lora_hash = digest.hexdigest()
+        identity = validate_identity(
+            {
+                "version": 1,
+                "worker": self.worker,
+                "release": self.release or "unknown",
+                "type": spec["type"],
+                "sha256": hashes or [hashlib.sha256(b"").hexdigest()],
+                "lora_sha256": lora_hash,
+            }
+        )
+        self._identity_cache[profile] = (stamp, identity)
+        return identity
+
+    def verify(self, profile, verified):
+        if not self.worker:
+            raise ValueError("Verified mode unavailable")
+        verified = _validate_verified(verified)
+        if verified["profile"] != profile:
+            raise ValueError("Verified request mismatch")
+        expected = self._identity(profile)
+        if expected is None:
+            raise ValueError("Verified worker identity unavailable")
+        if verified["identity"] != expected:
+            raise ValueError("Verified worker identity mismatch")
+        return expected
 
     def status(self):
         import torch
 
-        return {
+        status = {
             "device": torch.cuda.get_device_name()
             if torch.cuda.is_available()
             else "CPU",
@@ -42,6 +139,14 @@ class Encoder:
                 for name, spec in self.profiles.items()
             },
         }
+        if self.worker:
+            status["busy"] = self.lock.locked()
+            status["identities"] = {
+                name: identity
+                for name in self.profiles
+                if (identity := self._identity(name)) is not None
+            }
+        return status
 
     def load(self, profile):
         import comfy.sd
@@ -69,7 +174,11 @@ class Encoder:
             "magic": options["magic_prompt"],
         }
         try:
-            return self._encode(options, tensors)
+            result = self._encode(options, tensors)
+            if options.get("verified") is not None:
+                self.verify(options["profile"], options["verified"])
+                return bind_result(result, options["verified"])
+            return result
         finally:
             self.running = None
 
@@ -149,7 +258,11 @@ class Handler(BaseHTTPRequestHandler):
         ):
             return self.send_error(400)
         if not self.server.encoder.lock.acquire(blocking=False):
-            return self.send_error(503)
+            self.send_response(503)
+            self.send_header("X-Spark-Admission", "busy")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         try:
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= LIMIT:
@@ -158,7 +271,24 @@ class Handler(BaseHTTPRequestHandler):
             if len(raw) != size:
                 return self.send_error(400)
             options, tensors = unpack(raw)
+            if options.get("verified") is not None:
+                try:
+                    self.server.encoder.verify(
+                        options.get("profile"), options["verified"]
+                    )
+                except ValueError:
+                    # Only this check proves the encoder never started.
+                    self.send_response(409)
+                    self.send_header("X-Spark-Admission", "identity-rejected")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
             result = self.server.encoder.run(options, tensors)
+        except ValueError:
+            self.send_response(409)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         except Exception as exc:  # noqa: BLE001 - isolate native failures without logging prompts
             logging.getLogger(__name__).error(
                 "Encoder failed (%s) %s",
@@ -174,6 +304,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Length", str(len(result)))
+        if options.get("verified") is not None:
+            self.send_header("X-Spark-SHA256", hashlib.sha256(result).hexdigest())
         self.end_headers()
         self.wfile.write(result)
 
@@ -183,6 +315,12 @@ if __name__ == "__main__":
     import comfy.sd  # noqa: F401 - initialize native encoder runtime
 
     profiles = json.loads(Path(os.environ["SPARK_ENCODER_CONFIG"]).read_text())
+    worker = os.environ.get("SPARK_ENCODER_WORKER") or None
+    release = None
+    if worker:
+        import comfyui_version
+
+        release = comfyui_version.__version__
     with ThreadingHTTPServer(("127.0.0.1", PORT), Handler) as server:
-        server.encoder = Encoder(profiles)
+        server.encoder = Encoder(profiles, worker=worker, release=release)
         server.serve_forever()
