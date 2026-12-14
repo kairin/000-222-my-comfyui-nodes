@@ -10,6 +10,12 @@ includes local adapters and customized upstream software.
 
 The [llama.cpp Ideogram 4.6 encoder](../docs/ideogram-llama.md) is a new addition outside this inventory. It requires a patched server.
 
+## Choose Spark prompt models
+
+Use **Spark Prompt Models** in the `llama_cpp_chat` package to set a default and override description, enhancement and final formatting independently. Connect a stage output to `model_override` on a Spark prompt node or `benchmark_model` on llama.cpp Chat. Connect text outputs between stages. Leave unused stages out of the chain. The selector is newer than the inventory snapshot.
+
+**Refresh models** updates choices without running a prompt. Image inputs require advertised image support. If a selection disappears, restore it on the router or choose a replacement. Existing Spark prompt nodes default to `krea-qwen27b`. See the [workflow example](../specs/011-comfyui-platform/spark-model-selection/quickstart.md).
+
 ## Restore selected nodes
 
 Run these commands from the repository root. Replace the path with your

@@ -45,7 +45,7 @@ class StudiesRefiner:
     @classmethod
     def INPUT_TYPES(cls):
         inputs = NODE_CLASS_MAPPINGS["KreaLocalPrompt"].INPUT_TYPES()
-        return {**inputs, "optional": {**inputs["optional"], "model": ("STUDIES_MODEL",)}}
+        return {**inputs, "optional": {"image": inputs["optional"]["image"], "model": ("STUDIES_MODEL",)}}
 
     def refine(self, prompt, instructions, max_tokens, image=None, model=DEFAULT_MODEL):
         return (describe_with_model(model, prompt, instructions, max_tokens, image),)

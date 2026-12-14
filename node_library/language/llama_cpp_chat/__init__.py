@@ -7,47 +7,86 @@ import re
 import time
 
 import numpy as np
-from aiohttp import ClientError, ClientSession, ClientTimeout, web
-from PIL import Image
 import requests
+from aiohttp import ClientError, ClientSession, ClientTimeout, web
 from comfy_api.latest import io as comfy_io
 from comfy_api.latest import ui
 from comfy_execution.graph import ExecutionBlocker
 from nodes import SaveImage
+from PIL import Image
 from server import PromptServer
-from .ideogram_encode import LlamaCppIdeogramEncode
+
 from .generation_metadata import build_metadata, write_png_text
+from .ideogram_encode import LlamaCppIdeogramEncode
+from .model_inventory import (
+    DEFAULT,
+    INHERIT,
+    SERVER,
+    available_models,
+    editor_inventory,
+    fetch_models,
+    inventory,
+    validate_model,
+)
 
-
-SERVER = "http://127.0.0.1:18200"
 WEB_DIRECTORY = "./web"
 
 
 @PromptServer.instance.routes.get("/llama-benchmark/models")
 async def benchmark_models(request):
     try:
-        async with ClientSession(timeout=ClientTimeout(total=3), trust_env=False) as session:
-            async with session.get(f"{SERVER}/v1/models") as response:
-                response.raise_for_status()
-                data = await response.json()
-        return web.json_response({"models": [{"id": m["id"], "status": m.get("status", {}).get("value", "unknown")} for m in data["data"]]})
-    except (ClientError, TimeoutError, KeyError, ValueError):
+        async with (
+            ClientSession(timeout=ClientTimeout(total=3), trust_env=False) as session,
+            session.get(f"{SERVER}/v1/models", allow_redirects=False) as response,
+        ):
+            response.raise_for_status()
+            data = await response.json()
+        return web.json_response(editor_inventory(inventory(data)), headers={"Cache-Control": "no-store"})
+    except (ClientError, TimeoutError, KeyError, TypeError, ValueError):
         return web.json_response({"error": "Cannot reach the llama.cpp router."}, status=503)
 
 
-def available_models():
-    try:
-        with requests.Session() as session:
-            session.trust_env = False
-            response = session.get(f"{SERVER}/v1/models", timeout=2)
-            response.raise_for_status()
-            models = [model["id"] for model in response.json()["data"]]
-        return sorted(models, key=lambda model: (model != "krea-qwen27b", model)) or ["No models available"]
-    except (requests.RequestException, KeyError, ValueError):
-        return ["Server unavailable — refresh ComfyUI after starting it"]
+class SparkPromptModels:
+    CATEGORY = "text/llama.cpp"
+    FUNCTION = "select"
+    RETURN_TYPES = ("STRING",) * 3
+    RETURN_NAMES = ("description_model", "enhancement_model", "final_model")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        try:
+            info = editor_inventory(fetch_models())
+        except (requests.RequestException, TypeError, ValueError):
+            info = {"models": [], "vision_models": []}
+        choices = [entry["id"] for entry in info["models"]]
+        return {"required": {
+            "default_model": (list(dict.fromkeys([DEFAULT, *choices])), {"default": DEFAULT}),
+            "description_model": ([INHERIT, *info["vision_models"]],),
+            "enhancement_model": ([INHERIT, *choices],),
+            "final_model": ([INHERIT, *choices],),
+        }}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, default_model=None, description_model=None, enhancement_model=None, final_model=None):
+        # Validate at the consuming node so unused stages never block generation.
+        return True
+
+    def select(self, default_model, description_model, enhancement_model, final_model):
+        return tuple(default_model if value == INHERIT else value
+                     for value in (description_model, enhancement_model, final_model))
 
 
 class LlamaCppChat(comfy_io.ComfyNode):
+    SERVER = SERVER
+    available_models = staticmethod(available_models)
+    validate_model = staticmethod(validate_model)
+
+    @classmethod
+    def validate_inputs(cls, model=None):
+        # A wired benchmark or stage selection supersedes this local combo.
+        return True
+
+
     @classmethod
     def define_schema(cls):
         return comfy_io.Schema(
@@ -96,9 +135,8 @@ class LlamaCppChat(comfy_io.ComfyNode):
             load_start = time.monotonic()
             models_response = session.get(f"{SERVER}/v1/models", timeout=5)
             models_response.raise_for_status()
-            models = {item["id"]: item for item in models_response.json()["data"]}
-            if model not in models:
-                raise ValueError(f"Model {model} is not available on the llama.cpp server.")
+            models = inventory(models_response.json())
+            validate_model(model, vision_required=image is not None, models=models)
             was_loaded = models[model].get("status", {}).get("value") == "loaded"
             if not was_loaded:
                 load_response = session.post(f"{SERVER}/models/load", json={"model": model}, timeout=(3, 30), allow_redirects=False)
@@ -132,7 +170,7 @@ class LlamaCppChat(comfy_io.ComfyNode):
                 if choice.get("finish_reason") != "length":
                     break
                 if attempt == max_continuations:
-                    logging.warning("llama.cpp response reached the continuation limit and may be incomplete.")
+                    logging.getLogger(__name__).warning("llama.cpp response reached the continuation limit and may be incomplete.")
                     break
                 messages.append({"role": "assistant", "content": text})
                 messages.append({"role": "user", "content": "Continue exactly where you stopped. Do not repeat earlier text."})
@@ -296,3 +334,6 @@ NODE_DISPLAY_NAME_MAPPINGS = {"LlamaCppChat": "llama.cpp Chat (Model Select)", "
 
 NODE_CLASS_MAPPINGS["LlamaCppIdeogramEncode"] = LlamaCppIdeogramEncode
 NODE_DISPLAY_NAME_MAPPINGS["LlamaCppIdeogramEncode"] = "llama.cpp Ideogram 4.6 Encode"
+
+NODE_CLASS_MAPPINGS["SparkPromptModels"] = SparkPromptModels
+NODE_DISPLAY_NAME_MAPPINGS["SparkPromptModels"] = "Spark Prompt Models"
