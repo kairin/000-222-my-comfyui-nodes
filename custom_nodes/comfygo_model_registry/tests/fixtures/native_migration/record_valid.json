@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "reference_versions": {
+    "comfyui": "0.48.2",
+    "frontend": "1.61.13"
+  },
+  "editor_reference": {
+    "comfyui": "0.48.2",
+    "frontend": "1.61.13"
+  },
+  "decisions": [
+    {
+      "id": "OD-1",
+      "state": "in_force",
+      "text": "Keep custom node classes registered."
+    },
+    {
+      "id": "OPEN-1",
+      "state": "open",
+      "text": "Decide gate replacement policy.",
+      "rule_until_decided": "Store and test layouts; never apply."
+    }
+  ],
+  "editor_templates": {
+    "DemoSwapNode": {
+      "class_type": "DemoSwapNode",
+      "widget_names": ["mode", "unused_flag"],
+      "node": {
+        "type": "DemoSwapNode",
+        "inputs": [
+          {"name": "image", "type": "IMAGE", "link": null},
+          {"name": "aux", "type": "MASK", "link": null},
+          {"name": "mode", "type": "STRING", "widget": {"name": "mode"}, "link": null},
+          {"name": "unused_flag", "type": "BOOLEAN", "widget": {"name": "unused_flag"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "image", "type": "IMAGE", "links": null}
+        ],
+        "widgets_values": ["fast", false],
+        "widgets_values_named": {"mode": "fast", "unused_flag": false}
+      }
+    },
+    "DemoBuiltinScale": {
+      "class_type": "DemoBuiltinScale",
+      "widget_names": ["method", "width"],
+      "node": {
+        "type": "DemoBuiltinScale",
+        "inputs": [
+          {"name": "image", "type": "IMAGE", "link": null},
+          {"name": "method", "type": "COMBO", "widget": {"name": "method"}, "link": null},
+          {"name": "width", "type": "INT", "widget": {"name": "width"}, "link": null}
+        ],
+        "outputs": [
+          {"name": "IMAGE", "type": "IMAGE", "links": null}
+        ],
+        "widgets_values": ["lanczos", 512],
+        "widgets_values_named": {"method": "lanczos", "width": 512}
+      }
+    },
+    "DemoBuiltinMirror": {
+      "class_type": "DemoBuiltinMirror",
+      "widget_names": [],
+      "node": {
+        "type": "DemoBuiltinMirror",
+        "inputs": [
+          {"name": "image", "type": "IMAGE", "link": null}
+        ],
+        "outputs": [
+          {"name": "IMAGE", "type": "IMAGE", "links": null}
+        ],
+        "widgets_values": [],
+        "widgets_values_named": {}
+      }
+    }
+  },
+  "entries": [
+    {
+      "class_name": "DemoSwapNode",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "native_node",
+      "map_option": "DemoBuiltinScale",
+      "map_note": "Scale image with method.",
+      "workflows": 2,
+      "instances": 3,
+      "replacement_type": "builtin_layout",
+      "layout": {
+        "nodes": [
+          {
+            "key": "scale",
+            "class_type": "DemoBuiltinScale",
+            "values": {"width": 512}
+          }
+        ],
+        "links": [],
+        "inputs": {"image": "scale.image"},
+        "unused_inputs": ["aux"],
+        "outputs": {"0": "scale.0"},
+        "widgets": {"mode": "scale.method"},
+        "dropped_widgets": {"unused_flag": false},
+        "bypass": "keep_mode"
+      },
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinScale",
+          "flag": "none",
+          "inputs": ["image", "method", "width"]
+        }
+      ],
+      "behaviours": {
+        "bypass": {"kept": "yes"},
+        "mute": {"kept": "yes"},
+        "missing_input": {"kept": "yes"},
+        "browser_script": {"kept": "not_applicable"}
+      },
+      "tests": [
+        {
+          "name": "demo-swap",
+          "target": "test_installation",
+          "cases_total": 2,
+          "cases_passed": 2,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoSubgraphNode",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "native_subgraph",
+      "map_option": "DemoBuiltinScale -> DemoBuiltinMirror",
+      "map_note": "Candidate subgraph without templates.",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinScale",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": ["OPEN-1"],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoSimplifyNode",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "simplify",
+      "map_option": "DemoBuiltinMirror",
+      "map_note": "Simplify helper.",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinMirror",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoRetainNode",
+      "kind": "own",
+      "pack": "demo_pack",
+      "map_verdict": "retain",
+      "map_option": "Keep custom",
+      "map_note": "Custom API node.",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "reason": "Custom API node.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoPipe|Node",
+      "kind": "third_party",
+      "pack": "Demo-Third-Party",
+      "map_verdict": "core_only",
+      "map_check": "pass",
+      "workflows": 3,
+      "instances": 5,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinScale",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoPartialNode",
+      "kind": "third_party",
+      "pack": "Demo-Third-Party",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "DemoBuiltinMirror",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoNeedsOwnNode",
+      "kind": "third_party",
+      "pack": "Demo-Third-Party-B",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "own_node",
+      "licence_note": "Synthetic own-node licence note.",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "reason": "No built-in equivalent.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DemoUnassessedNode",
+      "kind": "third_party",
+      "pack": "Demo-Third-Party-B",
+      "map_verdict": "not_assessed",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    }
+  ]
+}

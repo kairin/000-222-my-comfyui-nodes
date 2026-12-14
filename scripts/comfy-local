@@ -90,6 +90,14 @@ Commands:
                      Apply JSON patches; saves checkpoint under .comfygo_debug/checkpoints/.
   workflow checkpoint list | checkpoint restore --id ID --output PATH
                      List or restore pre-apply workflow snapshots.
+  workflow record check [--record PATH]
+                     Validate the native migration record against the schema and rules.
+  workflow record render [--record PATH] [--check]
+                     Rebuild or verify record-backed tables and counts in the migration docs.
+  workflow record builtins --host URL [--record PATH]
+                     Compare recorded built-in nodes against /object_info of a test server.
+  workflow migrate --workflow COPY --replace CLASS_NAME [--output PATH] [--host URL] [--dry-run] [--record PATH]
+                     Apply one verified native replacement to a copy of a saved workflow.
   sync               Sync vendored nodes into ComfyUI and apply ComfyUI patches.
   start              Sync, then launch ComfyUI. Defaults to localhost:8188.
   restart            Stop comfy-cli background ComfyUI, then start it again.
@@ -1722,7 +1730,7 @@ case "$command" in
 
   workflow)
     case "${1:-}" in
-      diagnose|apply)
+      diagnose|apply|migrate)
         subcmd="$1"
         shift
         run_workflow_cli "$subcmd" "$@"
@@ -1731,9 +1739,13 @@ case "$command" in
         shift
         run_workflow_cli checkpoint "$@"
         ;;
+      record)
+        shift
+        run_workflow_cli record "$@"
+        ;;
       *)
         echo "workflow: unknown subcommand '${1:-}'" >&2
-        echo "  comfygo workflow diagnose | apply | checkpoint ..." >&2
+        echo "  comfygo workflow diagnose | apply | checkpoint | record | migrate ..." >&2
         exit 1
         ;;
     esac

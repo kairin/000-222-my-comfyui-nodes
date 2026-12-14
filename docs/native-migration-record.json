@@ -1,0 +1,6591 @@
+{
+  "schema_version": 1,
+  "reference_versions": {
+    "comfyui": "0.48.2",
+    "frontend": "1.61.13"
+  },
+  "editor_reference": {
+    "comfyui": "0.48.2",
+    "frontend": "1.61.13"
+  },
+  "editor_templates": {
+    "SeedreamProviderChoice": {
+      "class_type": "SeedreamProviderChoice",
+      "node": {
+        "type": "SeedreamProviderChoice",
+        "size": [
+          275.36328125,
+          58
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SeedreamProviderChoice"
+        },
+        "inputs": [
+          {
+            "localized_name": "use_comfy_balance",
+            "name": "use_comfy_balance",
+            "type": "BOOLEAN",
+            "widget": {
+              "name": "use_comfy_balance"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "Comfy balance",
+            "name": "Comfy balance",
+            "type": "BOOLEAN",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          true
+        ],
+        "widgets_values_named": {
+          "use_comfy_balance": true
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "use_comfy_balance"
+      ]
+    },
+    "SeedreamProviderImage": {
+      "class_type": "SeedreamProviderImage",
+      "node": {
+        "type": "SeedreamProviderImage",
+        "size": [
+          215.47421875,
+          86
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SeedreamProviderImage"
+        },
+        "inputs": [
+          {
+            "localized_name": "use_comfy_balance",
+            "name": "use_comfy_balance",
+            "type": "BOOLEAN",
+            "link": null
+          },
+          {
+            "localized_name": "bypass_image",
+            "name": "bypass_image",
+            "shape": 7,
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "comfy_balance",
+            "name": "comfy_balance",
+            "shape": 7,
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "byteplus",
+            "name": "byteplus",
+            "shape": 7,
+            "type": "IMAGE",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "shape": 1
+      },
+      "widget_names": []
+    },
+    "SeedreamProviderImageRGBA": {
+      "class_type": "SeedreamProviderImageRGBA",
+      "node": {
+        "type": "SeedreamProviderImageRGBA",
+        "size": [
+          267.8990234375,
+          86
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SeedreamProviderImageRGBA"
+        },
+        "inputs": [
+          {
+            "localized_name": "use_comfy_balance",
+            "name": "use_comfy_balance",
+            "type": "BOOLEAN",
+            "link": null
+          },
+          {
+            "localized_name": "bypass_image",
+            "name": "bypass_image",
+            "shape": 7,
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "comfy_balance",
+            "name": "comfy_balance",
+            "shape": 7,
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "byteplus",
+            "name": "byteplus",
+            "shape": 7,
+            "type": "IMAGE",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "shape": 1
+      },
+      "widget_names": []
+    },
+    "SparkCaptionWordingRules": {
+      "class_type": "SparkCaptionWordingRules",
+      "node": {
+        "type": "SparkCaptionWordingRules",
+        "size": [
+          272.1109375,
+          58
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SparkCaptionWordingRules"
+        },
+        "inputs": [
+          {
+            "localized_name": "visibility_rules",
+            "name": "visibility_rules",
+            "type": "STRING",
+            "widget": {
+              "name": "visibility_rules"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "rules",
+            "name": "rules",
+            "type": "STRING",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          "",
+          ""
+        ],
+        "widgets_values_named": {
+          "visibility_rules": "",
+          "caption_section_editor": ""
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "visibility_rules",
+        "caption_section_editor"
+      ]
+    },
+    "SparkCaptionPlaceholderValues": {
+      "class_type": "SparkCaptionPlaceholderValues",
+      "node": {
+        "type": "SparkCaptionPlaceholderValues",
+        "size": [
+          272.181640625,
+          58
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SparkCaptionPlaceholderValues"
+        },
+        "inputs": [
+          {
+            "localized_name": "placeholder_values",
+            "name": "placeholder_values",
+            "type": "STRING",
+            "widget": {
+              "name": "placeholder_values"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "values",
+            "name": "values",
+            "type": "STRING",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          "{}",
+          ""
+        ],
+        "widgets_values_named": {
+          "placeholder_values": "{}",
+          "caption_section_editor": ""
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "placeholder_values",
+        "caption_section_editor"
+      ]
+    },
+    "SparkCaptionCanvasPreview": {
+      "class_type": "SparkCaptionCanvasPreview",
+      "node": {
+        "type": "SparkCaptionCanvasPreview",
+        "size": [
+          146.937109375,
+          26
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SparkCaptionCanvasPreview"
+        },
+        "inputs": [
+          {
+            "localized_name": "source",
+            "name": "source",
+            "type": "STRING",
+            "link": null
+          }
+        ],
+        "outputs": [],
+        "widgets_values": [
+          ""
+        ],
+        "widgets_values_named": {
+          "dataset_preview": ""
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "dataset_preview"
+      ]
+    },
+    "SparkCaptionEffectivePrompt": {
+      "class_type": "SparkCaptionEffectivePrompt",
+      "node": {
+        "type": "SparkCaptionEffectivePrompt",
+        "size": [
+          204.5708984375,
+          26
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SparkCaptionEffectivePrompt"
+        },
+        "inputs": [
+          {
+            "localized_name": "prompt",
+            "name": "prompt",
+            "type": "STRING",
+            "link": null
+          }
+        ],
+        "outputs": [],
+        "widgets_values": [
+          ""
+        ],
+        "widgets_values_named": {
+          "effective_caption_prompt": ""
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "effective_caption_prompt"
+      ]
+    },
+    "SparkAnyPaintWorkingImage": {
+      "class_type": "SparkAnyPaintWorkingImage",
+      "node": {
+        "type": "SparkAnyPaintWorkingImage",
+        "size": [
+          270,
+          58
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SparkAnyPaintWorkingImage"
+        },
+        "inputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "max_edge",
+            "name": "max_edge",
+            "type": "INT",
+            "widget": {
+              "name": "max_edge"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "IMAGE",
+            "name": "IMAGE",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          2048
+        ],
+        "widgets_values_named": {
+          "max_edge": 2048
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "max_edge"
+      ]
+    },
+    "SparkDownscaleLongestSide1536": {
+      "class_type": "SparkDownscaleLongestSide1536",
+      "node": {
+        "type": "SparkDownscaleLongestSide1536",
+        "size": [
+          255.136328125,
+          26
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SparkDownscaleLongestSide1536"
+        },
+        "inputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "shape": 1
+      },
+      "widget_names": []
+    },
+    "PrimitiveBoolean": {
+      "class_type": "PrimitiveBoolean",
+      "node": {
+        "type": "PrimitiveBoolean",
+        "size": [
+          270,
+          58
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "PrimitiveBoolean"
+        },
+        "inputs": [
+          {
+            "localized_name": "value",
+            "name": "value",
+            "type": "BOOLEAN",
+            "widget": {
+              "name": "value"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "BOOLEAN",
+            "name": "BOOLEAN",
+            "type": "BOOLEAN",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          false
+        ],
+        "widgets_values_named": {
+          "value": false
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "value"
+      ]
+    },
+    "PrimitiveStringMultiline": {
+      "class_type": "PrimitiveStringMultiline",
+      "node": {
+        "type": "PrimitiveStringMultiline",
+        "size": [
+          400,
+          200
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "PrimitiveStringMultiline"
+        },
+        "inputs": [
+          {
+            "localized_name": "value",
+            "name": "value",
+            "type": "STRING",
+            "widget": {
+              "name": "value"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "STRING",
+            "name": "STRING",
+            "type": "STRING",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          ""
+        ],
+        "widgets_values_named": {
+          "value": ""
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "value"
+      ]
+    },
+    "PreviewAny": {
+      "class_type": "PreviewAny",
+      "node": {
+        "type": "PreviewAny",
+        "size": [
+          210,
+          122
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "PreviewAny"
+        },
+        "inputs": [
+          {
+            "localized_name": "source",
+            "name": "source",
+            "type": "*",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "STRING",
+            "name": "STRING",
+            "type": "STRING",
+            "links": null
+          }
+        ],
+        "widgets_values": [],
+        "widgets_values_named": {},
+        "shape": 1
+      },
+      "widget_names": []
+    },
+    "ComfySwitchNode": {
+      "class_type": "ComfySwitchNode",
+      "node": {
+        "type": "ComfySwitchNode",
+        "size": [
+          270,
+          78
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "ComfySwitchNode"
+        },
+        "inputs": [
+          {
+            "localized_name": "switch",
+            "name": "switch",
+            "type": "BOOLEAN",
+            "widget": {
+              "name": "switch"
+            },
+            "link": null
+          },
+          {
+            "localized_name": "on_false",
+            "name": "on_false",
+            "shape": 7,
+            "type": "*",
+            "link": null
+          },
+          {
+            "localized_name": "on_true",
+            "name": "on_true",
+            "shape": 7,
+            "type": "*",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "output",
+            "name": "output",
+            "type": "*",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          false
+        ],
+        "widgets_values_named": {
+          "switch": false
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "switch"
+      ]
+    },
+    "SplitImageWithAlpha": {
+      "class_type": "SplitImageWithAlpha",
+      "node": {
+        "type": "SplitImageWithAlpha",
+        "size": [
+          186.7291015625,
+          46
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "SplitImageWithAlpha"
+        },
+        "inputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "IMAGE",
+            "name": "IMAGE",
+            "type": "IMAGE",
+            "links": null
+          },
+          {
+            "localized_name": "MASK",
+            "name": "MASK",
+            "type": "MASK",
+            "links": null
+          }
+        ],
+        "shape": 1
+      },
+      "widget_names": []
+    },
+    "JoinImageWithAlpha": {
+      "class_type": "JoinImageWithAlpha",
+      "node": {
+        "type": "JoinImageWithAlpha",
+        "size": [
+          185.8609375,
+          46
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "JoinImageWithAlpha"
+        },
+        "inputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "alpha",
+            "name": "alpha",
+            "type": "MASK",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "IMAGE",
+            "name": "IMAGE",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "shape": 1
+      },
+      "widget_names": []
+    },
+    "GetImageSize": {
+      "class_type": "GetImageSize",
+      "node": {
+        "type": "GetImageSize",
+        "size": [
+          140,
+          66
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "GetImageSize"
+        },
+        "inputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "width",
+            "name": "width",
+            "type": "INT",
+            "links": null
+          },
+          {
+            "localized_name": "height",
+            "name": "height",
+            "type": "INT",
+            "links": null
+          },
+          {
+            "localized_name": "batch_size",
+            "name": "batch_size",
+            "type": "INT",
+            "links": null
+          }
+        ],
+        "shape": 1
+      },
+      "widget_names": []
+    },
+    "ComfyMathExpression": {
+      "class_type": "ComfyMathExpression",
+      "node": {
+        "type": "ComfyMathExpression",
+        "size": [
+          400,
+          200
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "ComfyMathExpression"
+        },
+        "inputs": [
+          {
+            "localized_name": "expression",
+            "name": "expression",
+            "type": "STRING",
+            "widget": {
+              "name": "expression"
+            },
+            "link": null
+          },
+          {
+            "name": "values",
+            "type": "COMFY_AUTOGROW_V3",
+            "link": null
+          },
+          {
+            "localized_name": "a",
+            "name": "values.a",
+            "shape": 7,
+            "type": "FLOAT,INT,BOOLEAN",
+            "link": null
+          },
+          {
+            "localized_name": "b",
+            "name": "values.b",
+            "shape": 7,
+            "type": "FLOAT,INT,BOOLEAN",
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "FLOAT",
+            "name": "FLOAT",
+            "type": "FLOAT",
+            "links": null
+          },
+          {
+            "localized_name": "INT",
+            "name": "INT",
+            "type": "INT",
+            "links": null
+          },
+          {
+            "localized_name": "BOOL",
+            "name": "BOOL",
+            "type": "BOOLEAN",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          "a + b"
+        ],
+        "widgets_values_named": {
+          "expression": "a + b"
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "expression"
+      ]
+    },
+    "ImageScale": {
+      "class_type": "ImageScale",
+      "node": {
+        "type": "ImageScale",
+        "size": [
+          270,
+          130
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "ImageScale"
+        },
+        "inputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "upscale_method",
+            "name": "upscale_method",
+            "type": "COMBO",
+            "widget": {
+              "name": "upscale_method"
+            },
+            "link": null
+          },
+          {
+            "localized_name": "width",
+            "name": "width",
+            "type": "INT",
+            "widget": {
+              "name": "width"
+            },
+            "link": null
+          },
+          {
+            "localized_name": "height",
+            "name": "height",
+            "type": "INT",
+            "widget": {
+              "name": "height"
+            },
+            "link": null
+          },
+          {
+            "localized_name": "crop",
+            "name": "crop",
+            "type": "COMBO",
+            "widget": {
+              "name": "crop"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "IMAGE",
+            "name": "IMAGE",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          "nearest-exact",
+          512,
+          512,
+          "disabled"
+        ],
+        "widgets_values_named": {
+          "upscale_method": "nearest-exact",
+          "width": 512,
+          "height": 512,
+          "crop": "disabled"
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "upscale_method",
+        "width",
+        "height",
+        "crop"
+      ]
+    },
+    "ImageScaleToMaxDimension": {
+      "class_type": "ImageScaleToMaxDimension",
+      "node": {
+        "type": "ImageScaleToMaxDimension",
+        "size": [
+          303.4400390625,
+          82
+        ],
+        "flags": {},
+        "mode": 0,
+        "properties": {
+          "Node name for S&R": "ImageScaleToMaxDimension"
+        },
+        "inputs": [
+          {
+            "localized_name": "image",
+            "name": "image",
+            "type": "IMAGE",
+            "link": null
+          },
+          {
+            "localized_name": "upscale_method",
+            "name": "upscale_method",
+            "type": "COMBO",
+            "widget": {
+              "name": "upscale_method"
+            },
+            "link": null
+          },
+          {
+            "localized_name": "largest_size",
+            "name": "largest_size",
+            "type": "INT",
+            "widget": {
+              "name": "largest_size"
+            },
+            "link": null
+          }
+        ],
+        "outputs": [
+          {
+            "localized_name": "IMAGE",
+            "name": "IMAGE",
+            "type": "IMAGE",
+            "links": null
+          }
+        ],
+        "widgets_values": [
+          "area",
+          512
+        ],
+        "widgets_values_named": {
+          "upscale_method": "area",
+          "largest_size": 512
+        },
+        "shape": 1
+      },
+      "widget_names": [
+        "upscale_method",
+        "largest_size"
+      ]
+    }
+  },
+  "decisions": [
+    {
+      "id": "OD-1",
+      "state": "in_force",
+      "text": "Keep the Seedream cost design: one composited reference sheet of 10 images plus the base image. Keep the Ark generator."
+    },
+    {
+      "id": "OD-2",
+      "state": "in_force",
+      "text": "The reference for a finished rebuild is the image output subgraph that already uses built-in save, branch and preview nodes."
+    },
+    {
+      "id": "OD-3",
+      "state": "in_force",
+      "text": "A BiRefNet node of the owner's own must be based on the latest BiRefNet-V2."
+    },
+    {
+      "id": "OD-4",
+      "state": "in_force",
+      "text": "Video workflows are out of scope for now."
+    },
+    {
+      "id": "OD-5",
+      "state": "in_force",
+      "text": "Everything scripted, documented and recorded for this work goes into this repository."
+    },
+    {
+      "id": "OPEN-1",
+      "state": "open",
+      "text": "Provider gate: keep the current gate nodes, or use the built-in layout.",
+      "rule_until_decided": "The gate nodes stay in every saved workflow. The built-in layout is a tested candidate only."
+    },
+    {
+      "id": "OPEN-2",
+      "state": "open",
+      "text": "Licence policy for own nodes that replace packs with a GPL or AGPL licence. This repository has no licence file.",
+      "rule_until_decided": "No code is copied from a third-party pack into an own node."
+    },
+    {
+      "id": "OPEN-3",
+      "state": "open",
+      "text": "Background removal: the built-in nodes, or an own BiRefNet node.",
+      "rule_until_decided": "The two are compared first. An own node is written only after the owner sees the comparison."
+    },
+    {
+      "id": "OPEN-4",
+      "state": "open",
+      "text": "Where rebuilt workflow copies are staged before the owner loads them.",
+      "rule_until_decided": "Copies stay in a local folder outside Git. Nothing is written to the live server's folders."
+    },
+    {
+      "id": "OPEN-5",
+      "state": "open",
+      "text": "Use of built-in nodes that are flagged experimental.",
+      "rule_until_decided": "Allowed, as in the reference subgraph (OD-2), with the flag and the ComfyUI version recorded."
+    }
+  ],
+  "entries": [
+    {
+      "class_name": "SeedreamProviderChoice",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "native_node",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveBoolean",
+          "flag": "none",
+          "inputs": [
+            "value"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "SeedreamProviderChoice",
+          "target": "test_installation",
+          "cases_total": 1,
+          "cases_passed": 1,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [
+        "OPEN-1"
+      ],
+      "map_option": "PrimitiveBoolean",
+      "map_note": "Label true as Comfy balance and false as BytePlus.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "PrimitiveBoolean",
+            "values": {}
+          }
+        ],
+        "links": [],
+        "inputs": {},
+        "unused_inputs": [],
+        "outputs": {
+          "0": "p.0"
+        },
+        "widgets": {
+          "use_comfy_balance": "p.value"
+        },
+        "dropped_widgets": {},
+        "bypass": "keep_mode"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "yes"
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "not_applicable"
+        },
+        "browser_script": {
+          "kept": "no",
+          "note": "web/provider.js reads use_comfy_balance and node properties to toggle generator node modes; cost estimate scripts are not carried."
+        }
+      }
+    },
+    {
+      "class_name": "SparkCaptionCanvasPreview",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "native_node",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": [
+            "source"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "SparkCaptionCanvasPreview",
+          "target": "test_installation",
+          "cases_total": 1,
+          "cases_passed": 1,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "map_option": "PreviewAny",
+      "map_note": "Display the source string. Check dashboard links before removing the custom viewer.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "PreviewAny",
+            "values": {}
+          }
+        ],
+        "links": [],
+        "inputs": {
+          "source": "p.source"
+        },
+        "unused_inputs": [],
+        "outputs": {},
+        "widgets": {},
+        "dropped_widgets": {
+          "dataset_preview": null
+        },
+        "bypass": "keep_mode"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "yes"
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "yes"
+        },
+        "browser_script": {
+          "kept": "no",
+          "note": "dataset_preview.js interactive preview panel is not carried; PreviewAny displays the text."
+        }
+      }
+    },
+    {
+      "class_name": "SparkCaptionEffectivePrompt",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "native_node",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": [
+            "source"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "SparkCaptionEffectivePrompt",
+          "target": "test_installation",
+          "cases_total": 1,
+          "cases_passed": 1,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "map_option": "PreviewAny",
+      "map_note": "Display the source string. Check dashboard links before removing the custom viewer.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "PreviewAny",
+            "values": {}
+          }
+        ],
+        "links": [],
+        "inputs": {
+          "prompt": "p.source"
+        },
+        "unused_inputs": [],
+        "outputs": {},
+        "widgets": {},
+        "dropped_widgets": {
+          "effective_caption_prompt": null
+        },
+        "bypass": "keep_mode"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "yes"
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "yes"
+        },
+        "browser_script": {
+          "kept": "no",
+          "note": "effective_prompt.js live event preview panel is not carried; PreviewAny displays the text."
+        }
+      }
+    },
+    {
+      "class_name": "SparkCaptionPlaceholderValues",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "native_node",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": [
+            "value"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "SparkCaptionPlaceholderValues",
+          "target": "test_installation",
+          "cases_total": 1,
+          "cases_passed": 1,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "map_option": "PrimitiveStringMultiline",
+      "map_note": "Pass through the same text. Keep the original JSON or rules as the default.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "PrimitiveStringMultiline",
+            "values": {}
+          }
+        ],
+        "links": [],
+        "inputs": {},
+        "unused_inputs": [],
+        "outputs": {
+          "0": "p.0"
+        },
+        "widgets": {
+          "placeholder_values": "p.value"
+        },
+        "dropped_widgets": {
+          "caption_section_editor": null
+        },
+        "bypass": "keep_mode"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "yes"
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "not_applicable"
+        },
+        "browser_script": {
+          "kept": "no",
+          "note": "Custom caption_section_editor widget is omitted; multiline text is preserved."
+        }
+      }
+    },
+    {
+      "class_name": "SparkCaptionWordingRules",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "native_node",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": [
+            "value"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "SparkCaptionWordingRules",
+          "target": "test_installation",
+          "cases_total": 1,
+          "cases_passed": 1,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "map_option": "PrimitiveStringMultiline",
+      "map_note": "Pass through the same text. Keep the original JSON or rules as the default.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "p",
+            "class_type": "PrimitiveStringMultiline",
+            "values": {}
+          }
+        ],
+        "links": [],
+        "inputs": {},
+        "unused_inputs": [],
+        "outputs": {
+          "0": "p.0"
+        },
+        "widgets": {
+          "visibility_rules": "p.value"
+        },
+        "dropped_widgets": {
+          "caption_section_editor": null
+        },
+        "bypass": "keep_mode"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "yes"
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "not_applicable"
+        },
+        "browser_script": {
+          "kept": "no",
+          "note": "Custom caption_section_editor widget is omitted; multiline text is preserved."
+        }
+      }
+    },
+    {
+      "class_name": "SeedreamProviderImage",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "native_subgraph",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": [
+            "switch",
+            "on_false",
+            "on_true"
+          ]
+        },
+        {
+          "name": "SplitImageWithAlpha",
+          "flag": "none",
+          "inputs": [
+            "image"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "provider-gate",
+          "target": "test_installation",
+          "cases_total": 12,
+          "cases_passed": 12,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        },
+        {
+          "name": "provider-lazy",
+          "target": "test_installation",
+          "cases_total": 5,
+          "cases_passed": 5,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [
+        "OPEN-1"
+      ],
+      "map_option": "ComfySwitchNode → SplitImageWithAlpha",
+      "map_note": "Connect both providers. Keep RGB and test lazy selection and bypass wiring.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "sw",
+            "class_type": "ComfySwitchNode",
+            "values": {}
+          },
+          {
+            "key": "split",
+            "class_type": "SplitImageWithAlpha",
+            "values": {}
+          }
+        ],
+        "links": [
+          {
+            "from": "sw.0",
+            "to": "split.image"
+          }
+        ],
+        "inputs": {
+          "use_comfy_balance": "sw.switch",
+          "comfy_balance": "sw.on_true",
+          "byteplus": "sw.on_false"
+        },
+        "unused_inputs": [
+          "bypass_image"
+        ],
+        "outputs": {
+          "0": "split.0"
+        },
+        "widgets": {},
+        "dropped_widgets": {},
+        "bypass": "skip"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "no",
+          "note": "Multi-node layout skips bypass."
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "no",
+          "note": "Custom gate raises ValueError; ComfySwitchNode fails downstream with TypeError."
+        },
+        "browser_script": {
+          "kept": "no",
+          "note": "web/provider.js and cost estimate scripts are not carried."
+        }
+      }
+    },
+    {
+      "class_name": "SeedreamProviderImageRGBA",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "native_subgraph",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": [
+            "switch",
+            "on_false",
+            "on_true"
+          ]
+        },
+        {
+          "name": "SplitImageWithAlpha",
+          "flag": "none",
+          "inputs": [
+            "image"
+          ]
+        },
+        {
+          "name": "JoinImageWithAlpha",
+          "flag": "none",
+          "inputs": [
+            "image",
+            "alpha"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "provider-gate",
+          "target": "test_installation",
+          "cases_total": 12,
+          "cases_passed": 12,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        },
+        {
+          "name": "provider-lazy",
+          "target": "test_installation",
+          "cases_total": 5,
+          "cases_passed": 5,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [
+        "OPEN-1"
+      ],
+      "map_option": "ComfySwitchNode → SplitImageWithAlpha → JoinImageWithAlpha",
+      "map_note": "Test RGB, RGBA and bypass. Preserve alpha and add opaque alpha to RGB.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "sw",
+            "class_type": "ComfySwitchNode",
+            "values": {}
+          },
+          {
+            "key": "split",
+            "class_type": "SplitImageWithAlpha",
+            "values": {}
+          },
+          {
+            "key": "join",
+            "class_type": "JoinImageWithAlpha",
+            "values": {}
+          }
+        ],
+        "links": [
+          {
+            "from": "sw.0",
+            "to": "split.image"
+          },
+          {
+            "from": "split.0",
+            "to": "join.image"
+          },
+          {
+            "from": "split.1",
+            "to": "join.alpha"
+          }
+        ],
+        "inputs": {
+          "use_comfy_balance": "sw.switch",
+          "comfy_balance": "sw.on_true",
+          "byteplus": "sw.on_false"
+        },
+        "unused_inputs": [
+          "bypass_image"
+        ],
+        "outputs": {
+          "0": "join.0"
+        },
+        "widgets": {},
+        "dropped_widgets": {},
+        "bypass": "skip"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "no",
+          "note": "Multi-node layout skips bypass."
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "no",
+          "note": "Custom gate raises ValueError; ComfySwitchNode fails downstream with TypeError."
+        },
+        "browser_script": {
+          "kept": "no",
+          "note": "web/provider.js and cost estimate scripts are not carried."
+        }
+      }
+    },
+    {
+      "class_name": "SparkAnyPaintWorkingImage",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "native_subgraph",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "GetImageSize",
+          "flag": "none",
+          "inputs": [
+            "image"
+          ]
+        },
+        {
+          "name": "ComfyMathExpression",
+          "flag": "none",
+          "inputs": [
+            "expression",
+            "values"
+          ]
+        },
+        {
+          "name": "ImageScale",
+          "flag": "none",
+          "inputs": [
+            "image",
+            "upscale_method",
+            "width",
+            "height",
+            "crop"
+          ]
+        },
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": [
+            "switch",
+            "on_false",
+            "on_true"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "SparkAnyPaintWorkingImage",
+          "target": "test_installation",
+          "cases_total": 2,
+          "cases_passed": 2,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "map_option": "GetImageSize → ComfyMathExpression → ImageScale",
+      "map_note": "Cap the longest edge at the input limit. Skip smaller images with ComfySwitchNode. Test rounding, grayscale and Lanczos versus area.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "sz",
+            "class_type": "GetImageSize",
+            "values": {}
+          },
+          {
+            "key": "max_dim",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "max(a, b)"
+            }
+          },
+          {
+            "key": "scale",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "a / b"
+            }
+          },
+          {
+            "key": "cond",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "a < 1.0"
+            }
+          },
+          {
+            "key": "new_w",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "max(1, round(a * b))"
+            }
+          },
+          {
+            "key": "new_h",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "max(1, round(a * b))"
+            }
+          },
+          {
+            "key": "scaled",
+            "class_type": "ImageScale",
+            "values": {
+              "upscale_method": "area",
+              "crop": "disabled"
+            }
+          },
+          {
+            "key": "sw",
+            "class_type": "ComfySwitchNode",
+            "values": {}
+          }
+        ],
+        "links": [
+          {
+            "from": "sz.0",
+            "to": "max_dim.values.a"
+          },
+          {
+            "from": "sz.1",
+            "to": "max_dim.values.b"
+          },
+          {
+            "from": "max_dim.0",
+            "to": "scale.values.b"
+          },
+          {
+            "from": "scale.0",
+            "to": "cond.values.a"
+          },
+          {
+            "from": "sz.0",
+            "to": "new_w.values.a"
+          },
+          {
+            "from": "scale.0",
+            "to": "new_w.values.b"
+          },
+          {
+            "from": "sz.1",
+            "to": "new_h.values.a"
+          },
+          {
+            "from": "scale.0",
+            "to": "new_h.values.b"
+          },
+          {
+            "from": "new_w.1",
+            "to": "scaled.width"
+          },
+          {
+            "from": "new_h.1",
+            "to": "scaled.height"
+          },
+          {
+            "from": "cond.2",
+            "to": "sw.switch"
+          },
+          {
+            "from": "scaled.0",
+            "to": "sw.on_true"
+          }
+        ],
+        "inputs": {
+          "image": [
+            "sz.image",
+            "scaled.image",
+            "sw.on_false"
+          ]
+        },
+        "unused_inputs": [],
+        "outputs": {
+          "0": "sw.0"
+        },
+        "widgets": {
+          "max_edge": "scale.values.a"
+        },
+        "dropped_widgets": {},
+        "bypass": "skip"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "no",
+          "note": "Multi-node layout skips bypass."
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "yes"
+        },
+        "browser_script": {
+          "kept": "not_applicable"
+        }
+      }
+    },
+    {
+      "class_name": "SparkDownscaleLongestSide1536",
+      "kind": "own",
+      "pack": "node_library/geometry/spark_downscale_1536.py",
+      "map_verdict": "native_subgraph",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "GetImageSize",
+          "flag": "none",
+          "inputs": [
+            "image"
+          ]
+        },
+        {
+          "name": "ComfyMathExpression",
+          "flag": "none",
+          "inputs": [
+            "expression",
+            "values"
+          ]
+        },
+        {
+          "name": "ImageScale",
+          "flag": "none",
+          "inputs": [
+            "image",
+            "upscale_method",
+            "width",
+            "height",
+            "crop"
+          ]
+        },
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": [
+            "switch",
+            "on_false",
+            "on_true"
+          ]
+        }
+      ],
+      "tests": [
+        {
+          "name": "SparkDownscaleLongestSide1536",
+          "target": "test_installation",
+          "cases_total": 2,
+          "cases_passed": 2,
+          "comfyui": "0.48.2",
+          "frontend": "1.61.13",
+          "date": "2026-12-13"
+        }
+      ],
+      "status": "verified",
+      "blocked_by": [],
+      "map_option": "GetImageSize → ComfyMathExpression → ImageScale",
+      "map_note": "Cap the longest edge at the input limit. Skip smaller images with ComfySwitchNode. Test rounding, grayscale and Lanczos versus area.",
+      "updated": "2026-12-13",
+      "layout": {
+        "nodes": [
+          {
+            "key": "sz",
+            "class_type": "GetImageSize",
+            "values": {}
+          },
+          {
+            "key": "max_dim",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "max(a, b)"
+            }
+          },
+          {
+            "key": "scale",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "1536 / b"
+            }
+          },
+          {
+            "key": "cond",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "a < 1.0"
+            }
+          },
+          {
+            "key": "new_w",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "max(1, round(a * b))"
+            }
+          },
+          {
+            "key": "new_h",
+            "class_type": "ComfyMathExpression",
+            "values": {
+              "expression": "max(1, round(a * b))"
+            }
+          },
+          {
+            "key": "scaled",
+            "class_type": "ImageScale",
+            "values": {
+              "upscale_method": "lanczos",
+              "crop": "disabled"
+            }
+          },
+          {
+            "key": "sw",
+            "class_type": "ComfySwitchNode",
+            "values": {}
+          }
+        ],
+        "links": [
+          {
+            "from": "sz.0",
+            "to": "max_dim.values.a"
+          },
+          {
+            "from": "sz.1",
+            "to": "max_dim.values.b"
+          },
+          {
+            "from": "max_dim.0",
+            "to": "scale.values.b"
+          },
+          {
+            "from": "scale.0",
+            "to": "cond.values.a"
+          },
+          {
+            "from": "sz.0",
+            "to": "new_w.values.a"
+          },
+          {
+            "from": "scale.0",
+            "to": "new_w.values.b"
+          },
+          {
+            "from": "sz.1",
+            "to": "new_h.values.a"
+          },
+          {
+            "from": "scale.0",
+            "to": "new_h.values.b"
+          },
+          {
+            "from": "new_w.1",
+            "to": "scaled.width"
+          },
+          {
+            "from": "new_h.1",
+            "to": "scaled.height"
+          },
+          {
+            "from": "cond.2",
+            "to": "sw.switch"
+          },
+          {
+            "from": "scaled.0",
+            "to": "sw.on_true"
+          }
+        ],
+        "inputs": {
+          "image": [
+            "sz.image",
+            "scaled.image",
+            "sw.on_false"
+          ]
+        },
+        "unused_inputs": [],
+        "outputs": {
+          "0": "sw.0"
+        },
+        "widgets": {},
+        "dropped_widgets": {},
+        "bypass": "skip"
+      },
+      "behaviours": {
+        "bypass": {
+          "kept": "no",
+          "note": "Multi-node layout skips bypass. Class stays registered per FR-018 for direct Python callers."
+        },
+        "mute": {
+          "kept": "yes"
+        },
+        "missing_input": {
+          "kept": "yes"
+        },
+        "browser_script": {
+          "kept": "not_applicable"
+        }
+      }
+    },
+    {
+      "class_name": "CivitaiTwoPassSave",
+      "kind": "own",
+      "pack": "node_library/metadata/spark_image_output",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "RegexReplace + JsonExtractString + SaveText",
+      "map_note": "Use the unified saver for PNG fields. Verify specialized paths, metadata and output links before migration.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "CivitaiWorkflowSave",
+      "kind": "own",
+      "pack": "node_library/metadata/spark_image_output",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "RegexReplace + JsonExtractString + SaveText",
+      "map_note": "Use the unified saver for PNG fields. Verify specialized paths, metadata and output links before migration.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "KreaCivitaiSaveImage",
+      "kind": "own",
+      "pack": "node_library/metadata/comfy_krea_civitai_save.py",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "RegexReplace + JsonExtractString + SaveText",
+      "map_note": "Use the unified saver for PNG fields. Verify specialized paths, metadata and output links before migration.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "KreaDescribeFiveImages",
+      "kind": "own",
+      "pack": "node_library/language/spark_krea_llama",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + JsonExtractString",
+      "map_note": "Configure requests and extract response fields. Keep remote calls and image handling.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "KreaLocalPrompt",
+      "kind": "own",
+      "pack": "node_library/language/spark_krea_llama",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + StringReplace",
+      "map_note": "Move fixed text and naming rules to templates. Keep row, preset and model selection.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaCppBenchmarkControl",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_chat",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveInt",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveInt + PrimitiveStringMultiline",
+      "map_note": "Share repeat counts and test prompts. Keep timing and benchmark orchestration.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaCppBenchmarkReport",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_chat",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewAny + SaveText",
+      "map_note": "Keep scoring or live progress. Share the final report as text.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaCppChat",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_chat",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + JsonExtractString",
+      "map_note": "Configure requests and extract response fields. Keep remote calls and image handling.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaCppImageNames",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_chat",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + StringReplace",
+      "map_note": "Move fixed text and naming rules to templates. Keep row, preset and model selection.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaCppImagePromptAction",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_image_prompt_action",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveStringMultiline + SaveText",
+      "map_note": "Use native text files where possible. Preserve edit targets and action controls.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaCppKreaRowPrompt",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_chat",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + StringReplace",
+      "map_note": "Move fixed text and naming rules to templates. Keep row, preset and model selection.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaCppSaveImage",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_chat",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "RegexReplace + JsonExtractString + SaveText",
+      "map_note": "Use the unified saver for PNG fields. Verify specialized paths, metadata and output links before migration.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LlamaPromptPresets",
+      "kind": "own",
+      "pack": "node_library/language/llama_prompt_presets",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + StringReplace",
+      "map_note": "Move fixed text and naming rules to templates. Keep row, preset and model selection.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LocateSelectPairMask",
+      "kind": "own",
+      "pack": "node_library/geometry/locate_sam_boxes",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "MaskComposite",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "MaskComposite + PreviewImage",
+      "map_note": "Keep point conversion, pair selection or placement logic.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "PhotoOrganizerProgress",
+      "kind": "own",
+      "pack": "node_library/captioning/photo_organizer",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewAny + SaveText",
+      "map_note": "Keep scoring or live progress. Share the final report as text.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "PlacementMasks",
+      "kind": "own",
+      "pack": "node_library/geometry/locate_placement",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "MaskComposite",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "MaskComposite + PreviewImage",
+      "map_note": "Keep point conversion, pair selection or placement logic.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamApplyCaptionedReferences",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageFromBatch",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "ImageFromBatch + PreviewAny",
+      "map_note": "Use native selection for uniform image batches. Keep reference IDs and caption bindings.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamBodyPoseReferences",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoadImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCrop",
+          "flag": "deprecated",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "LoadImage + ImageCrop",
+      "map_note": "Keep folder permissions, crop coordinates and reference ordering.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamCaptionSlots",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageFromBatch",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "ImageFromBatch + PreviewAny",
+      "map_note": "Use native selection for uniform image batches. Keep reference IDs and caption bindings.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamCatalogSave",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "RegexReplace + JsonExtractString + SaveText",
+      "map_note": "Use the unified saver for PNG fields. Verify specialized paths, metadata and output links before migration.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamCollectCaptions",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringConcatenate + StringFormat",
+      "map_note": "Join fixed text natively. Preserve role order, optional slots and request validation.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamCompositeEditTracks",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "BranchNode",
+          "flag": "experimental",
+          "inputs": []
+        },
+        {
+          "name": "ImageCompositeMasked",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "BranchNode + ImageCompositeMasked",
+      "map_note": "Use native route selection. Keep edit history and track identity.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamConsolidate",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringConcatenate + StringFormat",
+      "map_note": "Join fixed text natively. Preserve role order, optional slots and request validation.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamEditTracks",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "BranchNode",
+          "flag": "experimental",
+          "inputs": []
+        },
+        {
+          "name": "ImageCompositeMasked",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "BranchNode + ImageCompositeMasked",
+      "map_note": "Use native route selection. Keep edit history and track identity.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamFinalRequest",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringConcatenate + StringFormat",
+      "map_note": "Join fixed text natively. Preserve role order, optional slots and request validation.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamLlamaChat",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + JsonExtractString",
+      "map_note": "Configure requests and extract response fields. Keep remote calls and image handling.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamReferenceMap",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_reference_writer",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageFromBatch",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "ImageFromBatch + PreviewAny",
+      "map_note": "Use native selection for uniform image batches. Keep reference IDs and caption bindings.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamRoleChat",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + JsonExtractString",
+      "map_note": "Configure requests and extract response fields. Keep remote calls and image handling.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamStudiesAssemble",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringConcatenate + StringFormat",
+      "map_note": "Join fixed text natively. Preserve role order, optional slots and request validation.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamStudiesCaption",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + JsonExtractString",
+      "map_note": "Configure requests and extract response fields. Keep remote calls and image handling.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamStudiesModels",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveString",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "BranchNode",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveString + BranchNode",
+      "map_note": "Fixed model IDs can use text. Keep dynamic discovery and validation.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamStudiesPhotos",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoadImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCrop",
+          "flag": "deprecated",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "LoadImage + ImageCrop",
+      "map_note": "Keep folder permissions, crop coordinates and reference ordering.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedreamStudiesRunControls",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringTrim",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringTrim + PreviewAny",
+      "map_note": "Keep empty prompt rejection and forced execution per queued item.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkAnyPaintGrowMask",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "GrowMask",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "GrowMask",
+      "map_note": "Keep detection union and the empty mask fallback.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkCaptionRunResults",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewAny + SaveText",
+      "map_note": "Expose a string report alongside the structured results. Keep interactive review.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkCaptionTemplateEditor",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveStringMultiline + StringFormat",
+      "map_note": "Keep preset management and typed settings. Escape literal braces.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkCaptionTemplateStudio",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveStringMultiline + StringFormat",
+      "map_note": "Keep preset management and typed settings. Escape literal braces.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkCaptionWordReview",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewAny + SaveText",
+      "map_note": "Expose a string report alongside the structured results. Keep interactive review.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkCheckedAnyPaintPrepare",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "MaskToImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCrop",
+          "flag": "deprecated",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "MaskToImage + ImageCrop",
+      "map_note": "Keep input checks and mask preparation rules.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkFolderKandinskyUpscale",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoadImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "LoadImage + PreviewImage + SaveText",
+      "map_note": "Keep folder traversal, model inference and per-file bookkeeping.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkFolderPhotoPrompts",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoadImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "LoadImage + PreviewImage + SaveText",
+      "map_note": "Keep folder traversal, model inference and per-file bookkeeping.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkKandinskyBatchResults",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewAny + SaveText",
+      "map_note": "Expose a string report alongside the structured results. Keep interactive review.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkLlamaModel",
+      "kind": "own",
+      "pack": "node_library/language/spark_inkling_gguf",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveString",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "BranchNode",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveString + BranchNode",
+      "map_note": "Fixed model IDs can use text. Keep dynamic discovery and validation.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkLlamaRewrite",
+      "kind": "own",
+      "pack": "node_library/language/spark_inkling_gguf",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JsonExtractString",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "StringFormat + JsonExtractString",
+      "map_note": "Configure requests and extract response fields. Keep remote calls and image handling.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkLoraMetadataTags",
+      "kind": "own",
+      "pack": "node_library/metadata/spark_lora_metadata",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexExtract",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "RegexExtract + StringConcatenate",
+      "map_note": "Parse returned text. Keep resource lookup and trigger provenance.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkSAMCoordinates",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "MaskComposite",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "MaskComposite + PreviewImage",
+      "map_note": "Keep point conversion, pair selection or placement logic.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkSelectLoraTriggers",
+      "kind": "own",
+      "pack": "node_library/metadata/spark_contextual_lora",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexExtract",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "RegexExtract + StringConcatenate",
+      "map_note": "Parse returned text. Keep resource lookup and trigger provenance.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkVisionBenchmark",
+      "kind": "own",
+      "pack": "node_library/language/spark_vision_benchmark",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveInt",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveInt + PrimitiveStringMultiline",
+      "map_note": "Share repeat counts and test prompts. Keep timing and benchmark orchestration.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkVisionBenchmarkScores",
+      "kind": "own",
+      "pack": "node_library/language/spark_vision_benchmark",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewAny + SaveText",
+      "map_note": "Keep scoring or live progress. Share the final report as text.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SparkWriteEditPrompt",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PrimitiveStringMultiline + SaveText",
+      "map_note": "Use native text files where possible. Preserve edit targets and action controls.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SubjectDatasetExport",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewImage + SaveText",
+      "map_note": "Keep comparisons, approval state and dataset export rules.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SubjectReviewCompare",
+      "kind": "own",
+      "pack": "node_library/review/subject_review_agreement",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "PreviewImage + SaveText",
+      "map_note": "Keep comparisons, approval state and dataset export rules.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SubjectReviewScaleBox",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "simplify",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "GetImageSize",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ComfyMathExpression",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "map_option": "GetImageSize + ComfyMathExpression",
+      "map_note": "Keep the adapter that scales every bounding box.",
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "AnatomyFolderImage",
+      "kind": "own",
+      "pack": "node_library/review/anatomy_tagger",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "AnatomyFolderReview",
+      "kind": "own",
+      "pack": "node_library/review/anatomy_tagger",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "CLIPLoaderGGUFDynamicVRAM",
+      "kind": "own",
+      "pack": "node_library/encoding/spark_legacy_clip_loader",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep model-specific loading, placement and typed outputs.",
+      "updated": "2026-12-13",
+      "reason": "Keep model-specific loading, placement and typed outputs."
+    },
+    {
+      "class_name": "DepthAnythingV2Analysis",
+      "kind": "own",
+      "pack": "node_library/geometry/spark_da3_nested",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "DepthAnything_V3",
+      "kind": "own",
+      "pack": "node_library/geometry/spark_da3_nested",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "DownloadAndLoadDepthAnythingV3Model",
+      "kind": "own",
+      "pack": "node_library/geometry/spark_da3_nested",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep model-specific loading, placement and typed outputs.",
+      "updated": "2026-12-13",
+      "reason": "Keep model-specific loading, placement and typed outputs."
+    },
+    {
+      "class_name": "LinkedChecklist",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep interactive controls and coordinated selection or timeline state.",
+      "updated": "2026-12-13",
+      "reason": "Keep interactive controls and coordinated selection or timeline state."
+    },
+    {
+      "class_name": "LlamaCppModelTiming",
+      "kind": "own",
+      "pack": "node_library/language/llama_cpp_chat",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep service communication, health checks, timing or remote execution.",
+      "updated": "2026-12-13",
+      "reason": "Keep service communication, health checks, timing or remote execution."
+    },
+    {
+      "class_name": "LlamaPoseMotion",
+      "kind": "own",
+      "pack": "node_library/geometry/llama_pose_motion.py",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep interactive controls and coordinated selection or timeline state.",
+      "updated": "2026-12-13",
+      "reason": "Keep interactive controls and coordinated selection or timeline state."
+    },
+    {
+      "class_name": "LocateAllPlacementCandidates",
+      "kind": "own",
+      "pack": "node_library/geometry/locate_placement",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "LocateAnythingPairBoxes",
+      "kind": "own",
+      "pack": "node_library/geometry/locate_sam_boxes",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "MagosOpenPoseSequence",
+      "kind": "own",
+      "pack": "node_library/geometry/comfy_magos_photo_sequence.py",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep interactive controls and coordinated selection or timeline state.",
+      "updated": "2026-12-13",
+      "reason": "Keep interactive controls and coordinated selection or timeline state."
+    },
+    {
+      "class_name": "MagosPhotoTimeline",
+      "kind": "own",
+      "pack": "node_library/geometry/comfy_magos_photo_sequence.py",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep interactive controls and coordinated selection or timeline state.",
+      "updated": "2026-12-13",
+      "reason": "Keep interactive controls and coordinated selection or timeline state."
+    },
+    {
+      "class_name": "PhotoFolderOrganizer",
+      "kind": "own",
+      "pack": "node_library/captioning/photo_organizer",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "PhotoOrganizerDinoLoader",
+      "kind": "own",
+      "pack": "node_library/captioning/photo_organizer",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep model-specific loading, placement and typed outputs.",
+      "updated": "2026-12-13",
+      "reason": "Keep model-specific loading, placement and typed outputs."
+    },
+    {
+      "class_name": "SeedreamCaptionReview",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "SeedreamConfirmedCatalog",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "SeedreamThumbnailRoles",
+      "kind": "own",
+      "pack": "node_library/generation/seedream_catalog",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "SparkArkImageGenerate",
+      "kind": "own",
+      "pack": "custom_nodes/spark_ark_image",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep service communication, health checks, timing or remote execution.",
+      "updated": "2026-12-13",
+      "reason": "Keep service communication, health checks, timing or remote execution."
+    },
+    {
+      "class_name": "SparkCaptionEvidence",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "SparkCaptionVisionLoader",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep model-specific loading, placement and typed outputs.",
+      "updated": "2026-12-13",
+      "reason": "Keep model-specific loading, placement and typed outputs."
+    },
+    {
+      "class_name": "SparkFirstCaptionVisionLoader",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep model-specific loading, placement and typed outputs.",
+      "updated": "2026-12-13",
+      "reason": "Keep model-specific loading, placement and typed outputs."
+    },
+    {
+      "class_name": "SparkLlamaServer",
+      "kind": "own",
+      "pack": "node_library/language/spark_inkling_gguf",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep service communication, health checks, timing or remote execution.",
+      "updated": "2026-12-13",
+      "reason": "Keep service communication, health checks, timing or remote execution."
+    },
+    {
+      "class_name": "SparkLlamaStatus",
+      "kind": "own",
+      "pack": "node_library/language/spark_inkling_gguf",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep service communication, health checks, timing or remote execution.",
+      "updated": "2026-12-13",
+      "reason": "Keep service communication, health checks, timing or remote execution."
+    },
+    {
+      "class_name": "SparkPromptEnhancerLoader",
+      "kind": "own",
+      "pack": "node_library/captioning/spark_folder_photo_prompts",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep model-specific loading, placement and typed outputs.",
+      "updated": "2026-12-13",
+      "reason": "Keep model-specific loading, placement and typed outputs."
+    },
+    {
+      "class_name": "SparkTextEncode",
+      "kind": "own",
+      "pack": "custom_nodes/spark_text_encoder",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Keep service communication, health checks, timing or remote execution.",
+      "updated": "2026-12-13",
+      "reason": "Keep service communication, health checks, timing or remote execution."
+    },
+    {
+      "class_name": "SubjectApprovalDashboard",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "SubjectCandidatePlan",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "SubjectDatasetLoad",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "SubjectDatasetReview",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Maintain folder state, review decisions or reference assignments.",
+      "updated": "2026-12-13",
+      "reason": "Maintain folder state, review decisions or reference assignments."
+    },
+    {
+      "class_name": "SubjectReviewNudeNet",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "SubjectReviewSelect",
+      "kind": "own",
+      "pack": "node_library/review/comfyui-subject-review",
+      "map_verdict": "retain",
+      "workflows": null,
+      "instances": null,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "retain",
+      "blocked_by": [],
+      "map_option": "Use native inputs or previews",
+      "map_note": "Preserve specialized inference, grouping or detection decisions.",
+      "updated": "2026-12-13",
+      "reason": "Preserve specialized inference, grouping or detection decisions."
+    },
+    {
+      "class_name": "ShowText|pysssss",
+      "kind": "third_party",
+      "pack": "ComfyUI-Custom-Scripts",
+      "map_verdict": "core_only",
+      "workflows": 12,
+      "instances": 76,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Non-vendored pack (ComfyUI-Custom-Scripts); awaiting owner approval to download into the test installation (T052)."
+    },
+    {
+      "class_name": "LazySwitchKJ",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "core_only",
+      "workflows": 6,
+      "instances": 8,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "map_option": "`ComfySwitchNode` (experimental)",
+      "reason": "Vendored in comfyui-kjnodes; source matches ComfySwitchNode (flagged experimental, MatchType vs IO.ANY), awaiting staged test-installation execution and captured editor templates (T051, T053)."
+    },
+    {
+      "class_name": "ImpactConditionalBranch",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_only",
+      "workflows": 2,
+      "instances": 8,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "map_option": "`ComfySwitchNode` (experimental)",
+      "reason": "Non-vendored pack (ComfyUI-Impact-Pack); awaiting owner approval to download into the test installation (T052). Target ComfySwitchNode is flagged experimental."
+    },
+    {
+      "class_name": "Krea2ControlLoRALoader",
+      "kind": "third_party",
+      "pack": "comfyui-krea2-controlnet",
+      "map_verdict": "core_only",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoraLoaderModelOnly",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Non-vendored pack (comfyui-krea2-controlnet); awaiting owner approval to download into the test installation (T052) and requires model weights for LoraLoaderModelOnly comparison (T057)."
+    },
+    {
+      "class_name": "SimpleRemoveThinkNode",
+      "kind": "third_party",
+      "pack": "ComfyUI_Simple_Qwen3-VL-gguf",
+      "map_verdict": "core_only",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "map_option": "`RegexReplace`, `StringReplace`",
+      "reason": "SimpleRemoveThinkNode is not present in the vendored custom_nodes/ComfyUI_Simple_Qwen3-VL-gguf checkout; removed deprecated TextGenerate from builtin_nodes (RegexReplace and StringReplace suffice); awaiting test-installation run with a matching pack checkout or synthetic replacement check and captured editor templates (T051, T054)."
+    },
+    {
+      "class_name": "FusionText",
+      "kind": "third_party",
+      "pack": "ComfyUI-Lora-Auto-Trigger-Words",
+      "map_verdict": "core_only",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Non-vendored pack (ComfyUI-Lora-Auto-Trigger-Words); awaiting owner approval to download into the test installation (T052)."
+    },
+    {
+      "class_name": "GetImageSizeAndCount",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "core_only",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "GetImageSize",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Vendored in comfyui-kjnodes; source comparison shows GetImageSize returns (width, height, batch_size) without the passthrough image output 0 or JS slot-label updates (upstream image must be wired directly); awaiting staged test-installation execution and captured editor templates (T051, T053)."
+    },
+    {
+      "class_name": "MathExpression|pysssss",
+      "kind": "third_party",
+      "pack": "ComfyUI-Custom-Scripts",
+      "map_verdict": "core_only",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfyMathExpression",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Non-vendored pack (ComfyUI-Custom-Scripts); awaiting owner approval to download into the test installation (T052)."
+    },
+    {
+      "class_name": "SomethingToString",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "core_only",
+      "workflows": 1,
+      "instances": 9,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Vendored in comfyui-kjnodes; source comparison shows PreviewAny lacks prefix/suffix inputs, is an output node, and serializes lists/non-primitives via json.dumps rather than ', '.join or raw passthrough; awaiting staged test-installation execution and captured editor templates (T051, T053)."
+    },
+    {
+      "class_name": "easy float",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_only",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveFloat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Non-vendored pack (ComfyUI-Easy-Use); awaiting owner approval to download into the test installation (T052)."
+    },
+    {
+      "class_name": "easy ifElse",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_only",
+      "workflows": 1,
+      "instances": 96,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "map_option": "`ComfySwitchNode` (experimental)",
+      "reason": "Non-vendored pack (ComfyUI-Easy-Use); awaiting owner approval to download into the test installation (T052). Target ComfySwitchNode is flagged experimental."
+    },
+    {
+      "class_name": "easy showAnything",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_only",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "not_run",
+      "blocked_by": [],
+      "updated": "2026-12-14",
+      "map_check": "pass",
+      "reason": "Non-vendored pack (ComfyUI-Easy-Use); awaiting owner approval to download into the test installation (T052)."
+    },
+    {
+      "class_name": "Lora Loader (LoraManager)",
+      "kind": "third_party",
+      "pack": "ComfyUI-Lora-Manager",
+      "map_verdict": "core_partial",
+      "workflows": 16,
+      "instances": 34,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoraLoader",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "LoraLoaderModelOnly",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Text Concatenate",
+      "kind": "third_party",
+      "pack": "was-node-suite-comfyui",
+      "map_verdict": "core_partial",
+      "workflows": 10,
+      "instances": 24,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "IterativeImageUpscale",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 8,
+      "instances": 8,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageScaleBy",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "KSampler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEDecode",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEEncode",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "PixelKSampleUpscalerProvider",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 8,
+      "instances": 8,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "BasicScheduler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "KSampler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "KSamplerSelect",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SamplerCustom",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "KSampler Config (rgthree)",
+      "kind": "third_party",
+      "pack": "rgthree-comfy",
+      "map_verdict": "core_partial",
+      "workflows": 6,
+      "instances": 6,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "KSampler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PrimitiveFloat",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PrimitiveInt",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "ClampFloat",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 5,
+      "instances": 15,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfyMathExpression",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Florence2Run",
+      "kind": "third_party",
+      "pack": "ComfyUI-Florence2",
+      "map_verdict": "core_partial",
+      "workflows": 5,
+      "instances": 14,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "TextGenerate",
+          "flag": "deprecated",
+          "inputs": []
+        },
+        {
+          "name": "TextGenerateV2",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`SAM3_Detect`, `TextGenerate` (deprecated), `TextGenerateV2`"
+    },
+    {
+      "class_name": "easy blocker",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_partial",
+      "workflows": 5,
+      "instances": 11,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        },
+        {
+          "name": "SaveImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`ComfySwitchNode` (experimental), `SaveImage`"
+    },
+    {
+      "class_name": "DWPoseTERenderer",
+      "kind": "third_party",
+      "pack": "ComfyUI-Magos-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 4,
+      "instances": 5,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SDPoseDrawKeypoints",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedGenerator",
+      "kind": "third_party",
+      "pack": "RES4LYF",
+      "map_verdict": "core_partial",
+      "workflows": 4,
+      "instances": 4,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "KSampler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PrimitiveInt",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "TextGenerateV2",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "easy forLoopEnd",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_partial",
+      "workflows": 4,
+      "instances": 4,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "EndLoop",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StartLoop",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "fail: carries up to 19 values, the built-in loop carries one"
+    },
+    {
+      "class_name": "easy forLoopStart",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_partial",
+      "workflows": 4,
+      "instances": 4,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "EndLoop",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StartLoop",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "fail: carries up to 19 values, the built-in loop carries one"
+    },
+    {
+      "class_name": "AILab_QwenVL_GGUF",
+      "kind": "third_party",
+      "pack": "ComfyUI-QwenVL",
+      "map_verdict": "core_partial",
+      "workflows": 3,
+      "instances": 6,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "TextGenerate",
+          "flag": "deprecated",
+          "inputs": []
+        },
+        {
+          "name": "TextGenerateV2",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`TextGenerate` (deprecated), `TextGenerateV2`"
+    },
+    {
+      "class_name": "BiRefNetRMBG",
+      "kind": "third_party",
+      "pack": "comfyui-rmbg",
+      "map_verdict": "core_partial",
+      "workflows": 3,
+      "instances": 85,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoadBackgroundRemovalModel",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "RemoveBackground",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "InvertMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "JoinImageWithAlpha",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [
+        "OPEN-3"
+      ],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "CLIPLoaderGGUF",
+      "kind": "third_party",
+      "pack": "ComfyUI-GGUF",
+      "map_verdict": "core_partial",
+      "workflows": 3,
+      "instances": 6,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "CLIPLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "DWPreprocessor",
+      "kind": "third_party",
+      "pack": "comfyui_controlnet_aux",
+      "map_verdict": "core_partial",
+      "workflows": 3,
+      "instances": 4,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SDPoseDrawKeypoints",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SDPoseFaceBBoxes",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SDPoseKeypointExtractor",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "JoinStringMulti",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "core_partial",
+      "workflows": 3,
+      "instances": 34,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringFormat",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "OpenposePreprocessor",
+      "kind": "third_party",
+      "pack": "comfyui_controlnet_aux",
+      "map_verdict": "core_partial",
+      "workflows": 3,
+      "instances": 3,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SDPoseDrawKeypoints",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SDPoseKeypointExtractor",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "UnetLoaderGGUF",
+      "kind": "third_party",
+      "pack": "ComfyUI-GGUF",
+      "map_verdict": "core_partial",
+      "workflows": 3,
+      "instances": 3,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "UNETLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "CCC_ImageBatchLoader",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoadImageDataSetFromFolder",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`LoadImageDataSetFromFolder` (experimental)"
+    },
+    {
+      "class_name": "CR Text Replace",
+      "kind": "third_party",
+      "pack": "ComfyUI_Comfyroll_CustomNodes",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 3,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "fail: three find/replace pairs, `StringReplace` has one"
+    },
+    {
+      "class_name": "KandinskyImageSR2Loader",
+      "kind": "third_party",
+      "pack": "ComfyUI-Kandinsky-ImageSR2",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageUpscaleWithModel",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "UpscaleModelLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Krea2ControlImageEncode",
+      "kind": "third_party",
+      "pack": "comfyui-krea2-controlnet",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 6,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageScale",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageToMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEEncode",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Krea2EditGroundedEncode",
+      "kind": "third_party",
+      "pack": "comfyui-krea2edit",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 4,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "TextEncodeQwenImageEditPlus",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "MaskToSEGS",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "CropMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCompositeMasked",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCropToMask",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Power Lora Loader (rgthree)",
+      "kind": "third_party",
+      "pack": "rgthree-comfy",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 4,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoraLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "unclear: its LoRA slots are not in the node list"
+    },
+    {
+      "class_name": "Save Text File",
+      "kind": "third_party",
+      "pack": "was-node-suite-comfyui",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SaveText",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SimpleQwenVLggufV2",
+      "kind": "third_party",
+      "pack": "ComfyUI_Simple_Qwen3-VL-gguf",
+      "map_verdict": "core_partial",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "TextEncodeQwenImageEditPlus",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "TextGenerate",
+          "flag": "deprecated",
+          "inputs": []
+        },
+        {
+          "name": "TextGenerateV2",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`TextEncodeQwenImageEditPlus`, `TextGenerate` (deprecated), `TextGenerateV2`"
+    },
+    {
+      "class_name": "AILab_QwenVL",
+      "kind": "third_party",
+      "pack": "ComfyUI-QwenVL",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "TextGenerate",
+          "flag": "deprecated",
+          "inputs": []
+        },
+        {
+          "name": "TextGenerateV2",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`TextGenerate` (deprecated), `TextGenerateV2`"
+    },
+    {
+      "class_name": "AutoCropFaces",
+      "kind": "third_party",
+      "pack": "ComfyUI-AutoCropFaces",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "CropByBBoxes",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCropV2",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "LoadMediaPipeFaceLandmarker",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "MediaPipeFaceMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SDPoseFaceBBoxes",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "CCC_BBoxConverter",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "CCC_BranchGate",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        },
+        {
+          "name": "PrimitiveBoolean",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "unclear",
+      "map_option": "`ComfySwitchNode` (experimental), `PrimitiveBoolean`"
+    },
+    {
+      "class_name": "CCC_ShowImageTextPairs",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 4,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PreviewAny",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "CR SDXL Aspect Ratio",
+      "kind": "third_party",
+      "pack": "ComfyUI_Comfyroll_CustomNodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "EmptyLatentImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "fail: preset list, swap flag and upscale factor have no single built-in node"
+    },
+    {
+      "class_name": "DetailerForEach",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageCompositeMasked",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCropToMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "InpaintModelConditioning",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "KSampler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEDecode",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEEncodeForInpaint",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "IPAdapterAdvanced",
+      "kind": "third_party",
+      "pack": "comfyui_ipadapter_plus",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "CLIPVisionEncode",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "CLIPVisionLoader",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StyleModelApply",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Image Comparer (rgthree)",
+      "kind": "third_party",
+      "pack": "rgthree-comfy",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageStitch",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "PreviewImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Image Resize (rgthree)",
+      "kind": "third_party",
+      "pack": "rgthree-comfy",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageScale",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "not checked"
+    },
+    {
+      "class_name": "Image Save",
+      "kind": "third_party",
+      "pack": "was-node-suite-comfyui",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SaveImage",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SaveImageAdvanced",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "ImageCollect",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 24,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "BatchImagesNode",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "ImageCollectUnpack",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "BatchImagesNode",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "GetImageSize",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageScale",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "ImageResizeKJv2",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 3,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ResizeAndPadImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "ImpactInversedSwitch",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        },
+        {
+          "name": "SaveImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`ComfySwitchNode` (experimental), `SaveImage`"
+    },
+    {
+      "class_name": "KandinskyImageSR2Upscale",
+      "kind": "third_party",
+      "pack": "ComfyUI-Kandinsky-ImageSR2",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageScaleBy",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageUpscaleWithModel",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "LoRA Text Loader (LoraManager)",
+      "kind": "third_party",
+      "pack": "ComfyUI-Lora-Manager",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoraLoader",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "LoraLoaderModelOnly",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "Lora Loader Stack (rgthree)",
+      "kind": "third_party",
+      "pack": "rgthree-comfy",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoraLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_check": "fail: four LoRA slots, `LoraLoader` has one"
+    },
+    {
+      "class_name": "LoraLoaderStackedAdvanced",
+      "kind": "third_party",
+      "pack": "ComfyUI-Lora-Auto-Trigger-Words",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 10,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoraLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "MaskDetailerPipe",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "ImageCompositeMasked",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCropToMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "InpaintModelConditioning",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "KSampler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEDecode",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEEncodeForInpaint",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "MaskDirectionalExtend",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "GrowMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageBlur",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "MaskComposite",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SAMDetectorCombined",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedVR2LoadDiTModel",
+      "kind": "third_party",
+      "pack": "ComfyUI-SeedVR2_VideoUpscaler",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SeedVR2Conditioning",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "UNETLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedVR2LoadVAEModel",
+      "kind": "third_party",
+      "pack": "ComfyUI-SeedVR2_VideoUpscaler",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "VAELoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "SeedVR2VideoUpscaler",
+      "kind": "third_party",
+      "pack": "ComfyUI-SeedVR2_VideoUpscaler",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "SeedVR2Conditioning",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SeedVR2PostProcessing",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SeedVR2Preprocess",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SeedVR2TemporalChunk",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SeedVR2TemporalMerge",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "UNETLoader",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAELoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "StringConstantMultiline",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 26,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "RegexReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "TagsSelector",
+      "kind": "third_party",
+      "pack": "ComfyUI-Lora-Auto-Trigger-Words",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 10,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "StringConcatenate",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "ToBasicPipe",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "easy imageBatchToImageList",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "easy imageListToImageBatch",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "easy loraStackApply",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "LoraLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "easy stylesSelector",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "core_partial",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "builtin_layout",
+      "builtin_nodes": [
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "UltralyticsDetectorProvider",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Subpack",
+      "map_verdict": "needs_own_node",
+      "workflows": 17,
+      "instances": 32,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "RTDETR_detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "FaceDetailer",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 15,
+      "instances": 31,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "CropByBBoxes",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCompositeMasked",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCropToMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "InpaintModelConditioning",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "KSampler",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "RTDETR_detect",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEDecode",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "VAEEncodeForInpaint",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "SAMLoader",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 13,
+      "instances": 13,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "GGUFLoaderKJ",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 11,
+      "instances": 11,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "UNETLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "Florence2ModelLoader",
+      "kind": "third_party",
+      "pack": "ComfyUI-Florence2",
+      "map_verdict": "needs_own_node",
+      "workflows": 5,
+      "instances": 10,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "DWPoseTEEditor",
+      "kind": "third_party",
+      "pack": "ComfyUI-Magos-Nodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 4,
+      "instances": 5,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "DepthPro2Estimate",
+      "kind": "third_party",
+      "pack": "ComfyUI-DepthPro2",
+      "map_verdict": "needs_own_node",
+      "workflows": 4,
+      "instances": 16,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "DepthPro2Loader",
+      "kind": "third_party",
+      "pack": "ComfyUI-DepthPro2",
+      "map_verdict": "needs_own_node",
+      "workflows": 4,
+      "instances": 16,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "BboxDetectorSEGS",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 3,
+      "instances": 6,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "RTDETR_detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "DepthAnythingV2Preprocessor",
+      "kind": "third_party",
+      "pack": "comfyui_controlnet_aux",
+      "map_verdict": "needs_own_node",
+      "workflows": 3,
+      "instances": 3,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ImpactExecutionOrderController",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 3,
+      "instances": 9,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`ComfySwitchNode` (experimental)",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "SegmDetectorSEGS",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 3,
+      "instances": 6,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "SegsToCombinedMask",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 3,
+      "instances": 10,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "MaskComposite",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "MediaPipeFaceMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "AILab_Florence2ToCoordinates",
+      "kind": "third_party",
+      "pack": "comfyui-rmbg",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 4,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "DownloadAndLoadFlorence2Lora",
+      "kind": "third_party",
+      "pack": "ComfyUI-Florence2",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 4,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ImpactSEGSOrderedFilter",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 9,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ImpactSEGSToBoundingBoxes",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "RTDETR_detect",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "SAM3_Detect",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "Krea2ControlApply",
+      "kind": "third_party",
+      "pack": "comfyui-krea2-controlnet",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 6,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "ControlNetApplyAdvanced",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "Krea2EditModelPatch",
+      "kind": "third_party",
+      "pack": "comfyui-krea2edit",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "ReferenceLatent",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "MOSSAnyPaintEncode",
+      "kind": "third_party",
+      "pack": "moss-anypaint",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 3,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "MOSSAnyPaintModelPatch",
+      "kind": "third_party",
+      "pack": "moss-anypaint",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ONNXDetectorProvider",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "CCC_DatasetReviewer",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "LoadImageTextDataSetFromFolder",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`LoadImageTextDataSetFromFolder` (experimental)",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "CCC_FaceAreaBatchSplitter",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "MediaPipeFaceMask",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "CCC_PromptStudio",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        },
+        {
+          "name": "PrimitiveStringMultiline",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StringReplace",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`ComfySwitchNode` (experimental), `PrimitiveStringMultiline`, `StringReplace`",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "CCC_TextBatchLoader",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "LoadImageTextDataSetFromFolder",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`LoadImageTextDataSetFromFolder` (experimental)",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "DepthPro2SaveFloat",
+      "kind": "third_party",
+      "pack": "ComfyUI-DepthPro2",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "SaveImage",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "IPAdapterUnifiedLoader",
+      "kind": "third_party",
+      "pack": "comfyui_ipadapter_plus",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "CLIPVisionLoader",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "StyleModelLoader",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "IdentityGuidance",
+      "kind": "third_party",
+      "pack": "ComfyUI-Flux2Klein-Enhancer",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "FluxGuidance",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ImageCropByMaskAndResize",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 4,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "CropByBBoxes",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCropToMask",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCropV2",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ImageExists",
+      "kind": "third_party",
+      "pack": "ComfyUI-Mickmumpitz-Nodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 96,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "ComfySwitchNode",
+          "flag": "experimental",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "map_option": "`ComfySwitchNode` (experimental)",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ImageUncropByMask",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 4,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "CropByBBoxes",
+          "flag": "none",
+          "inputs": []
+        },
+        {
+          "name": "ImageCompositeMasked",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "ImpactIsNotEmptySEGS",
+      "kind": "third_party",
+      "pack": "ComfyUI-Impact-Pack",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "ComfyMathExpression",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "SavePoseKpsAsJsonFile",
+      "kind": "third_party",
+      "pack": "comfyui_controlnet_aux",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [
+        {
+          "name": "BuildPoseFile",
+          "flag": "none",
+          "inputs": []
+        }
+      ],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "easy isMaskEmpty",
+      "kind": "third_party",
+      "pack": "ComfyUI-Easy-Use",
+      "map_verdict": "needs_own_node",
+      "workflows": 1,
+      "instances": 6,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "own_node_needed",
+      "blocked_by": [],
+      "updated": "2026-12-13",
+      "reason": "No built-in node equivalent in survey."
+    },
+    {
+      "class_name": "Ideogram4PromptBuilderKJ",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "not_assessed",
+      "workflows": 2,
+      "instances": 2,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    },
+    {
+      "class_name": "PointsEditor",
+      "kind": "third_party",
+      "pack": "comfyui-kjnodes",
+      "map_verdict": "not_assessed",
+      "workflows": 1,
+      "instances": 1,
+      "replacement_type": "none",
+      "builtin_nodes": [],
+      "tests": [],
+      "status": "candidate",
+      "blocked_by": [],
+      "updated": "2026-12-13"
+    }
+  ]
+}

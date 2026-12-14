@@ -35,7 +35,11 @@ This survey lists the third-party nodes in the saved workflows and shows which o
 
 ## Result summary
 
+<!-- native-record:begin third-party-summary -->
+
 Across 109 third-party node types in 28 packages: 12 core-only, 60 core-partial, 35 need a node of your own, 2 not assessed.
+
+<!-- native-record:end third-party-summary -->
 
 One covered workflow also uses 19 node types from a package that is not installed on the server (class names that start with `AUSBOSS_NODES_`). They are not assessed.
 
@@ -91,20 +95,22 @@ The integrated library workflow holds ten subgraphs. For each subgraph, this tab
 
 ## Verdict per node type
 
+<!-- native-record:begin third-party-verdicts -->
+
 | Node type | Package | Workflows | Instances | Verdict | Type check | Built-in nodes named | Status |
 |---|---|---|---|---|---|---|---|
-| `ShowText\|pysssss` | ComfyUI-Custom-Scripts | 12 | 76 | CORE-ONLY | pass | `PreviewAny` | not tested |
-| `LazySwitchKJ` | comfyui-kjnodes | 6 | 8 | CORE-ONLY | pass | `ComfySwitchNode` (experimental) | not tested |
-| `ImpactConditionalBranch` | ComfyUI-Impact-Pack | 2 | 8 | CORE-ONLY | pass | `ComfySwitchNode` (experimental) | not tested |
-| `Krea2ControlLoRALoader` | comfyui-krea2-controlnet | 2 | 2 | CORE-ONLY | pass | `LoraLoaderModelOnly` | not tested |
-| `SimpleRemoveThinkNode` | ComfyUI_Simple_Qwen3-VL-gguf | 2 | 2 | CORE-ONLY | pass | `RegexReplace`, `StringReplace`, `TextGenerate` (deprecated) | not tested |
-| `FusionText` | ComfyUI-Lora-Auto-Trigger-Words | 1 | 1 | CORE-ONLY | pass | `StringConcatenate` | not tested |
-| `GetImageSizeAndCount` | comfyui-kjnodes | 1 | 1 | CORE-ONLY | pass | `GetImageSize` | not tested |
-| `MathExpression\|pysssss` | ComfyUI-Custom-Scripts | 1 | 1 | CORE-ONLY | pass | `ComfyMathExpression` | not tested |
-| `SomethingToString` | comfyui-kjnodes | 1 | 9 | CORE-ONLY | pass | `PreviewAny` | not tested |
-| `easy float` | ComfyUI-Easy-Use | 1 | 2 | CORE-ONLY | pass | `PrimitiveFloat` | not tested |
-| `easy ifElse` | ComfyUI-Easy-Use | 1 | 96 | CORE-ONLY | pass | `ComfySwitchNode` (experimental) | not tested |
-| `easy showAnything` | ComfyUI-Easy-Use | 1 | 1 | CORE-ONLY | pass | `PreviewAny` | not tested |
+| `ShowText\|pysssss` | ComfyUI-Custom-Scripts | 12 | 76 | CORE-ONLY | pass | `PreviewAny` | not run |
+| `LazySwitchKJ` | comfyui-kjnodes | 6 | 8 | CORE-ONLY | pass | `ComfySwitchNode` (experimental) | not run |
+| `ImpactConditionalBranch` | ComfyUI-Impact-Pack | 2 | 8 | CORE-ONLY | pass | `ComfySwitchNode` (experimental) | not run |
+| `Krea2ControlLoRALoader` | comfyui-krea2-controlnet | 2 | 2 | CORE-ONLY | pass | `LoraLoaderModelOnly` | not run |
+| `SimpleRemoveThinkNode` | ComfyUI_Simple_Qwen3-VL-gguf | 2 | 2 | CORE-ONLY | pass | `RegexReplace`, `StringReplace` | not run |
+| `FusionText` | ComfyUI-Lora-Auto-Trigger-Words | 1 | 1 | CORE-ONLY | pass | `StringConcatenate` | not run |
+| `GetImageSizeAndCount` | comfyui-kjnodes | 1 | 1 | CORE-ONLY | pass | `GetImageSize` | not run |
+| `MathExpression\|pysssss` | ComfyUI-Custom-Scripts | 1 | 1 | CORE-ONLY | pass | `ComfyMathExpression` | not run |
+| `SomethingToString` | comfyui-kjnodes | 1 | 9 | CORE-ONLY | pass | `PreviewAny` | not run |
+| `easy float` | ComfyUI-Easy-Use | 1 | 2 | CORE-ONLY | pass | `PrimitiveFloat` | not run |
+| `easy ifElse` | ComfyUI-Easy-Use | 1 | 96 | CORE-ONLY | pass | `ComfySwitchNode` (experimental) | not run |
+| `easy showAnything` | ComfyUI-Easy-Use | 1 | 1 | CORE-ONLY | pass | `PreviewAny` | not run |
 | `Lora Loader (LoraManager)` | ComfyUI-Lora-Manager | 16 | 34 | CORE-PARTIAL | - | `LoraLoader`, `LoraLoaderModelOnly` | not tested |
 | `Text Concatenate` | was-node-suite-comfyui | 10 | 24 | CORE-PARTIAL | - | `StringConcatenate`, `StringFormat` | not tested |
 | `IterativeImageUpscale` | ComfyUI-Impact-Pack | 8 | 8 | CORE-PARTIAL | - | `ImageScaleBy`, `KSampler`, `VAEDecode`, `VAEEncode` | not tested |
@@ -203,15 +209,21 @@ The integrated library workflow holds ten subgraphs. For each subgraph, this tab
 | `Ideogram4PromptBuilderKJ` | comfyui-kjnodes | 2 | 2 | NOT ASSESSED | - | - | not tested |
 | `PointsEditor` | comfyui-kjnodes | 1 | 1 | NOT ASSESSED | - | - | not tested |
 
+<!-- native-record:end third-party-verdicts -->
+
 ## Partly tested: the Seedream provider gate
 
 `scripts/native_equivalence.py` runs the custom node and the built-in layout in one API-format graph and compares the saved PNG files. A separate test installation gives these results.
+
+<!-- native-record:begin check-provider-gate -->
 
 | Custom node | Built-in layout | Result at the API level |
 |---|---|---|
 | `SeedreamProviderChoice` | `PrimitiveBoolean` | Same value |
 | `SeedreamProviderImage` | `ComfySwitchNode` and `SplitImageWithAlpha` | Byte-identical PNG in 4 of 4 cases |
 | `SeedreamProviderImageRGBA` | `ComfySwitchNode`, `SplitImageWithAlpha` and `JoinImageWithAlpha` | Byte-identical PNG in 4 of 4 cases |
+
+<!-- native-record:end check-provider-gate -->
 
 The cases cover RGB and RGBA sources with the switch on and off, with one image of one size. An RGB source into the RGBA variant gets an opaque alpha in both versions. With stand-in nodes on the two branches, only the selected branch ran.
 
@@ -290,7 +302,7 @@ All `BiRefNetRMBG` nodes in the covered workflows select the same general V1 mod
 - Video workflows are out of scope for now.
 - Node-by-node plans for the repo's own nodes are in [native-metadata.md](native-metadata.md).
 
-## Run the equivalence tests
+## For contributors: run the equivalence tests
 
 Run the tests against a separate test installation of ComfyUI, not against a live server. `--url` is required.
 

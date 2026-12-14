@@ -21,9 +21,15 @@ flowchart LR
 
 If the pattern misses, Regex Replace passes through the original string. The saver rejects invalid JSON and non-object values. A valid object passes through. Server metadata suppression takes precedence.
 
+<!-- native-record:begin own-total -->
+
 ## Decisions for 94 node types
 
+<!-- native-record:end own-total -->
+
 These are migration candidates based on the node interfaces and implementation. Test the indicated behavior before changing existing graphs. Native replacements cover computation. Custom widgets and saved node IDs can still require migration.
+
+<!-- native-record:begin own-native-node -->
 
 ### Native node (5)
 
@@ -35,6 +41,10 @@ These are migration candidates based on the node interfaces and implementation. 
 | `SparkCaptionPlaceholderValues` | PrimitiveStringMultiline | Pass through the same text. Keep the original JSON or rules as the default. |
 | `SparkCaptionWordingRules` | PrimitiveStringMultiline | Pass through the same text. Keep the original JSON or rules as the default. |
 
+<!-- native-record:end own-native-node -->
+
+<!-- native-record:begin own-native-subgraph -->
+
 ### Native subgraph (4)
 
 | Current node | Native option | Behavior to preserve |
@@ -43,6 +53,10 @@ These are migration candidates based on the node interfaces and implementation. 
 | `SeedreamProviderImageRGBA` | ComfySwitchNode → SplitImageWithAlpha → JoinImageWithAlpha | Test RGB, RGBA and bypass. Preserve alpha and add opaque alpha to RGB. |
 | `SparkAnyPaintWorkingImage` | GetImageSize → ComfyMathExpression → ImageScale | Cap the longest edge at the input limit. Skip smaller images with ComfySwitchNode. Test rounding, grayscale and Lanczos versus area. |
 | `SparkDownscaleLongestSide1536` | GetImageSize → ComfyMathExpression → ImageScale | Cap the longest edge at the input limit. Skip smaller images with ComfySwitchNode. Test rounding, grayscale and Lanczos versus area. |
+
+<!-- native-record:end own-native-subgraph -->
+
+<!-- native-record:begin own-simplify -->
 
 ### Simplify (53)
 
@@ -102,6 +116,10 @@ These are migration candidates based on the node interfaces and implementation. 
 | `SubjectReviewCompare` | PreviewImage + SaveText | Keep comparisons, approval state and dataset export rules. |
 | `SubjectReviewScaleBox` | GetImageSize + ComfyMathExpression | Keep the adapter that scales every bounding box. |
 
+<!-- native-record:end own-simplify -->
+
+<!-- native-record:begin own-retain -->
+
 ### Retain (32)
 
 | Current node | Native option | Behavior to preserve |
@@ -138,3 +156,5 @@ These are migration candidates based on the node interfaces and implementation. 
 | `SubjectDatasetReview` | Use native inputs or previews | Maintain folder state, review decisions or reference assignments. |
 | `SubjectReviewNudeNet` | Use native inputs or previews | Preserve specialized inference, grouping or detection decisions. |
 | `SubjectReviewSelect` | Use native inputs or previews | Preserve specialized inference, grouping or detection decisions. |
+
+<!-- native-record:end own-retain -->

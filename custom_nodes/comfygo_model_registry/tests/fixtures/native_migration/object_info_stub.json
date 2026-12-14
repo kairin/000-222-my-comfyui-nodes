@@ -1,0 +1,28 @@
+{
+  "DemoBuiltinScale": {
+    "name": "DemoBuiltinScale",
+    "input": {
+      "required": {
+        "image": ["IMAGE"],
+        "method": [["lanczos", "area"]],
+        "width": ["INT", {"default": 512}]
+      },
+      "optional": {}
+    },
+    "output": ["IMAGE"],
+    "experimental": false,
+    "deprecated": false
+  },
+  "DemoBuiltinMirror": {
+    "name": "DemoBuiltinMirror",
+    "input": {
+      "required": {
+        "image": ["IMAGE"]
+      },
+      "optional": {}
+    },
+    "output": ["IMAGE"],
+    "experimental": true,
+    "deprecated": false
+  }
+}

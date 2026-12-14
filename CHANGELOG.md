@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Descriptor-first model registry (`comfygo-model.json`, scanner, reconciler for `.comfygo_views`).
 - Constitution principles VIII (changelog) and IX (branch protection/safety nets).
 - Up-front settings loader in `scripts/comfy-local` (patching, launch/tmux, enrichment, protection keys).
+- `docs/native-node-survey.md` — survey of the third-party node types in the saved workflows (109 types in 28 packages) with a verdict for each type, and `scripts/native_equivalence.py` — contributor script with the equivalence tests `provider-gate` and `provider-lazy` for a separate test installation (spec 009).
 
 ### Changed
 - `comfygo doctor` runs 16 GCD scenarios by default and blocks `--apply` until `PASS: all 16`.
