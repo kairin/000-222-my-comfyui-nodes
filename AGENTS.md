@@ -121,7 +121,7 @@ When work or tests justify a plan change, keep the intended outcomes instead of 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
-at specs/007-workflow-apply/plan.md
+at specs/011-comfyui-platform/plan.md
 <!-- SPECKIT END -->
 
 ## Git identity

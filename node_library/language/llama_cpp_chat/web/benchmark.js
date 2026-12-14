@@ -1,5 +1,4 @@
 import { app } from "../../scripts/app.js";
-import { api } from "../../scripts/api.js";
 
 function addCopyButton(node) {
   let latest = "";
@@ -55,33 +54,6 @@ function addModelControls(node) {
       return result;
     };
   }
-  const status = document.createElement("div");
-  status.style.cssText = "padding:10px;color:var(--input-text,#ddd);font:12px sans-serif;line-height:1.4;white-space:normal";
-  status.textContent = "Checking llama.cpp models…";
-  const panel = node.addDOMWidget("router_status", "div", status, { serialize: false });
-  panel.computeSize = () => [300, 55];
-  async function refresh() {
-    status.textContent = "Checking llama.cpp models…";
-    try {
-      const response = await api.fetchApi("/llama-benchmark/models");
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Router unavailable");
-      const models = data.models;
-      const ids = ["Skip", ...models.map(model => model.id)];
-      for (const widget of selectors) {
-        widget.options.values = ids;
-        syncModelRow(node, widget);
-      }
-      const loaded = models.filter(model => model.status === "loaded").map(model => model.id);
-      const loading = models.filter(model => model.status === "loading").map(model => model.id);
-      status.textContent = `Available: ${models.length} · Loaded: ${loaded.join(", ") || "none"}${loading.length ? ` · Loading: ${loading.join(", ")}` : ""}`;
-      app.graph.setDirtyCanvas(true, true);
-    } catch (error) {
-      status.textContent = `Router status unavailable: ${error.message}`;
-    }
-  }
-  node.addWidget("button", "Refresh models and status", null, refresh, { serialize: false });
-  refresh();
 }
 
 app.registerExtension({

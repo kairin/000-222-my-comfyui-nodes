@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-15 Spark prompt model selection
+
+- Select models separately for image description, enhancement and formatting. Refresh the Spark model list without starting generation. Existing Krea nodes keep `krea-qwen27b` by default.
+
+## 2026-12-15 ComfyUI platform coordination
+
+- Add an offline comparison of the three source worktrees with the 011 specification inventory, including task states and active feature pointers.
+
 ## 2026-12-13 Ideogram 4.6 conditioning
 
 - Add a llama.cpp encoder node, a pinned server patch and offline numerical checks. Spark deployment and image validation remain pending.
