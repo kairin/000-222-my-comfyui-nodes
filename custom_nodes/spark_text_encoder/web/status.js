@@ -1,6 +1,23 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
+const identifier = value => typeof value === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(value);
+const validPort = value => ["number", "string"].includes(typeof value)
+  && /^[1-9][0-9]{0,4}$/.test(value) && Number(value) <= 65535;
+const digest = value => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+const reasons = new Set([
+  "invalid route configuration", "unconfigured profile", "identity mismatch under lock (HTTP 409)",
+  "invalid content type", "oversized reply", "invalid digest", "invalid tensors",
+  "held response error", "timeout after submit", "disconnect after submit",
+]);
+function safeReason(value) {
+  if (typeof value !== "string") return "";
+  if (reasons.has(value) || /^HTTP [0-9]{3}$/.test(value)) return value;
+  const skips = value.split(", ");
+  return skips.length <= 2 && skips.every(s => ["busy", "unavailable", "incompatible or busy"].includes(s))
+    ? value : "Details withheld";
+}
+
 function addPanel(node) {
   const panel = document.createElement("div");
   panel.className = "spark-encoder-details";
@@ -26,6 +43,14 @@ function addPanel(node) {
     line.append(key, text);
     body.append(line);
   }
+  function showWeights(label, identity) {
+    if (!Array.isArray(identity?.sha256) || !identity.sha256.length || !identity.sha256.every(digest)) return;
+    const parts = [];
+    if (identifier(identity.release)) parts.push("v" + identity.release);
+    parts.push(identity.sha256.map(hash => hash.slice(0, 12)).join(", "));
+    if (digest(identity.lora_sha256)) parts.push("LoRA " + identity.lora_sha256.slice(0, 12));
+    row(label, parts.join("  ·  "));
+  }
   function value(name) {
     const input = node.inputs?.find(i => i.name === name);
     const source = input?.link != null ? node.getInputNode(node.inputs.indexOf(input)) : null;
@@ -37,10 +62,55 @@ function addPanel(node) {
     body.replaceChildren();
     const profile = value("profile");
     const spec = status?.profiles?.[profile];
+    const outcome = status?.client;
+    const verifiedMode = outcome?.mode === "verified";
+    if (verifiedMode) {
+      // The client records a single outcome across all profiles. The worker
+      // probe below describes the selected profile at refresh time.
+      const route = outcome.profile && outcome.profile !== profile
+        ? {state: "idle", routes: outcome.routes} : outcome;
+      const labels = new Map([
+        ["completed", "Verified"], ["held", "Outcome held — do not retry"],
+        ["refused", "Refused"], ["unavailable", "Unavailable"],
+        ["misconfigured", "Misconfigured"], ["idle", "Verified (idle)"],
+      ]);
+      const parts = [labels.get(route.state) || "Unknown outcome"];
+      if (route.state === "idle") {
+        const endpoints = route.routes?.[profile];
+        if (Array.isArray(endpoints)) {
+          const names = endpoints.filter(ep => identifier(ep?.worker) && validPort(ep.port))
+            .map(ep => ep.worker + ":" + ep.port);
+          if (names.length) parts.push(names.join(", "));
+        }
+      } else {
+        if (identifier(route.worker)) parts.push(route.worker);
+        if (validPort(route.port)) parts.push("port " + route.port);
+      }
+      const reason = safeReason(route.reason);
+      const showReason = route.state === "held" || route.state === "refused";
+      if (reason && !showReason) parts.push(reason);
+      row("Last client route", parts.join("  ·  "));
+      if (showReason) {
+        if (typeof route.request_id === "string" && /^[0-9a-f]{32}$/.test(route.request_id)) {
+          row("Request ID", route.request_id);
+        }
+        if (reason) row("Reason", reason);
+      }
+      if (route.state === "completed") showWeights("Last weights", route);
+      if (typeof status.busy === "boolean") {
+        row("Worker state", status.busy ? "Busy" : "Idle");
+      }
+      showWeights("Weight identity", status.identities?.[profile]);
+      if (route.state === "misconfigured") {
+        badge.style.color = "#ffc17a";
+        badge.textContent = "●  Spark  ·  Misconfigured";
+        return;
+      }
+    }
     if (!status || status.offline || !spec) {
       badge.style.color = "#ffc17a";
       badge.textContent = !status ? "Checking Spark…" : status.offline ? "Spark offline" : "Unknown profile";
-      row("Connection", status?.offline ? "Check the SSH tunnel and encoder service." : profile);
+      row("Connection", status?.offline ? "Check the SSH tunnel and encoder service." : identifier(profile) ? profile : "Unknown profile");
       return;
     }
     const running = status.running?.profile === profile;
@@ -48,9 +118,11 @@ function addPanel(node) {
     badge.textContent = "●  Spark  ·  " + (running ? "Encoding" : status.active === profile ? "Ready" : "Connected");
     const magic = value("magic_prompt");
     row("Device", status.device + "  ·  SSH tunnel");
-    row("Encoder", spec.files.join(", "));
+    const filename = name => typeof name === "string" && !/[\\/]/.test(name);
+    const files = Array.isArray(spec.files) ? spec.files.filter(filename) : [];
+    row("Encoder", files.join(", ") || "Unavailable");
     row("Magic Prompt", magic == null ? "Linked" : magic ? "On" : "Off");
-    if (spec.lora) row("Adapter", magic === false ? "Bypassed" : spec.lora);
+    if (spec.lora && filename(spec.lora)) row("Adapter", magic === false ? "Bypassed" : spec.lora);
     const last = status.last;
     if (last?.profile === profile) {
       row("Last on Spark", last.seconds + " s  ·  " + new Date(last.timestamp * 1000).toLocaleTimeString() + (last.magic ? "  ·  Magic on" : "  ·  Magic off"));
@@ -62,8 +134,12 @@ function addPanel(node) {
     clearTimeout(timer);
     button.disabled = true;
     try {
-      const response = await api.fetchApi("/spark-text-encoder/status", {cache:"no-store"});
-      status = response.ok ? await response.json() : {offline:true};
+      const profile = value("profile");
+      const query = typeof profile === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(profile)
+        ? "?profile=" + encodeURIComponent(profile)
+        : "";
+      const response = await api.fetchApi("/spark-text-encoder/status" + query, {cache:"no-store"});
+      status = response.ok || response.status === 503 ? await response.json() : {offline:true};
     } catch { status = {offline:true}; }
     button.disabled = false;
     if (!disposed) {

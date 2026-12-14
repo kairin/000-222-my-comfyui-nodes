@@ -88,3 +88,46 @@ Run transport tests from the repository root with ComfyUI's environment.
 ```bash
 uv run --no-project --python "$COMFYUI_DIR/.venv/bin/python" python -m unittest discover -s tests -p test_spark_text_encoder.py
 ```
+
+## Verified native routing (opt-in)
+
+Keep ComfyUI in charge of sampling and decoding. The planner may use the
+standard llama.cpp interface independently. This node needs neither a
+patched llama.cpp server nor a cloud account. It does not call Dynamo,
+download models, start an SSH connection or allocate a GPU on another
+provider. The [Feature 010 decision record](../../specs/010-distributed-encoding/plan.md)
+sets the tests required before a change of provider.
+
+With neither variable set, existing workflows continue to send one request
+to the original SSH forward on port 18246. Keep the client and server on
+matching ComfyUI releases. Roll out the server side first.
+
+1. Give the worker a unique name through `SPARK_ENCODER_WORKER` in its
+   service environment, for example `spark`. The worker hashes its profile
+   files at startup. Check the release and compare each hash with a trusted
+   source, including the Magic Prompt LoRA when configured. After changing
+   weights or adapters, revalidate the files and restart the worker before
+   accepting new verified requests.
+2. Review `GET /v1/status` through each separately authenticated local
+   SSH forward. Use the profile's identity and the local port to create
+   the operator file following the [JSON example](../../specs/010-distributed-encoding/contracts.md).
+   The example contains a dummy digest. Use the actual ordered hashes,
+   including the LoRA hash if present. A null LoRA requires Magic Prompt off.
+   Keep the file outside the repository and writable only by the operator.
+3. Set `SPARK_ENCODER_ROUTES` in the ComfyUI process to the absolute path
+   of that JSON file. Start with one entry. A second entry must have a
+   different worker name and local port but the same release, type and
+   weight hashes. A workflow selects a profile and cannot set the address.
+   No cloud or public endpoint belongs in this list.
+4. Validate the configured view and a known synthetic caption before using
+   a real input. A fresh capability check is advisory. Only the worker lock
+   admits a request. An explicitly busy worker may be skipped. Once execution
+   is uncertain, record the request ID and check the worker before deciding
+   whether to submit again. No automatic resubmission or change of provider
+   occurs in that case. Never share prompts or images in failure reports.
+
+To roll back, remove the client variable and restart the client when idle.
+Restore the original single forward. The upgraded server accepts legacy
+requests. Removing the server variable on its next restart also disables
+the verified identity advertisement. An explicit switch to the local
+workflow remains available. Use that workflow if the remote service fails.

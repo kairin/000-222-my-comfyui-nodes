@@ -5,7 +5,7 @@ The installer keeps your existing packages.
 [Optional AI CLI Image Generator](docs/cli-image.md)
 
 
-[Seedream setup and example](docs/seedream.md) · [Node catalog](node_library/README.md) · [Native node survey](docs/native-node-survey.md) · [Spark setup](custom_nodes/spark_text_encoder/README.md) · [Contribute](CONTRIBUTING.md)
+[Seedream setup and example](docs/seedream.md) · [Node catalog](node_library/README.md) · [Native node survey](docs/native-node-survey.md) · [Spark setup](custom_nodes/spark_text_encoder/README.md) · [Ideogram llama.cpp guide](docs/ideogram-llama.md) · [Distributed encoding spec](specs/010-distributed-encoding/spec.md) · [Contribute](CONTRIBUTING.md)
 
 ## Install your first node
 
@@ -81,6 +81,16 @@ The encoder panel shows the device, the model files, and the last response for t
 ![Spark Text Encode shows the GB10 device, Magic Prompt adapter, processing time, tensor dimensions, and response size.](docs/images/spark-encoder.png)
 
 In this example, Spark returned 72.3 MiB of data. Other nodes can show transfer sizes only if they measure them.
+
+### Spark offload baseline
+
+The Spark offload baseline uses a hybrid split with minimal downstream patch maintenance.
+Standard upstream `llama.cpp` interfaces handle planning, vision, and chat.
+Native `SparkTextEncode` (`custom_nodes/spark_text_encoder`, port `18246`) handles conditioning.
+
+The patched `llama.cpp` Ideogram route (`LlamaCppIdeogramEncode` and `patches/llama-ideogram.patch`) is optional and experimental.
+See the [Ideogram llama.cpp guide](docs/ideogram-llama.md) for protocol, patch, and test details.
+Future Dynamo adoption (`R11` in the [distributed encoding spec](specs/010-distributed-encoding/spec.md)) requires covering every Spark role with reproducible efficiency and reliability gains.
 
 ## Sources and licenses
 
