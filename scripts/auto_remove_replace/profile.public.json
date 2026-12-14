@@ -1,0 +1,11 @@
+{
+  "unet": "ideogram_4.6_bf16.safetensors",
+  "text_encoder": "qwen3vl_8b_int8_convrot.safetensors",
+  "vae": "flux2-vae.safetensors",
+  "detector_checkpoint": "sam3.1_multiplex_fp16.safetensors",
+  "planner_model": "qwen3-vl-8b-abliterated-q4",
+  "photo": "photo.png",
+  "anatomy_reference": "reference.png",
+  "remove_example": "sunglasses\nanything floating in the water",
+  "replace_example": "swimming pool > a koi pond"
+}

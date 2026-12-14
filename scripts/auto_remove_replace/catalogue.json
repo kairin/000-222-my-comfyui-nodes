@@ -1,0 +1,1679 @@
+[
+  {
+    "type": "AILab_LamaRemover",
+    "kind": "third-party",
+    "inputs": [
+      {
+        "name": "images",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "masks",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "removal_strength",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "edge_smoothness",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "unload_model",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "images",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "BasicGuider",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "model",
+        "type": "MODEL",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "conditioning",
+        "type": "CONDITIONING",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "GUIDER",
+        "type": "GUIDER"
+      }
+    ]
+  },
+  {
+    "type": "CLIPLoader",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "clip_name",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "type",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "device",
+        "type": "COMBO",
+        "widget": true,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "CLIP",
+        "type": "CLIP"
+      }
+    ]
+  },
+  {
+    "type": "CLIPTextEncode",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "text",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "clip",
+        "type": "CLIP",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "CONDITIONING",
+        "type": "CONDITIONING"
+      }
+    ]
+  },
+  {
+    "type": "CheckpointLoaderSimple",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "ckpt_name",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "MODEL",
+        "type": "MODEL"
+      },
+      {
+        "name": "CLIP",
+        "type": "CLIP"
+      },
+      {
+        "name": "VAE",
+        "type": "VAE"
+      }
+    ]
+  },
+  {
+    "type": "ComfyAndNode",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "values",
+        "type": "COMFY_AUTOGROW_V3",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "BOOLEAN",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "ComfyMathExpression",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "expression",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "values",
+        "type": "COMFY_AUTOGROW_V3",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "FLOAT",
+        "type": "FLOAT"
+      },
+      {
+        "name": "INT",
+        "type": "INT"
+      },
+      {
+        "name": "BOOL",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "ComfyNotNode",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "*",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "BOOLEAN",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "ComfyOrNode",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "values",
+        "type": "COMFY_AUTOGROW_V3",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "BOOLEAN",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "ComfySwitchNode",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "switch",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "on_false",
+        "type": "COMFY_MATCHTYPE_V3",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "on_true",
+        "type": "COMFY_MATCHTYPE_V3",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output",
+        "type": "COMFY_MATCHTYPE_V3"
+      }
+    ]
+  },
+  {
+    "type": "EmptyFlux2LatentImage",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "width",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "height",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "batch_size",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "LATENT",
+        "type": "LATENT"
+      }
+    ]
+  },
+  {
+    "type": "GetImageSize",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "image",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "width",
+        "type": "INT"
+      },
+      {
+        "name": "height",
+        "type": "INT"
+      },
+      {
+        "name": "batch_size",
+        "type": "INT"
+      }
+    ]
+  },
+  {
+    "type": "GrowMask",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "mask",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "expand",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "tapered_corners",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "MASK",
+        "type": "MASK"
+      }
+    ]
+  },
+  {
+    "type": "GrowMaskWithBlur",
+    "kind": "third-party",
+    "inputs": [
+      {
+        "name": "mask",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "expand",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "incremental_expandrate",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "tapered_corners",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "flip_input",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "blur_radius",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "lerp_alpha",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "decay_factor",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "fill_holes",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "mask",
+        "type": "MASK"
+      },
+      {
+        "name": "mask_inverted",
+        "type": "MASK"
+      }
+    ]
+  },
+  {
+    "type": "Ideogram46Snapback",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "image",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "reference",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "change_threshold",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "blur",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "feather",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "shade_match",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "mask",
+        "type": "MASK",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "IMAGE",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "Ideogram4Scheduler",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "steps",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "width",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "height",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "mu",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "std",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "alpha",
+        "type": "FLOAT",
+        "widget": true,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "SIGMAS",
+        "type": "SIGMAS"
+      }
+    ]
+  },
+  {
+    "type": "ImageBlend",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "image1",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "image2",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "blend_factor",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "blend_mode",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "IMAGE",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "ImageCompare",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "compare_view",
+        "type": "IMAGECOMPARE",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "image_a",
+        "type": "IMAGE",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "image_b",
+        "type": "IMAGE",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": []
+  },
+  {
+    "type": "ImageCompositeMasked",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "destination",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "source",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "x",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "y",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "resize_source",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "mask",
+        "type": "MASK",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "IMAGE",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "ImageCropByMaskAndResize",
+    "kind": "third-party",
+    "inputs": [
+      {
+        "name": "image",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "mask",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "base_resolution",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "padding",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "min_crop_resolution",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "max_crop_resolution",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "images",
+        "type": "IMAGE"
+      },
+      {
+        "name": "masks",
+        "type": "MASK"
+      },
+      {
+        "name": "bbox",
+        "type": "BBOX"
+      }
+    ]
+  },
+  {
+    "type": "ImageScaleToTotalPixels",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "image",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "upscale_method",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "megapixels",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "resolution_steps",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "IMAGE",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "ImageUncropByMask",
+    "kind": "third-party",
+    "inputs": [
+      {
+        "name": "destination",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "source",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "mask",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "bbox",
+        "type": "BBOX,BOUNDING_BOX",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "image",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "JsonExtractString",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "json_string",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "key",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "STRING",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "KSamplerSelect",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "sampler_name",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "SAMPLER",
+        "type": "SAMPLER"
+      }
+    ]
+  },
+  {
+    "type": "LlamaCppChat",
+    "kind": "own",
+    "inputs": [
+      {
+        "name": "model",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "prompt",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "instructions",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "max_tokens",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "temperature",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "image",
+        "type": "IMAGE",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "max_continuations",
+        "type": "INT",
+        "widget": true,
+        "required": false
+      },
+      {
+        "name": "wait_for",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "benchmark_model",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "response",
+        "type": "STRING"
+      },
+      {
+        "name": "timing",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "LoadImage",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "image",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "IMAGE",
+        "type": "IMAGE"
+      },
+      {
+        "name": "MASK",
+        "type": "MASK"
+      }
+    ]
+  },
+  {
+    "type": "MarkdownNote",
+    "kind": "frontend",
+    "inputs": [],
+    "outputs": []
+  },
+  {
+    "type": "MaskComposite",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "destination",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "source",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "x",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "y",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "operation",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "MASK",
+        "type": "MASK"
+      }
+    ]
+  },
+  {
+    "type": "MaskToImage",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "mask",
+        "type": "MASK",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "IMAGE",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "PreviewAny",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "source",
+        "type": "*",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "STRING",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "PreviewImage",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "images",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "images",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "PrimitiveBoolean",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "BOOLEAN",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "PrimitiveBoundingBox",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "x",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "y",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "width",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "height",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "BOUNDING_BOX",
+        "type": "BOUNDING_BOX"
+      }
+    ]
+  },
+  {
+    "type": "PrimitiveString",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "STRING",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "PrimitiveStringMultiline",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "STRING",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "RandomNoise",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "noise_seed",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "NOISE",
+        "type": "NOISE"
+      }
+    ]
+  },
+  {
+    "type": "ReferenceMultiLatent",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "positive",
+        "type": "CONDITIONING",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "resolution",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "negative",
+        "type": "CONDITIONING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "vae",
+        "type": "VAE",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "images",
+        "type": "COMFY_AUTOGROW_V3",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "positive",
+        "type": "CONDITIONING"
+      },
+      {
+        "name": "negative",
+        "type": "CONDITIONING"
+      },
+      {
+        "name": "empty_latent",
+        "type": "LATENT"
+      }
+    ]
+  },
+  {
+    "type": "RegexMatch",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "string",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "regex_pattern",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "case_insensitive",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "multiline",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "dotall",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "matches",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "ResizeImageMaskNode",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "input",
+        "type": "COMFY_MATCHTYPE_V3",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "resize_type",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "scale_method",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "resized",
+        "type": "COMFY_MATCHTYPE_V3"
+      }
+    ]
+  },
+  {
+    "type": "SAM3_Detect",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "model",
+        "type": "MODEL",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "image",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "threshold",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "refine_iterations",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "individual_masks",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "conditioning",
+        "type": "CONDITIONING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "bboxes",
+        "type": "BOUNDING_BOX",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "positive_coords",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "negative_coords",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "masks",
+        "type": "MASK"
+      },
+      {
+        "name": "bboxes",
+        "type": "BOUNDING_BOX"
+      }
+    ]
+  },
+  {
+    "type": "SamplerCustomAdvanced",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "noise",
+        "type": "NOISE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "guider",
+        "type": "GUIDER",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "sampler",
+        "type": "SAMPLER",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "sigmas",
+        "type": "SIGMAS",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "latent_image",
+        "type": "LATENT",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output",
+        "type": "LATENT"
+      },
+      {
+        "name": "denoised_output",
+        "type": "LATENT"
+      }
+    ]
+  },
+  {
+    "type": "SaveImage",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "images",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "filename_prefix",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "images",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "SolidMask",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "value",
+        "type": "FLOAT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "width",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "height",
+        "type": "INT",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "MASK",
+        "type": "MASK"
+      }
+    ]
+  },
+  {
+    "type": "SparkCivitaiExport",
+    "kind": "own",
+    "inputs": [
+      {
+        "name": "images",
+        "type": "IMAGE",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "positive_prompt",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "negative_prompt",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "prompt_enhancer",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "first_prompt",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "model",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "generated_text",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "generation_prompt",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "base_positive",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "base_negative",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "refiner_positive",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "refiner_negative",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      },
+      {
+        "name": "caption_report",
+        "type": "STRING",
+        "widget": false,
+        "required": false
+      }
+    ],
+    "outputs": [
+      {
+        "name": "details",
+        "type": "STRING"
+      },
+      {
+        "name": "report",
+        "type": "STRING"
+      },
+      {
+        "name": "civitai_parameters",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "StringCompare",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "string_a",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "string_b",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "mode",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "case_sensitive",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "BOOLEAN",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "StringConcatenate",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "string_a",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "string_b",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "delimiter",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "STRING",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "StringContains",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "string",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "substring",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "case_sensitive",
+        "type": "BOOLEAN",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "contains",
+        "type": "BOOLEAN"
+      }
+    ]
+  },
+  {
+    "type": "StringFormat",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "values",
+        "type": "COMFY_AUTOGROW_V3",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "f_string",
+        "type": "STRING",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "STRING",
+        "type": "STRING"
+      }
+    ]
+  },
+  {
+    "type": "UNETLoader",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "unet_name",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      },
+      {
+        "name": "weight_dtype",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "MODEL",
+        "type": "MODEL"
+      }
+    ]
+  },
+  {
+    "type": "VAEDecode",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "samples",
+        "type": "LATENT",
+        "widget": false,
+        "required": true
+      },
+      {
+        "name": "vae",
+        "type": "VAE",
+        "widget": false,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "IMAGE",
+        "type": "IMAGE"
+      }
+    ]
+  },
+  {
+    "type": "VAELoader",
+    "kind": "builtin",
+    "inputs": [
+      {
+        "name": "vae_name",
+        "type": "COMBO",
+        "widget": true,
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "name": "VAE",
+        "type": "VAE"
+      }
+    ]
+  }
+]

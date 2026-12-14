@@ -1,0 +1,27 @@
+{
+  "b": {
+    "prompt": "Outdoor patio scene in bright daylight. Three adults stand spaced apart near a stone garden wall, each person wearing dark sunglasses. Three free-standing objects sit clearly separated on the stone patio and wooden bench: a red ceramic mug, a yellow tennis ball, and a blue watering can.",
+    "contains": [
+      {"item": "person wearing sunglasses", "count": 3, "min_count": 3},
+      {"item": "red ceramic mug", "count": 1, "free_standing": true},
+      {"item": "yellow tennis ball", "count": 1, "free_standing": true},
+      {"item": "blue watering can", "count": 1, "free_standing": true}
+    ]
+  },
+  "c": {
+    "prompt": "Sunny park picnic scene. One woman stands beside a wooden picnic table wearing a straw sun hat. Four matching green glass bottles stand spaced apart along the tabletop, along with three distinct free-standing objects on the grass and table: a red cooler box, a soccer ball, and a folded blue umbrella.",
+    "contains": [
+      {"item": "person wearing straw sun hat", "count": 1, "worn": true},
+      {"item": "green glass bottle", "count": 4, "several_instances": true},
+      {"item": "red cooler box", "count": 1, "free_standing": true},
+      {"item": "soccer ball", "count": 1, "free_standing": true},
+      {"item": "folded blue umbrella", "count": 1, "free_standing": true}
+    ]
+  },
+  "r": {
+    "prompt": "Studio photograph of an open human hand, palm facing forward with five relaxed fingers clearly separated, against a plain neutral light gray background with soft even lighting.",
+    "contains": [
+      {"item": "open human hand", "count": 1, "plain_background": true}
+    ]
+  }
+}
