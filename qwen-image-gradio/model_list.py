@@ -6,7 +6,7 @@ One URL per line in a text file on Drive (plain URLs, like the LoRA list). A URL
   https://huggingface.co/OWNER/REPO/blob/main/PATH        one file
 
 Rules that follow the LoRA downloader:
-  * The expected size and sha256 of every file come from Hugging Face.
+  * The expected size and sha256 of every file come from Hugging Face (`hf models ls`); files come from `hf download`.
   * A ledger (verified.json) records files that were hash-checked once: sha256 + size. A file is skipped, with no
     download and no hashing, when it exists, its size matches, and Hugging Face still publishes the same size and sha256.
     The modified time is not used. A file is recorded only after it passed the hash check.
@@ -22,11 +22,13 @@ it and offered in the app as an extra VAE choice, to compare with the original. 
 """
 from __future__ import annotations
 
+import glob
 import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import time
 
@@ -171,10 +173,11 @@ def sync(files: list[dict], ledgers: dict[str, Ledger], download, force: bool = 
                 status, _ = check(f, ledger, force=True)
             except Exception as e:  # noqa: BLE001 - report and retry once
                 status = f"download failed: {type(e).__name__}"
+                log(f"     !! attempt {attempt}: {e}")
             if status.startswith("ok"):
                 break
-            # A COMPLETE download that failed its check is deleted and fetched once more. After a download error the file is
-            # kept: hf keeps its unfinished part in <repo>/.cache/huggingface/, and the next attempt resumes from it.
+            # A COMPLETE download that failed its check is deleted and fetched once more. A download error deletes nothing
+            # here: the files that finished stay (and stay in the ledger), so the next run fetches only the failed ones.
             if status in ("WRONG SIZE", "HASH MISMATCH") and os.path.isfile(f["local_path"]) and attempt == 1:
                 os.remove(f["local_path"])
                 log(f"     !! {status}; deleted this copy, downloading once more")
@@ -183,15 +186,154 @@ def sync(files: list[dict], ledgers: dict[str, Ledger], download, force: bool = 
     return records
 
 
-def hf_download(f: dict) -> None:
-    """Download one file from Hugging Face to f['local_path'] (resumes a partial copy)."""
-    from huggingface_hub import hf_hub_download
+# ---- the hf CLI (downloads and file lists) ------------------------------------------------------------------------
+# The notebook runs the latest hf CLI through uv, never the huggingface_hub of Colab's own Python. It passes its own
+# command (HF_CLI, resolved once per session); this is the fallback.
+HF_CLI_DEFAULT = ("uvx", "--from", "huggingface_hub@latest", "hf")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
-    hf_hub_download(f["repo"], f["path"], local_dir=os.path.join(f["root"], f["name"]))
+
+def _tail(text: str, n: int = 8) -> str:
+    """The last n lines of the CLI's output, indented, with any Hugging Face token value replaced by ***."""
+    lines = [ln.rstrip() for ln in text.replace("\r", "\n").splitlines() if ln.strip()][-n:]
+    out = "\n".join("     | " + ln for ln in lines) or "     | (no output)"
+    for name in ("HF_TOKEN", "HUGGING_FACE_HUB_TOKEN"):
+        value = os.environ.get(name) or ""
+        if len(value) >= 8:
+            out = out.replace(value, "***")
+    return out
+
+
+def _stop(proc: subprocess.Popen) -> None:
+    """Stop the CLI's whole process group: SIGINT first (hf stops at once and deletes its unfinished file), SIGKILL
+    for anything still there after 20 s. The group, not only uvx: uvx starts hf as a child process, and a SIGKILL to
+    uvx alone (what subprocess.run does on KeyboardInterrupt) leaves hf running and downloading on its own."""
+    for sig, wait in ((signal.SIGINT, 20), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            break
+        end = time.time() + wait
+        while time.time() < end:
+            proc.poll()
+            try:
+                os.killpg(proc.pid, 0)  # is any process of the group left?
+            except ProcessLookupError:
+                return
+            time.sleep(0.05)
+    proc.poll()
+
+
+def run_hf(args: list[str], hf_cli=None, what: str = "hf", on_wait=None, every: float = 30) -> str:
+    """Run the hf CLI with `args` and return its stdout. Progress bars are off (HF_HUB_DISABLE_PROGRESS_BARS=1).
+
+    The CLI reads the token from the HF_TOKEN environment variable (the notebook's step 4 sets it). Raises
+    RuntimeError, which names `what` and shows the CLI's last lines, if the CLI cannot start or exits with an error.
+    on_wait() is called every `every` seconds while the CLI runs. If this call is interrupted (the cell's stop
+    button), the CLI's whole process group is stopped."""
+    cmd = [*(hf_cli or HF_CLI_DEFAULT), *args]
+    env = dict(os.environ, HF_HUB_DISABLE_PROGRESS_BARS="1")
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env,
+                                start_new_session=True)
+    except OSError as e:
+        raise RuntimeError(f"{what}: cannot start {cmd[0]!r} ({type(e).__name__}: {e})") from None
+    try:
+        while True:
+            try:
+                out, err = proc.communicate(timeout=every if on_wait else None)
+                break
+            except subprocess.TimeoutExpired:  # retrying communicate() loses no output
+                on_wait()
+    except BaseException:
+        _stop(proc)
+        raise
+    if proc.returncode:
+        raise RuntimeError(f"{what} failed (exit code {proc.returncode}). The last lines from hf:\n{_tail(out + chr(10) + err)}")
+    return out
+
+
+def hf_version(hf_cli=None) -> str:
+    """The huggingface_hub version of the hf CLI (`hf version --format json`)."""
+    out = run_hf(["version", "--format", "json"], hf_cli, "hf version")
+    try:
+        return str(json.loads(out)["version"])
+    except (ValueError, KeyError, TypeError):
+        raise RuntimeError(f"hf version: unexpected output {out.strip()[:200]!r}") from None
+
+
+def parse_hf_ls(text: str) -> list[dict]:
+    """[{path, size, sha256}] from the output of `hf models ls REPO --recursive --format json`.
+
+    Folders (no size) are left out. For an LFS file, size and sha256 are the LFS ones; a small file kept in git has
+    sha256 None (check() then checks its size only), the same as HfApi().model_info(files_metadata=True) gives."""
+    try:
+        items = json.loads(text) if text.strip() else []
+    except ValueError:
+        raise RuntimeError(f"hf models ls: the output is not JSON: {text.strip()[:200]!r}") from None
+    if not isinstance(items, list) or not all(isinstance(i, dict) and isinstance(i.get("path"), str) for i in items):
+        raise RuntimeError(f"hf models ls: unexpected JSON (a list of files with a path was expected): {text.strip()[:200]!r}")
+    files = []
+    for i in items:
+        if "size" not in i:
+            continue  # a folder
+        lfs = i.get("lfs") or {}
+        sha = lfs.get("sha256")
+        if sha is not None and not _SHA256.fullmatch(str(sha)):
+            raise RuntimeError(f"hf models ls: {i['path']} has an invalid sha256 {sha!r}")
+        files.append({"path": i["path"], "size": int(lfs.get("size") or i["size"] or 0), "sha256": sha})
+    return files
+
+
+def hf_list(repo: str, hf_cli=None) -> list[dict]:
+    """Every file in a Hugging Face model repo, with its size and sha256 (see parse_hf_ls), from the hf CLI."""
+    return parse_hf_ls(run_hf(["models", "ls", repo, "--recursive", "--format", "json"], hf_cli, f"hf models ls {repo}"))
+
+
+PROGRESS_EVERY = 30  # seconds between two progress lines of one file that is still downloading
+
+
+def hf_download(f: dict, hf_cli=None, log=print, every: float = PROGRESS_EVERY) -> None:
+    """Download one file from Hugging Face to f['local_path'] with the hf CLI:
+    hf download REPO PATH --local-dir <root>/<repo name> --format agent
+
+    Plain text for logs, no progress bars: a line every `every` seconds while the file downloads (the bytes in hf's
+    temporary file so far; with Xet storage they reach the disk in large blocks, so this count can lag far behind)
+    and one line when it is done.
+    hf writes into a temporary file in <root>/<repo name>/.cache/huggingface/download/ and moves it into place only
+    when it is complete, so a file at local_path is always a whole download. In huggingface_hub 1.33 and 2.8 that
+    temporary file gets a new name for each attempt and is deleted when the download fails, so a failed file starts
+    again from its beginning; finished files stay. Raises RuntimeError naming the file if hf fails.
+    A file of the wrong size is deleted first: hf would keep it while its metadata in .cache still matches. (Not
+    --force-download: with it, hf reports every failed lookup, even a missing file, as "Force download failed".)"""
+    p, local_dir = f["local_path"], os.path.join(f["root"], f["name"])
+    if os.path.isfile(p) and os.path.getsize(p) != f["size"]:
+        os.remove(p)
+    # hf names the temporary file <hash>.<etag>.<random>.incomplete; for an LFS file the etag is its sha256
+    pattern = os.path.join(glob.escape(os.path.join(local_dir, ".cache", "huggingface", "download", os.path.dirname(f["path"]))),
+                           f"*.{f['sha256']}.*.incomplete" if f.get("sha256") else "*.incomplete")
+    t0 = time.time()
+
+    def progress() -> None:
+        s = time.time() - t0
+        try:
+            got = os.path.getsize(max(glob.glob(pattern), key=os.path.getmtime))
+        except (OSError, ValueError):  # no temporary file (yet), or it just moved into place
+            got = 0
+        if got:
+            log(f"     ... {got / 1e6:,.1f} of {f['size'] / 1e6:,.1f} MB on disk after {s:,.0f} s")
+        else:
+            log(f"     ... still downloading after {s:,.0f} s")
+
+    run_hf(["download", f["repo"], f["path"], "--local-dir", local_dir, "--format", "agent"],
+           hf_cli, f"hf download {f['repo']} {f['path']}", on_wait=progress, every=every)
+    s = max(time.time() - t0, 0.001)
+    log(f"     done: {f['size'] / 1e6:,.1f} MB in {s:,.0f} s ({f['size'] / 1e6 / s:,.1f} MB/s)")
 
 
 def clean_cache(files: list[dict]) -> list[str]:
-    """Remove hf's resume metadata inside each repo folder we wrote to (never the model files). Returns what was removed."""
+    """Remove hf's download metadata (<repo folder>/.cache: metadata, locks, temporary files left by a killed download)
+    inside each repo folder we wrote to, never the model files. Returns what was removed."""
     removed = []
     for d in sorted({os.path.join(f["root"], f["name"], ".cache") for f in files}):
         if os.path.isdir(d):
