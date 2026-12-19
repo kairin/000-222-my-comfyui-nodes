@@ -1,0 +1,561 @@
+{
+  "cells": [
+    {
+      "cell_type": "markdown",
+      "metadata": {
+        "id": "view-in-github",
+        "colab_type": "text"
+      },
+      "source": [
+        "<a href=\"https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/20261219-190101-add-qwen-lora-notebook/qwen-lora-downloader.ipynb.\" target=\"_parent\"><img src=\"https://colab.research.google.com/assets/colab-badge.svg\" alt=\"Open In Colab\"/></a>"
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "# LoRA downloader → Google Drive (hf CLI, URL-driven)\n",
+        "Paste Hugging Face URLs into the list in step 3, run all. For each URL, **one at a time**:\n",
+        "`hf download` → verify every file's SHA-256 against the hash Hugging Face publishes → delete that URL's cache → next.\n",
+        "CPU runtime is enough. Re-runnable: finished items are skipped fast, interrupted ones resume.\n",
+        "**Token:** optional. All repos in the list are public. If you have a Colab secret `HF_TOKEN` with Notebook access on, it is used; otherwise downloads are anonymous."
+      ],
+      "metadata": {
+        "id": "AOKkArqV1-7z"
+      }
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "## 1) Mount Google Drive"
+      ],
+      "metadata": {
+        "id": "Ukqm0TRU4nw-"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "#@title 1) Mount Google Drive { display-mode: \"form\" }\n",
+        "# 1) Mount Google Drive (skipped if already mounted, e.g. by `colab drivemount`)\n",
+        "import os\n",
+        "if not os.path.isdir('/content/drive/MyDrive'):\n",
+        "    from google.colab import drive\n",
+        "    drive.mount('/content/drive')\n",
+        "print('Drive mounted:', os.path.isdir('/content/drive/MyDrive'))"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "collapsed": true,
+        "id": "VAKhEEnW1_yV",
+        "outputId": "933fc260-bcd1-4850-a5c8-c805857a526a"
+      },
+      "execution_count": 1,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "Mounted at /content/drive\n",
+            "Drive mounted: True\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "## 2) Install the hf CLI and log in"
+      ],
+      "metadata": {
+        "id": "vdDNtGgA4nHG"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "#@title 2) Install the hf CLI and log in { display-mode: \"form\" }\n",
+        "# 2) Install the hf CLI; log in only if a token exists (all repos in the list are public, so a token is optional)\n",
+        "import os, sys, subprocess\n",
+        "!pip install -q -U \"huggingface_hub[cli]\"\n",
+        "try:\n",
+        "    from google.colab import userdata\n",
+        "    os.environ['HF_TOKEN'] = userdata.get('HF_TOKEN')     # Colab secret (browser runs only); the hf CLI reads this variable\n",
+        "    print('using Colab secret HF_TOKEN')\n",
+        "except Exception as e:\n",
+        "    os.environ.pop('HF_TOKEN', None)\n",
+        "    print('no HF_TOKEN available -> anonymous downloads (fine for public repos):', type(e).__name__)\n",
+        "print(subprocess.run(['hf', 'auth', 'whoami'], capture_output=True, text=True).stdout.strip() or 'not logged in')"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "MVSUs1lY2BqT",
+        "outputId": "a2aeda0f-452c-43f4-f311-8cee05e4d7fa"
+      },
+      "execution_count": 4,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "\u001b[33mWARNING: huggingface-hub 2.8.0 does not provide the extra 'cli'\u001b[0m\u001b[33m\n",
+            "\u001b[0m\u001b[31mERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\n",
+            "datasets 5.0.1 requires huggingface-hub<2.0,>=0.25.0, but you have huggingface-hub 2.8.0 which is incompatible.\u001b[0m\u001b[31m\n",
+            "\u001b[0musing Colab secret HF_TOKEN\n",
+            "\u001b[32m✓ Logged in\u001b[0m\n",
+            "  user: kellempxt\n",
+            "  orgs: sd-dreambooth-library\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "## 3) The list (edit this)"
+      ],
+      "metadata": {
+        "id": "1z6CR0r54mhg"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "#@title 3) THE LIST (edit this) { display-mode: \"form\" }\n",
+        "# 3) THE LIST. Edit this; everything else is automatic.\n",
+        "LORA_DIR = '/content/drive/MyDrive/qwen-loras'\n",
+        "URLS = '''\n",
+        "https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1\n",
+        "https://huggingface.co/e-n-v-y/Qwen-Image-2.1-Fix\n",
+        "https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_body_swap_selective_magenta_v1.0_qwen_2.1.safetensors\n",
+        "https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_body_swap_v1.0_qwen_2.1.safetensors\n",
+        "https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1.1_alternative_qwen_2.1.safetensors\n",
+        "https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1.1_qwen_2.1.safetensors\n",
+        "https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1_qwen_2.1.safetensors\n",
+        "https://huggingface.co/Poij134/Qwen-Image-Genitalia-Anatomy-Fix-NSFW-LoRA-v1\n",
+        "https://huggingface.co/Danrisi/samsung_qwen2.1\n",
+        "https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/checkpoints/angles_full_qwen21_multiple_angles_v1_qwen21_multiple_angles_v1.safetensors\n",
+        "https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/checkpoints_v2/angles_v2_full_qwen21_multiple_angles_v2_qwen21_multiple_angles_v2.safetensors\n",
+        "https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/multiple_angles_step1000.safetensors\n",
+        "https://huggingface.co/ausboss/Qwen-Image-2.1-Consistency-LoRA\n",
+        "https://huggingface.co/ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA\n",
+        "https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA\n",
+        "https://huggingface.co/PrunaAI/P-Q-Image-2.1-Remove-Object\n",
+        "https://huggingface.co/KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/qwen-image-2.1-uncensored-lora.safetensors\n",
+        "'''\n",
+        "MAX_GB = 60          # safety: refuse to start if the list adds up to more than this (set ALLOW_BIG = True to override)\n",
+        "ALLOW_BIG = False\n",
+        "# What the Gradio app lists in its dropdowns (everything is still downloaded + verified; this only trims the menu):\n",
+        "APP_SHOW = r'2[._]1|qwen21|omni|uncensored'                    # keep paths matching this ...\n",
+        "APP_HIDE = r'_0000\\d{5}\\.safetensors$|smoke|bench_|orbit_|realphotos|ab_base|base_real|2509|edit'   # ... minus training checkpoints / other models"
+      ],
+      "metadata": {
+        "id": "hVcCyiBD2BsC"
+      },
+      "execution_count": 10,
+      "outputs": []
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "## 4) Look up files, hashes and sizes"
+      ],
+      "metadata": {
+        "id": "K7IAXVeN4mBX"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "#@title 4) Look up files, hashes and sizes { display-mode: \"form\" }\n",
+        "# 4) Parse the URLs, look up the files + expected hashes on Hugging Face, show sizes\n",
+        "import re, json, hashlib, shutil\n",
+        "from huggingface_hub import HfApi\n",
+        "api = HfApi()\n",
+        "\n",
+        "def parse(url):\n",
+        "    m = re.match(r'https?://huggingface\\.co/([^/]+/[^/?#]+)(?:/(?:blob|resolve|tree)/[^/]+/?(.*?))?/?(?:[?#].*)?$', url.strip())\n",
+        "    if not m: raise ValueError(f'not a Hugging Face URL: {url}')\n",
+        "    repo, path = m.group(1), (m.group(2) or '').strip('/')\n",
+        "    kind = 'repo' if not path else ('file' if '.' in path.rsplit('/', 1)[-1] else 'folder')\n",
+        "    return dict(url=url.strip(), repo=repo, path=path, kind=kind, dest=f\"{LORA_DIR}/{repo.split('/')[-1]}\")\n",
+        "\n",
+        "TARGETS = [parse(u) for u in URLS.split() if not u.startswith('#')]\n",
+        "total = 0\n",
+        "for t in TARGETS:\n",
+        "    sib = api.model_info(t['repo'], files_metadata=True).siblings\n",
+        "    if t['kind'] == 'file':   sel = [s for s in sib if s.rfilename == t['path']]\n",
+        "    elif t['kind'] == 'folder': sel = [s for s in sib if s.rfilename.startswith(t['path'] + '/')]\n",
+        "    else: sel = list(sib)\n",
+        "    if not sel: raise SystemExit(f\"nothing matches {t['url']}\")\n",
+        "    t['files'] = [dict(path=s.rfilename, size=(s.lfs.size if s.lfs else s.size) or 0, sha256=(s.lfs.sha256 if s.lfs else None)) for s in sel]\n",
+        "    t['bytes'] = sum(f['size'] for f in t['files']); total += t['bytes']\n",
+        "    what = {'repo': 'whole repo', 'file': 'file ' + t['path'], 'folder': 'folder ' + t['path']}[t['kind']]\n",
+        "    print(f\"{t['bytes']/1e9:7.2f} GB  {t['repo']}  ({what}, {len(t['files'])} files)\")\n",
+        "print(f\"{total/1e9:7.2f} GB  TOTAL -> {LORA_DIR}\")\n",
+        "if total/1e9 > MAX_GB and not ALLOW_BIG:\n",
+        "    raise SystemExit(f'List is {total/1e9:.0f} GB (> MAX_GB={MAX_GB}). Check for a whole-repo URL that should be a file URL, or set ALLOW_BIG = True.')\n",
+        "os.makedirs(LORA_DIR, exist_ok=True)"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "collapsed": true,
+        "id": "0ARCE_W92DG9",
+        "outputId": "a02b385b-9c6f-440e-d747-6623c9deab20"
+      },
+      "execution_count": 11,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "   2.01 GB  chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1  (whole repo, 13 files)\n",
+            "   0.22 GB  e-n-v-y/Qwen-Image-2.1-Fix  (whole repo, 19 files)\n",
+            "   0.27 GB  Alissonerdx/BFS-Best-Face-Swap  (file bfs_body_swap_selective_magenta_v1.0_qwen_2.1.safetensors, 1 files)\n",
+            "   0.21 GB  Alissonerdx/BFS-Best-Face-Swap  (file bfs_body_swap_v1.0_qwen_2.1.safetensors, 1 files)\n",
+            "   0.32 GB  Alissonerdx/BFS-Best-Face-Swap  (file bfs_head_v1.1_alternative_qwen_2.1.safetensors, 1 files)\n",
+            "   0.26 GB  Alissonerdx/BFS-Best-Face-Swap  (file bfs_head_v1.1_qwen_2.1.safetensors, 1 files)\n",
+            "   0.32 GB  Alissonerdx/BFS-Best-Face-Swap  (file bfs_head_v1_qwen_2.1.safetensors, 1 files)\n",
+            "   0.36 GB  Poij134/Qwen-Image-Genitalia-Anatomy-Fix-NSFW-LoRA-v1  (whole repo, 20 files)\n",
+            "   0.09 GB  Danrisi/samsung_qwen2.1  (whole repo, 6 files)\n",
+            "   0.16 GB  mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA  (file checkpoints/angles_full_qwen21_multiple_angles_v1_qwen21_multiple_angles_v1.safetensors, 1 files)\n",
+            "   0.32 GB  mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA  (file checkpoints_v2/angles_v2_full_qwen21_multiple_angles_v2_qwen21_multiple_angles_v2.safetensors, 1 files)\n",
+            "   0.16 GB  mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA  (file multiple_angles_step1000.safetensors, 1 files)\n",
+            "   0.33 GB  ausboss/Qwen-Image-2.1-Consistency-LoRA  (whole repo, 11 files)\n",
+            "   0.49 GB  ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA  (whole repo, 14 files)\n",
+            "   0.64 GB  ausboss/Qwen-Image-2.1-Outpaint-LoRA  (whole repo, 8 files)\n",
+            "   0.54 GB  PrunaAI/P-Q-Image-2.1-Remove-Object  (whole repo, 63 files)\n",
+            "   0.03 GB  KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF  (file qwen-image-2.1-uncensored-lora.safetensors, 1 files)\n",
+            "   6.72 GB  TOTAL -> /content/drive/MyDrive/qwen-loras\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "## 5) Download, verify, clean up"
+      ],
+      "metadata": {
+        "id": "PgleWMLb4lbe"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 5) One URL at a time: download -> verify -> delete cache -> next   (everything is logged to Drive: <LORA_DIR>/_logs/)\n",
+        "import time, datetime, json\n",
+        "FORCE_REVERIFY = False      # True = ignore the ledger and re-hash every file\n",
+        "RUN = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')\n",
+        "LOGDIR = f'{LORA_DIR}/_logs'; os.makedirs(LOGDIR, exist_ok=True)\n",
+        "LOGFILE = f'{LOGDIR}/download-{RUN}.log'\n",
+        "LEDGER = f'{LOGDIR}/verified.json'   # files already checked against Hugging Face: sha256 + size + mtime\n",
+        "ledger = json.load(open(LEDGER)) if os.path.exists(LEDGER) else {}\n",
+        "def save_ledger():\n",
+        "    json.dump(ledger, open(LEDGER + '.tmp', 'w'), indent=1); os.replace(LEDGER + '.tmp', LEDGER)\n",
+        "def log(msg=''):\n",
+        "    line = f\"{datetime.datetime.now().strftime('%H:%M:%S')}  {msg}\" if msg else ''\n",
+        "    print(msg, flush=True)\n",
+        "    with open(LOGFILE, 'a') as fh: fh.write(line + '\\n')\n",
+        "\n",
+        "def sha256(path):\n",
+        "    h = hashlib.sha256()\n",
+        "    with open(path, 'rb') as f:\n",
+        "        for chunk in iter(lambda: f.read(16 << 20), b''):\n",
+        "            h.update(chunk)\n",
+        "    return h.hexdigest()\n",
+        "\n",
+        "def lkey(t, f): return f\"{t['dest'].split('/')[-1]}/{f['path']}\"\n",
+        "\n",
+        "def in_ledger(t, f):\n",
+        "    # trusted only if the ledger holds the same sha256 as Hugging Face AND the file on Drive still has the same size + mtime\n",
+        "    e, p = ledger.get(lkey(t, f)), f\"{t['dest']}/{f['path']}\"\n",
+        "    if FORCE_REVERIFY or not e or not os.path.isfile(p): return False\n",
+        "    s = os.stat(p)\n",
+        "    return s.st_size == f['size'] == e['size'] and int(s.st_mtime) == e['mtime'] and e['sha256'] == f['sha256']\n",
+        "\n",
+        "def verify(t):\n",
+        "    recs, dirty = [], False\n",
+        "    for f in t['files']:\n",
+        "        p = f\"{t['dest']}/{f['path']}\"\n",
+        "        actual = None\n",
+        "        if in_ledger(t, f): actual = f['sha256']; st = 'ok (ledger)'\n",
+        "        elif not os.path.exists(p): st = 'MISSING'\n",
+        "        elif os.path.getsize(p) != f['size']: st = 'WRONG SIZE'\n",
+        "        elif f['sha256'] is None: st = 'ok (small non-LFS file: size matches)'\n",
+        "        else:\n",
+        "            actual = sha256(p); st = 'ok' if actual == f['sha256'] else 'HASH MISMATCH'\n",
+        "        if st.startswith('ok') and st != 'ok (ledger)':      # only a file that just passed the check is recorded\n",
+        "            ledger[lkey(t, f)] = dict(sha256=f['sha256'], size=f['size'], mtime=int(os.stat(p).st_mtime)); dirty = True\n",
+        "            if actual: save_ledger(); dirty = False          # hashed files are saved at once, so a cancel keeps the progress\n",
+        "        recs.append(dict(path=f['path'], size=f['size'], expected_sha256=f['sha256'], actual_sha256=actual, status=st,\n",
+        "                         local_path=p.replace('/content/drive/MyDrive/', 'MyDrive/')))\n",
+        "        if f['path'].endswith(('.safetensors', '.gguf', '.pt', '.bin', '.ckpt')) or not st.startswith('ok'):\n",
+        "            log(f\"     {st[:14]:14} {f['path']}  ({f['size']/1e6:.1f} MB)\")\n",
+        "    if dirty: save_ledger()\n",
+        "    t['records'] = recs\n",
+        "    return [r['path'] for r in recs if not r['status'].startswith('ok')]\n",
+        "\n",
+        "def clean_cache(t):\n",
+        "    # only hf's resume-metadata inside this item's Drive folder, plus Colab's own HF cache (never a real machine's); LoRA files untouched\n",
+        "    colab_cache = os.path.expanduser('~/.cache/huggingface') if 'google.colab' in sys.modules else None\n",
+        "    for d in filter(None, (f\"{t['dest']}/.cache\", colab_cache)):\n",
+        "        if os.path.isdir(d):\n",
+        "            shutil.rmtree(d, ignore_errors=True); log(f'     removed cache {d}')\n",
+        "\n",
+        "log(f'run {RUN} | {len(TARGETS)} URLs | target {LORA_DIR} | ledger: {len(ledger)} files' + (' | FORCE_REVERIFY' if FORCE_REVERIFY else ''))\n",
+        "for n, t in enumerate(TARGETS, 1):\n",
+        "    t0 = time.time(); t['records'] = []\n",
+        "    log(f\"\\n[{n}/{len(TARGETS)}] {t['url']}\")\n",
+        "    if all(in_ledger(t, f) for f in t['files']):\n",
+        "        verify(t); clean_cache(t)\n",
+        "        t['status'] = 'ok'; t['seconds'] = round(time.time()-t0)\n",
+        "        log(f\"  already verified (ledger) -> skipped download + hashing ({t['seconds']}s)\"); continue\n",
+        "    cmd = ['hf', 'download', t['repo']]\n",
+        "    if t['kind'] == 'file': cmd += [t['path']]\n",
+        "    elif t['kind'] == 'folder': cmd += ['--include', t['path'] + '/*']\n",
+        "    cmd += ['--local-dir', t['dest']]\n",
+        "    log('  1) download: ' + ' '.join(cmd))\n",
+        "    rc = subprocess.run(cmd).returncode\n",
+        "    if rc:\n",
+        "        t['status'] = f'download failed (exit {rc})'; log('  !! ' + t['status']); t['seconds'] = round(time.time()-t0); continue\n",
+        "    log('  2) verify (sha256 vs Hugging Face)')\n",
+        "    bad = verify(t)\n",
+        "    if bad:   # hf can exit 0 and still leave short/missing files: delete exactly those copies of THIS item's files, download once more\n",
+        "        log(f'  !! {len(bad)} file(s) missing or wrong -> deleting those copies and retrying the download once')\n",
+        "        for r in t['records']:\n",
+        "            p = f\"{t['dest']}/{r['path']}\"\n",
+        "            if not r['status'].startswith('ok') and os.path.isfile(p) and p.startswith(t['dest'] + '/'): os.remove(p)\n",
+        "        rc = subprocess.run(cmd).returncode\n",
+        "        if rc:\n",
+        "            t['status'] = f'download failed on retry (exit {rc})'; log('  !! ' + t['status']); t['seconds'] = round(time.time()-t0); continue\n",
+        "        log('  2b) verify again')\n",
+        "        bad = verify(t)\n",
+        "    if bad:\n",
+        "        t['status'] = f'VERIFY FAILED: {bad[:5]}'; log('  !! cache kept for resume; ' + t['status']); t['seconds'] = round(time.time()-t0); continue\n",
+        "    log('  3) delete cache')\n",
+        "    clean_cache(t)\n",
+        "    t['status'] = 'ok'; t['seconds'] = round(time.time()-t0)\n",
+        "    log(f\"  done in {t['seconds']}s\")\n",
+        "\n",
+        "log('\\n=== summary ===')\n",
+        "for t in TARGETS: log(f\"{t['status'][:60]:60}  {t['url']}\")"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "yxv-c6bS2FC5",
+        "outputId": "ec95491e-afd5-456e-dff6-c93d8aa211e0"
+      },
+      "execution_count": 12,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "run 20261219-105455 | 17 URLs | target /content/drive/MyDrive/qwen-loras | ledger: 469 files\n",
+            "\n",
+            "[1/17] https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1\n",
+            "     ok (ledger)    chatrlabs-omni-lora-v0.1-bf16.safetensors  (671.2 MB)\n",
+            "     ok (ledger)    chatrlabs-omni-turbo-4step-fp32.safetensors  (671.1 MB)\n",
+            "     ok (ledger)    chatrlabs-omni-turbo-8step-fp32.safetensors  (671.1 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[2/17] https://huggingface.co/e-n-v-y/Qwen-Image-2.1-Fix\n",
+            "     ok (ledger)    qwen-image-2.1-fix-1.0-comfy.safetensors  (111.6 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[3/17] https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_body_swap_selective_magenta_v1.0_qwen_2.1.safetensors\n",
+            "     ok (ledger)    bfs_body_swap_selective_magenta_v1.0_qwen_2.1.safetensors  (265.1 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[4/17] https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_body_swap_v1.0_qwen_2.1.safetensors\n",
+            "     ok (ledger)    bfs_body_swap_v1.0_qwen_2.1.safetensors  (209.8 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[5/17] https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1.1_alternative_qwen_2.1.safetensors\n",
+            "     ok (ledger)    bfs_head_v1.1_alternative_qwen_2.1.safetensors  (318.8 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[6/17] https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1.1_qwen_2.1.safetensors\n",
+            "     ok (ledger)    bfs_head_v1.1_qwen_2.1.safetensors  (260.1 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[7/17] https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1_qwen_2.1.safetensors\n",
+            "     ok (ledger)    bfs_head_v1_qwen_2.1.safetensors  (318.8 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[8/17] https://huggingface.co/Poij134/Qwen-Image-Genitalia-Anatomy-Fix-NSFW-LoRA-v1\n",
+            "     ok (ledger)    Genitalia-Anatomy-2.1-v1.safetensors  (318.8 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[9/17] https://huggingface.co/Danrisi/samsung_qwen2.1\n",
+            "     ok (ledger)    samsung_qwen21.safetensors  (79.7 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[10/17] https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/checkpoints/angles_full_qwen21_multiple_angles_v1_qwen21_multiple_angles_v1.safetensors\n",
+            "     ok (ledger)    checkpoints/angles_full_qwen21_multiple_angles_v1_qwen21_multiple_angles_v1.safetensors  (159.4 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[11/17] https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/checkpoints_v2/angles_v2_full_qwen21_multiple_angles_v2_qwen21_multiple_angles_v2.safetensors\n",
+            "     ok (ledger)    checkpoints_v2/angles_v2_full_qwen21_multiple_angles_v2_qwen21_multiple_angles_v2.safetensors  (318.8 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[12/17] https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/multiple_angles_step1000.safetensors\n",
+            "     ok (ledger)    multiple_angles_step1000.safetensors  (159.4 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[13/17] https://huggingface.co/ausboss/Qwen-Image-2.1-Consistency-LoRA\n",
+            "     ok (ledger)    qwen-image-2.1-consistency-2000.safetensors  (159.4 MB)\n",
+            "     ok (ledger)    qwen-image-2.1-consistency.safetensors  (159.4 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[14/17] https://huggingface.co/ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA\n",
+            "     ok (ledger)    qwen-image-2.1-outfit-swap-1250.safetensors  (159.4 MB)\n",
+            "     ok (ledger)    qwen-image-2.1-outfit-swap-1500.safetensors  (159.4 MB)\n",
+            "     ok (ledger)    qwen-image-2.1-outfit-swap.safetensors  (159.4 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[15/17] https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA\n",
+            "     ok (ledger)    checkpoints/qwen21_outpaint_v1_000000500.safetensors  (159.4 MB)\n",
+            "     ok (ledger)    checkpoints/qwen21_outpaint_v1_000001250.safetensors  (159.4 MB)\n",
+            "     ok (ledger)    qwen-image-2.1-outpaint-v2.safetensors  (159.4 MB)\n",
+            "     ok (ledger)    qwen-image-2.1-outpaint.safetensors  (159.4 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[16/17] https://huggingface.co/PrunaAI/P-Q-Image-2.1-Remove-Object\n",
+            "     ok (ledger)    p_q_image_2.1_remove_object_6_steps_v0.1.safetensors  (167.8 MB)\n",
+            "     ok (ledger)    p_q_image_2.1_remove_object_8_steps_v0.1.safetensors  (167.8 MB)\n",
+            "     ok (ledger)    p_q_image_2.1_remove_object_base_v0.1.safetensors  (167.8 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "[17/17] https://huggingface.co/KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/qwen-image-2.1-uncensored-lora.safetensors\n",
+            "     ok (ledger)    qwen-image-2.1-uncensored-lora.safetensors  (33.6 MB)\n",
+            "  already verified (ledger) -> skipped download + hashing (0s)\n",
+            "\n",
+            "=== summary ===\n",
+            "ok                                                            https://huggingface.co/chatrlabs/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1\n",
+            "ok                                                            https://huggingface.co/e-n-v-y/Qwen-Image-2.1-Fix\n",
+            "ok                                                            https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_body_swap_selective_magenta_v1.0_qwen_2.1.safetensors\n",
+            "ok                                                            https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_body_swap_v1.0_qwen_2.1.safetensors\n",
+            "ok                                                            https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1.1_alternative_qwen_2.1.safetensors\n",
+            "ok                                                            https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1.1_qwen_2.1.safetensors\n",
+            "ok                                                            https://huggingface.co/Alissonerdx/BFS-Best-Face-Swap/blob/main/bfs_head_v1_qwen_2.1.safetensors\n",
+            "ok                                                            https://huggingface.co/Poij134/Qwen-Image-Genitalia-Anatomy-Fix-NSFW-LoRA-v1\n",
+            "ok                                                            https://huggingface.co/Danrisi/samsung_qwen2.1\n",
+            "ok                                                            https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/checkpoints/angles_full_qwen21_multiple_angles_v1_qwen21_multiple_angles_v1.safetensors\n",
+            "ok                                                            https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/checkpoints_v2/angles_v2_full_qwen21_multiple_angles_v2_qwen21_multiple_angles_v2.safetensors\n",
+            "ok                                                            https://huggingface.co/mnjk68/Qwen-Image-2.1-Multiple-Angles-LoRA/blob/main/multiple_angles_step1000.safetensors\n",
+            "ok                                                            https://huggingface.co/ausboss/Qwen-Image-2.1-Consistency-LoRA\n",
+            "ok                                                            https://huggingface.co/ausboss/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA\n",
+            "ok                                                            https://huggingface.co/ausboss/Qwen-Image-2.1-Outpaint-LoRA\n",
+            "ok                                                            https://huggingface.co/PrunaAI/P-Q-Image-2.1-Remove-Object\n",
+            "ok                                                            https://huggingface.co/KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/qwen-image-2.1-uncensored-lora.safetensors\n"
+          ]
+        }
+      ]
+    },
+    {
+      "cell_type": "markdown",
+      "source": [
+        "## 6) Reports and manifest"
+      ],
+      "metadata": {
+        "id": "qLPUVBK34j8W"
+      }
+    },
+    {
+      "cell_type": "code",
+      "source": [
+        "# 6) Reports in Drive (<LORA_DIR>/_logs/) + manifest for the app\n",
+        "# every verified .safetensors that passes APP_SHOW and not APP_HIDE goes in lora_manifest.json\n",
+        "manifest = []\n",
+        "for t in TARGETS:\n",
+        "    if t['status'] != 'ok': continue\n",
+        "    for f in t['files']:\n",
+        "        if not f['path'].endswith('.safetensors'): continue\n",
+        "        key = f\"{t['dest'].split('/')[-1]}/{f['path']}\".lower()\n",
+        "        if re.search(APP_SHOW, key) and not re.search(APP_HIDE, key):\n",
+        "            manifest.append(dict(file=os.path.basename(f['path']), repo=t['repo'], path_in_repo=f['path'], sha256=f['sha256'], size=f['size']))\n",
+        "json.dump(manifest, open(f'{LORA_DIR}/lora_manifest.json', 'w'), indent=1)\n",
+        "\n",
+        "# machine-readable report: one record per file, with expected vs actual hash\n",
+        "report = dict(run=RUN, finished=datetime.datetime.now().isoformat(timespec='seconds'), lora_dir=LORA_DIR,\n",
+        "              all_ok=all(t['status'] == 'ok' for t in TARGETS),\n",
+        "              items=[dict(url=t['url'], repo=t['repo'], kind=t['kind'], status=t['status'], seconds=t.get('seconds'),\n",
+        "                          bytes=t['bytes'], files=t['records']) for t in TARGETS])\n",
+        "json.dump(report, open(f'{LOGDIR}/report-{RUN}.json', 'w'), indent=1)\n",
+        "\n",
+        "# sha256sum-format file for verified items: verify anywhere with   cd <qwen-loras folder> && sha256sum -c _logs/SHA256SUMS-<run>.txt\n",
+        "with open(f'{LOGDIR}/SHA256SUMS-{RUN}.txt', 'w') as fh:\n",
+        "    for t in TARGETS:\n",
+        "        for r in t['records']:\n",
+        "            if r['actual_sha256'] and r['status'] in ('ok', 'ok (ledger)'):\n",
+        "                fh.write(f\"{r['actual_sha256']}  {t['dest'].split('/')[-1]}/{r['path']}\\n\")\n",
+        "\n",
+        "n_files = sum(len(t['records']) for t in TARGETS); n_ok = sum(r['status'].startswith('ok') for t in TARGETS for r in t['records'])\n",
+        "failed = [t['url'] for t in TARGETS if t['status'] != 'ok']\n",
+        "log(f\"\\nRESULT: {'ALL OK' if not failed else 'FAILURES'} | {n_ok}/{n_files} files verified | {len(manifest)} LoRAs listed for the app\")\n",
+        "if failed: log('FAILED (re-run to resume):\\n  ' + '\\n  '.join(failed))\n",
+        "log(f'log:      {LOGFILE}')\n",
+        "log(f'report:   {LOGDIR}/report-{RUN}.json')\n",
+        "log(f'sha256:   {LOGDIR}/SHA256SUMS-{RUN}.txt')\n",
+        "log(f'manifest: {LORA_DIR}/lora_manifest.json')\n",
+        "!du -sh {LORA_DIR}/*/"
+      ],
+      "metadata": {
+        "colab": {
+          "base_uri": "https://localhost:8080/"
+        },
+        "id": "XxMoTA2g2GzA",
+        "outputId": "0cf18dec-6c86-43b0-848b-47f49d1b1342"
+      },
+      "execution_count": 15,
+      "outputs": [
+        {
+          "output_type": "stream",
+          "name": "stdout",
+          "text": [
+            "\n",
+            "RESULT: ALL OK | 163/163 files verified | 25 LoRAs listed for the app\n",
+            "log:      /content/drive/MyDrive/qwen-loras/_logs/download-20261219-105455.log\n",
+            "report:   /content/drive/MyDrive/qwen-loras/_logs/report-20261219-105455.json\n",
+            "sha256:   /content/drive/MyDrive/qwen-loras/_logs/SHA256SUMS-20261219-105455.txt\n",
+            "manifest: /content/drive/MyDrive/qwen-loras/lora_manifest.json\n",
+            "1.3G\t/content/drive/MyDrive/qwen-loras/BFS-Best-Face-Swap/\n",
+            "217K\t/content/drive/MyDrive/qwen-loras/_logs/\n",
+            "515M\t/content/drive/MyDrive/qwen-loras/P-Q-Image-2.1-Remove-Object/\n",
+            "314M\t/content/drive/MyDrive/qwen-loras/Qwen-Image-2.1-Consistency-LoRA/\n",
+            "209M\t/content/drive/MyDrive/qwen-loras/Qwen-Image-2.1-Fix/\n",
+            "632M\t/content/drive/MyDrive/qwen-loras/Qwen-Image-2.1-Multiple-Angles-LoRA/\n",
+            "464M\t/content/drive/MyDrive/qwen-loras/Qwen-Image-2.1-Outfit-Swap-Consistency-LoRA/\n",
+            "610M\t/content/drive/MyDrive/qwen-loras/Qwen-Image-2.1-Outpaint-LoRA/\n",
+            "33M\t/content/drive/MyDrive/qwen-loras/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/\n",
+            "1.9G\t/content/drive/MyDrive/qwen-loras/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/\n",
+            "341M\t/content/drive/MyDrive/qwen-loras/Qwen-Image-Genitalia-Anatomy-Fix-NSFW-LoRA-v1/\n",
+            "89M\t/content/drive/MyDrive/qwen-loras/samsung_qwen2.1/\n"
+          ]
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "colab": {
+      "name": "scratchpad",
+      "provenance": [],
+      "include_colab_link": true
+    },
+    "kernelspec": {
+      "display_name": "Python 3",
+      "name": "python3"
+    }
+  },
+  "nbformat": 4,
+  "nbformat_minor": 0
+}
