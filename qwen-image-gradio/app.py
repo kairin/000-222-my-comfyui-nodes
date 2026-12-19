@@ -1,11 +1,13 @@
-"""Gradio UI for Qwen-Image-2.1: text-to-image, editing (up to 10 refs), LoRAs.
+"""Gradio UI for Qwen-Image-2.1: text-to-image, editing (up to 10 refs), LoRAs, and an optional VAE comparison.
 
 Run:  uv run python app.py            (http://127.0.0.1:7860)
-Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_PORT, GRADIO_SERVER_NAME
+Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_PORT, GRADIO_SERVER_NAME,
+      QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import random
 import threading
@@ -33,6 +35,11 @@ _pipe = None
 _loaded: dict[str, dict] = {}  # adapter name -> load report
 _tkeys: set[str] | None = None
 LORAS = qwen_lora.discover()
+
+ORIGINAL = "original"
+# Extra VAEs to compare with the original, e.g. the community bf16 VAE after model_list.convert_single_file_vaes.
+EXTRA_VAES: dict[str, str] = json.loads(os.environ.get("QWEN_EXTRA_VAES") or "{}")
+_vaes: dict = {}  # label -> loaded extra VAE
 
 
 def catalog() -> dict[str, str]:
@@ -65,6 +72,79 @@ def get_pipe():
         _tkeys = set(pipe.transformer.state_dict().keys())
         _pipe = pipe
     return _pipe
+
+
+def vae_choices() -> list[str]:
+    return [ORIGINAL, *EXTRA_VAES]
+
+
+def get_vae(label: str):
+    """An extra VAE, loaded once in bf16 (like the pipeline). With OFFLOAD it waits on the CPU between uses."""
+    if label not in _vaes:
+        from diffusers import AutoencoderKLQwenImage21
+
+        vae = AutoencoderKLQwenImage21.from_pretrained(EXTRA_VAES[label], dtype=torch.bfloat16)
+        _vaes[label] = vae if OFFLOAD else vae.to("cuda")
+    return _vaes[label]
+
+
+class capture_decode:
+    """Record the latents that the pipeline gives to vae.decode (already unpacked and de-normalised), so another
+    VAE can decode exactly the same latents. The original decode still runs."""
+
+    def __init__(self, vae):
+        self.vae, self.z = vae, None
+
+    def __enter__(self):
+        original = self.vae.decode
+
+        def spy(z, *args, **kwargs):
+            self.z = z
+            return original(z, *args, **kwargs)
+
+        self.vae.decode = spy  # an instance attribute hides the class method until __exit__
+        return self
+
+    def __exit__(self, *exc):
+        del self.vae.decode
+        return False
+
+
+def decode_with(pipe, vae, z):
+    """Decode z with `vae` the way the pipeline does: first frame, then the pipeline's own postprocess."""
+    if OFFLOAD:
+        vae.to(z.device)
+    try:
+        with torch.inference_mode():
+            x = vae.decode(z.to(z.device, vae.dtype), return_dict=False)[0][:, :, 0]
+        return pipe.image_processor.postprocess(x, output_type="pil")[0]
+    finally:
+        if OFFLOAD:
+            vae.to("cpu")
+
+
+def image_diff(a: Image.Image, b: Image.Image) -> dict:
+    """Pixel difference of two images (8-bit, all channels): identical, max and mean absolute difference, PSNR
+    (None when identical: it is infinite, and JSON has no infinity)."""
+    import numpy as np
+
+    x, y = np.asarray(a, dtype=np.int16), np.asarray(b, dtype=np.int16)
+    if x.shape != y.shape:
+        return {"same_size": False, "identical": False}
+    d = np.abs(x - y)
+    mse = float((d.astype(np.float64) ** 2).mean())
+    return {"same_size": True, "identical": bool(d.max() == 0), "max_abs": int(d.max()),
+            "mean_abs": round(float(d.mean()), 4),
+            "psnr_db": None if mse == 0 else round(10 * math.log10(255**2 / mse), 2)}
+
+
+def diff_note(label: str, d: dict) -> str:
+    if not d["same_size"]:
+        return f"VAE: {label} | the two images differ in size"
+    if d["identical"]:
+        return f"VAE: {label} | identical to the original VAE on the same latents (every pixel equal)"
+    return (f"VAE: {label} | vs the original VAE on the same latents: max abs {d['max_abs']}/255, "
+            f"mean abs {d['mean_abs']}, PSNR {d['psnr_db']} dB")
 
 
 def _adapter(name: str) -> str:
@@ -105,7 +185,7 @@ def apply_loras(pipe, picks: list[tuple[str, float]]) -> str:
     return "LoRAs: " + "; ".join(notes) + warn
 
 
-def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state,
+def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state, vae_choice=ORIGINAL,
              progress=gr.Progress()):
     if not prompt or not prompt.strip():
         raise gr.Error("Enter a prompt.")
@@ -141,16 +221,31 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
                 kwargs["width"], kwargs["height"] = int(width), int(height)
         else:
             kwargs["width"], kwargs["height"] = int(width), int(height)
-        img = pipe(**kwargs).images[0]
+        vae = vae_choice if vae_choice in EXTRA_VAES else ORIGINAL
+        original_img, diff = None, None
+        if vae == ORIGINAL:
+            img = pipe(**kwargs).images[0]
+        else:  # one denoising run; both VAEs decode the same latents, so any difference comes from the VAE alone
+            with capture_decode(pipe.vae) as cap:
+                original_img = pipe(**kwargs).images[0]
+            progress(1, desc=f"Decoding with VAE {vae}...")
+            img = decode_with(pipe, get_vae(vae), cap.z)
+            diff = image_diff(img, original_img)
         dt = time.time() - t0
     stamp = time.strftime("%Y%m%d-%H%M%S")
     path = OUT_DIR / f"{stamp}-s{seed}.png"
     img.save(path)
     meta = dict(prompt=prompt, negative=negative, seed=seed, steps=steps, cfg=cfg,
                 size=img.size, mode=img.mode, refs=len(images),
-                loras=picks, seconds=round(dt, 1))
+                loras=picks, vae=vae, seconds=round(dt, 1))
+    vae_note = ""
+    if original_img is not None:
+        original_path = path.with_name(f"{path.stem}-original-vae.png")
+        original_img.save(original_path)
+        meta.update(vae_diff_vs_original=diff, original_vae_image=original_path.name)
+        vae_note = "\n" + diff_note(vae, diff) + f"\noriginal VAE image: {original_path}"
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
-    status = f"seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}\nsaved: {path}"
+    status = f"seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}{vae_note}\nsaved: {path}"
     return img, status
 
 
@@ -169,6 +264,9 @@ def build():
                 with gr.Row():
                     steps = gr.Slider(1, 60, 40, step=1, label="Steps (4/8 for turbo LoRAs)")
                     seed = gr.Number(-1, label="Seed (-1 = random)", precision=0)
+                vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
+                                    label="VAE (another VAE decodes the same latents as the original; "
+                                          "the status line shows how much the two images differ)")
                 with gr.Accordion("Guidance (off by default; model is meant to run without CFG)", open=False):
                     cfg = gr.Slider(1.0, 8.0, 1.0, step=0.1, label="true_cfg_scale")
                     negative = gr.Textbox(label="Negative prompt (needs scale > 1)")
@@ -213,8 +311,8 @@ def build():
                 go = gr.Button("Generate", variant="primary")
             with gr.Column(scale=1):
                 out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil")
-                status = gr.Textbox(label="Status", lines=3, interactive=False)
-        go.click(generate, [prompt, negative, refs, width, height, steps, cfg, seed, picks_state],
+                status = gr.Textbox(label="Status", lines=5, interactive=False)
+        go.click(generate, [prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick],
                  [out, status])
     return demo
 
