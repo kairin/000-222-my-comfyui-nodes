@@ -1,11 +1,10 @@
 """model_list.convert_single_file_vaes: a listed single-file VAE becomes an EXTRA VAE choice; the default does not change.
 
-The converter and the strict check are stubbed, except in the two tests of the subprocess wrappers, which run a fake
-converter script and a fake diffusers module in a real child process.
+The converter and the strict check are stubbed. Their subprocess wrappers (uv_convert, uv_strict_check) are tested in
+test_uv_runner.py.
 """
 import json
 import os
-import sys
 from pathlib import Path
 
 import model_list as ml
@@ -161,48 +160,7 @@ def test_a_single_file_target_never_becomes_the_default_vae_even_with_a_config(t
     assert chosen["vae"].endswith(os.path.join("Qwen-Image-2.1", "vae"))
 
 
-def test_the_subprocesses_run_through_uv(monkeypatch):
-    seen = []
-
-    class Done:
-        returncode, stdout, stderr = 0, "STRICT " + json.dumps(GOOD), ""
-
-    monkeypatch.setattr(ml.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or Done())
-    ml.venv_convert("/v/bin/python", "conv.py")("in", "cfg", "out")
-    ml.venv_strict_check("/v/bin/python")("folder")
-    assert len(seen) == 2
-    assert all(cmd[:6] == ["uv", "run", "--python", "/v/bin/python", "--no-project", "python"] for cmd in seen)
-
-
 def test_nothing_to_do_without_a_single_file_vae(tmp_path):
     placed, cfg = _placed(tmp_path)
     conv = FakeConvert()
     assert ml.convert_single_file_vaes(placed[:1], cfg, conv, lambda d: GOOD, log=quiet) == {} and not conv.calls
-
-
-def test_venv_convert_runs_the_script_and_returns_its_exit_code(tmp_path):
-    script = tmp_path / "fake_convert.py"
-    script.write_text("import sys\nargs = dict(zip(sys.argv[1::2], sys.argv[2::2]))\n"
-                      "print('converting', args['--input'])\nsys.exit(0 if args['--config'] == 'ok.json' else 2)\n")
-    convert = ml.venv_convert(sys.executable, str(script))
-    code, text = convert("in.safetensors", "ok.json", str(tmp_path / "out"))
-    assert code == 0 and "converting in.safetensors" in text
-    assert convert("in.safetensors", "bad.json", str(tmp_path / "out"))[0] == 2
-
-
-def test_venv_strict_check_reads_the_counts_from_the_child(tmp_path, monkeypatch):
-    fake = tmp_path / "fake" / "diffusers"
-    fake.mkdir(parents=True)
-    (fake / "__init__.py").write_text(
-        "class AutoencoderKLQwenImage21:\n"
-        "    @classmethod\n"
-        "    def from_pretrained(cls, path, **kw):\n"
-        "        bad = path.endswith('bad')\n"
-        "        return None, {'missing_keys': ['x'] if bad else [], 'unexpected_keys': [], 'mismatched_keys': [], 'error_msgs': []}\n")
-    monkeypatch.setenv("PYTHONPATH", str(fake.parent))
-    check = ml.venv_strict_check(sys.executable)
-    assert check(str(tmp_path / "good")) == GOOD
-    assert check(str(tmp_path / "bad"))["missing_keys"] == 1
-    (fake / "__init__.py").write_text("raise ImportError('this diffusers has no AutoencoderKLQwenImage21')\n")
-    with pytest.raises(ValueError, match="(?s)could not run.*no AutoencoderKLQwenImage21"):
-        check(str(tmp_path / "good"))

@@ -215,26 +215,35 @@ def is_single_file_vae(target: dict, f: dict) -> bool:
     return target["kind"] == "file" and f["component"] == "vae" and f["path"].endswith(".safetensors")
 
 
-def uv_python(interpreter: str) -> list[str]:
-    """The command prefix that runs Python through uv (AGENTS.md: no unwrapped python), in the given interpreter's venv."""
-    return ["uv", "run", "--python", interpreter, "--no-project", "python"]
+def uv_python(python_cmd: list[str]) -> list[str]:
+    """A copy of `python_cmd`, the command prefix that starts Python through uv (AGENTS.md: no unwrapped python).
+
+    The notebook passes UV_APP from its step 6, for example
+    ['uvx', '--torch-backend', 'auto', '--python', '/usr/bin/python3', '--with-requirements', REQS, 'python']: Python in
+    the app's isolated uv environment, which has diffusers. No venv and no other interpreter is used."""
+    cmd = list(python_cmd)
+    if not cmd or os.path.basename(cmd[0]) not in ("uv", "uvx"):
+        raise ValueError(f"the Python command must start with uv or uvx (no unwrapped python), not {cmd!r}")
+    return cmd
 
 
-def venv_convert(interpreter: str, script: str):
-    """convert(src, config, out) -> (returncode, output): runs the converter (tools/convert_comfy_vae.py) in
-    `interpreter`, through uv. The notebook passes its venv, which has diffusers; Colab's own Python may not have it."""
+def uv_convert(python_cmd: list[str], script: str):
+    """convert(src, config, out) -> (returncode, output): runs the converter (tools/convert_comfy_vae.py) with
+    `python_cmd` (see uv_python), in the app's uv environment. Colab's own Python is not used."""
+    cmd = uv_python(python_cmd)
 
     def convert(src: str, config: str, out: str) -> tuple[int, str]:
-        r = subprocess.run([*uv_python(interpreter), script, "--input", src, "--config", config, "--output", out],
+        r = subprocess.run([*cmd, script, "--input", src, "--config", config, "--output", out],
                            capture_output=True, text=True, check=False)
         return r.returncode, (r.stdout + r.stderr).strip()
 
     return convert
 
 
-def venv_strict_check(interpreter: str):
+def uv_strict_check(python_cmd: list[str]):
     """check(folder) -> {missing_keys: n, unexpected_keys: n, mismatched_keys: n, error_msgs: n}, from a strict load
-    of the folder into AutoencoderKLQwenImage21, run in `interpreter` (the notebook's venv)."""
+    of the folder into AutoencoderKLQwenImage21, run with `python_cmd` (see uv_python) in the app's uv environment."""
+    cmd = uv_python(python_cmd)
     code = (
         "import json, sys; from diffusers import AutoencoderKLQwenImage21 as M; "
         "_, i = M.from_pretrained(sys.argv[1], output_loading_info=True, low_cpu_mem_usage=True); "
@@ -242,7 +251,7 @@ def venv_strict_check(interpreter: str):
     )
 
     def check(folder: str) -> dict:
-        r = subprocess.run([*uv_python(interpreter), "-c", code, folder], capture_output=True, text=True, check=False)
+        r = subprocess.run([*cmd, "-c", code, folder], capture_output=True, text=True, check=False)
         line = next((x for x in r.stdout.splitlines() if x.startswith("STRICT ")), None)
         if r.returncode != 0 or line is None:
             raise ValueError(f"the strict load check could not run: {(r.stdout + r.stderr).strip()[-300:]}")
@@ -296,7 +305,7 @@ def convert_single_file_vaes(placed: list[tuple[dict, list[dict]]], base_vae_con
     whose record still matches is reused: nothing is converted or hashed again (the same trust rule as the ledger).
     A new conversion is written to <folder>.tmp and replaces the old folder only after a strict load (0 missing,
     0 unexpected, 0 mismatched keys). Whatever fails (the converter, the check, or the check itself raising), the .tmp
-    folder is removed and the old folder is left as it was. convert and check: see venv_convert and venv_strict_check.
+    folder is removed and the old folder is left as it was. convert and check: see uv_convert and uv_strict_check.
     """
     found: dict[str, str] = {}
     for label, f, out, want, reusable in _vae_jobs(placed, base_vae_config, converter_sha256):
