@@ -109,6 +109,19 @@ comfygo workflow checkpoint restore --id <checkpoint_id> --output restored.json
 
 Do not queue workflows or mutate the canvas directly. Run `remediation[].command` only with user approval.
 
+## Workflow migration reviews
+
+Apply [NAT-01](docs/native-migration.md#nat-01-replacement-order) to every
+workflow change. Include the replacement order and evidence requirements in
+each judge's briefing, including when a judge cannot read the repository.
+Report execution and dependency reduction separately.
+Apply [LOCAL-01](docs/native-migration.md#local-01-local-model-selection)
+to every loader. Prefer direct local paths and keep NAS-backed and
+unresolved models out of test runs.
+Follow the [visual test SOP](docs/native-migration.md#visual-test-sop) for
+every authorized workflow test. Brief every judge and runner on capturing
+each image-producing step and opening the named evidence in rust-feh.
+
 ## Specification-driven changes
 
 When work or tests justify a plan change, keep the intended outcomes instead of a stale task count.
