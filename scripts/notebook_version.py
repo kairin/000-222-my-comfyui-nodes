@@ -24,7 +24,7 @@ import datetime, glob, hashlib, json, os, subprocess, sys
 NOTEBOOKS = {
     'downloader': {'prefix': 'qwen-lora-downloader', 'pointer': 'LATEST_NOTEBOOK.txt', 'app_files': ()},
     'gradio': {'prefix': 'qwen-image-gradio', 'pointer': 'LATEST_GRADIO_NOTEBOOK.txt',
-               'app_files': ('qwen-image-gradio/app.py', 'qwen-image-gradio/qwen_lora.py')},
+               'app_files': ('qwen-image-gradio/app.py', 'qwen-image-gradio/qwen_lora.py', 'qwen-image-gradio/model_list.py')},
 }
 APP_HASH_LINE = 'APP_SHA256 ='
 

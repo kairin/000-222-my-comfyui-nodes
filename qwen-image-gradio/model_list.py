@@ -1,0 +1,236 @@
+"""The model list: Hugging Face URLs for the pieces of Qwen-Image-2.1, downloaded with the LoRA downloader's rules.
+
+One URL per line in a text file on Drive (plain URLs, like the LoRA list). A URL is one of:
+  https://huggingface.co/OWNER/REPO                       the whole repo (the full pipeline)
+  https://huggingface.co/OWNER/REPO/tree/main/FOLDER      one folder (for example text_encoder)
+  https://huggingface.co/OWNER/REPO/blob/main/PATH        one file
+
+Rules that follow the LoRA downloader:
+  * The expected size and sha256 of every file come from Hugging Face.
+  * A ledger (verified.json) records files that were hash-checked once: sha256 + size. A file is skipped, with no
+    download and no hashing, when it exists, its size matches, and Hugging Face still publishes the same size and sha256.
+    The modified time is not used. A file is recorded only after it passed the hash check.
+  * Each root (Drive, Colab disk) has its own ledger, so only files that persist can be skipped. A new Colab session
+    starts with an empty disk, so Colab-disk files are downloaded again; Drive files are not.
+  * A file that fails the check is deleted and downloaded once more.
+
+Where a file goes: pipeline components named in DRIVE_COMPONENTS (default: vae) go to Drive, everything else goes to the
+Colab disk, whatever its size. Later lines override earlier lines for a component. A folder or repo that provides a
+component is used only if that folder has a .json config (a diffusers folder); anything else is kept but not used.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import time
+
+COMPONENTS = ("transformer", "text_encoder", "vae", "processor", "scheduler")  # folders of the pipeline the app loads
+DEFAULT_LIST = """# Qwen-Image-2.1 model list: one Hugging Face URL per line, # = comment.
+# The first line is the full pipeline. Later lines override a component (a folder URL such as .../tree/main/text_encoder).
+# Files that are not a pipeline component are downloaded and kept, but the app does not use them.
+https://huggingface.co/Qwen/Qwen-Image-2.1
+"""
+
+_URL = re.compile(r"https?://huggingface\.co/([^/]+/[^/?#]+)(?:/(?:blob|resolve|tree)/[^/]+/?(.*?))?/?(?:[?#].*)?$")
+
+
+def parse(url: str) -> dict:
+    m = _URL.match(url.strip())
+    if not m:
+        raise ValueError(f"not a Hugging Face URL: {url}")
+    repo, path = m.group(1), (m.group(2) or "").strip("/")
+    kind = "repo" if not path else ("file" if "." in path.rsplit("/", 1)[-1] else "folder")
+    return dict(url=url.strip(), repo=repo, name=repo.split("/")[-1], path=path, kind=kind)
+
+
+def read_list(text: str) -> list[dict]:
+    lines = [re.split(r"\s+#", line.strip())[0].strip() for line in text.splitlines()]
+    return [parse(u) for u in lines if u and not u.startswith("#")]
+
+
+def component_of(path: str) -> str | None:
+    first = path.split("/", 1)[0] if "/" in path else None
+    return first if first in COMPONENTS else None
+
+
+def select(target: dict, siblings: list[dict]) -> list[dict]:
+    """The files a URL stands for. siblings: [{path, size, sha256}] as Hugging Face lists them."""
+    if target["kind"] == "file":
+        sel = [s for s in siblings if s["path"] == target["path"]]
+    elif target["kind"] == "folder":
+        sel = [s for s in siblings if s["path"].startswith(target["path"] + "/")]
+    else:
+        sel = list(siblings)
+    if not sel:
+        raise ValueError(f"nothing matches {target['url']}")
+    return [dict(s) for s in sel]
+
+
+def place(target: dict, files: list[dict], drive_root: str, local_root: str, drive_components=("vae",)) -> list[dict]:
+    """Give every file its component, its root (Drive or Colab disk) and its local path."""
+    out = []
+    for f in files:
+        comp = component_of(f["path"])
+        root = drive_root if comp in drive_components else local_root
+        out.append(dict(f, repo=target["repo"], name=target["name"], component=comp, root=root,
+                        local_path=os.path.join(root, target["name"], f["path"]), key=f"{target['name']}/{f['path']}"))
+    return out
+
+
+def sha256_of(path: str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(16 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+class Ledger:
+    """Files already checked against Hugging Face: sha256 + size. Same rules as the LoRA downloader's verified.json."""
+
+    def __init__(self, path: str):
+        self.path = path
+        self.data: dict = {}
+        if os.path.exists(path):
+            with open(path) as fh:
+                self.data = json.load(fh)
+
+    def save(self) -> None:
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        with open(self.path + ".tmp", "w") as fh:
+            json.dump(self.data, fh, indent=1)
+        os.replace(self.path + ".tmp", self.path)
+
+    def why(self, f: dict, force: bool = False) -> str | None:
+        """None = the ledger vouches for this file. Otherwise the reason it needs work."""
+        e, p = self.data.get(f["key"]), f["local_path"]
+        if force:
+            return "FORCE_REVERIFY"
+        if not e:
+            return "never verified (not in the ledger)"
+        if not os.path.isfile(p):
+            return "missing"
+        if os.path.getsize(p) != f["size"]:
+            return f"size on disk {os.path.getsize(p)} != {f['size']}"
+        if e["size"] != f["size"] or e["sha256"] != f["sha256"]:
+            return "changed on Hugging Face since it was verified"
+        return None
+
+    def record(self, f: dict) -> None:
+        self.data[f["key"]] = dict(sha256=f["sha256"], size=f["size"])
+
+
+def check(f: dict, ledger: Ledger, force: bool = False) -> tuple[str, str | None]:
+    """(status, actual sha256). A status starting with 'ok' passed. A file that passes a hash check is recorded and saved."""
+    p = f["local_path"]
+    if ledger.why(f, force) is None:
+        return "ok (ledger)", f["sha256"]
+    if not os.path.isfile(p):
+        return "MISSING", None
+    if os.path.getsize(p) != f["size"]:
+        return "WRONG SIZE", None
+    if f["sha256"] is None:
+        ledger.record(f)
+        return "ok (small non-LFS file: size matches)", None
+    actual = sha256_of(p)
+    if actual != f["sha256"]:
+        return "HASH MISMATCH", actual
+    ledger.record(f)
+    ledger.save()  # hashed files are saved at once, so a cancel keeps the progress
+    return "ok", actual
+
+
+def sync(files: list[dict], ledgers: dict[str, Ledger], download, force: bool = False, log=print) -> list[dict]:
+    """Make every file present and verified. download(f) must put the file at f['local_path'] (and may raise).
+
+    Returns one record per file: key, status, seconds. A file the ledger vouches for is neither downloaded nor hashed.
+    """
+    records = []
+    for f in files:
+        ledger, t0 = ledgers[f["root"]], time.time()
+        reason = ledger.why(f, force)
+        if reason is None:
+            records.append(dict(key=f["key"], status="ok (ledger)", seconds=0))
+            continue
+        log(f"  {f['key']} ({f['size'] / 1e6:.1f} MB): {reason}")
+        ledger.data.pop(f["key"], None)  # a file we are about to (re)download is always hashed afresh
+        status = "download failed"
+        for attempt in (1, 2):
+            try:
+                if not (os.path.isfile(f["local_path"]) and os.path.getsize(f["local_path"]) == f["size"]):
+                    download(f)
+                status, _ = check(f, ledger, force=True)
+            except Exception as e:  # noqa: BLE001 - report and retry once
+                status = f"download failed: {type(e).__name__}"
+            if status.startswith("ok"):
+                break
+            if os.path.isfile(f["local_path"]) and attempt == 1:  # delete exactly this bad copy, then download once more
+                os.remove(f["local_path"])
+                log(f"     !! {status}; deleted this copy, downloading once more")
+        ledger.save()
+        records.append(dict(key=f["key"], status=status, seconds=round(time.time() - t0)))
+    return records
+
+
+def hf_download(f: dict) -> None:
+    """Download one file from Hugging Face to f['local_path'] (resumes a partial copy)."""
+    from huggingface_hub import hf_hub_download
+
+    hf_hub_download(f["repo"], f["path"], local_dir=os.path.join(f["root"], f["name"]))
+
+
+def clean_cache(files: list[dict]) -> list[str]:
+    """Remove hf's resume metadata inside each repo folder we wrote to (never the model files). Returns what was removed."""
+    removed = []
+    for d in sorted({os.path.join(f["root"], f["name"], ".cache") for f in files}):
+        if os.path.isdir(d):
+            shutil.rmtree(d, ignore_errors=True)
+            removed.append(d)
+    return removed
+
+
+def space_needed(files: list[dict], ledgers: dict[str, Ledger], force: bool = False) -> dict[str, int]:
+    """Bytes still to download per root (files the ledger vouches for need nothing)."""
+    need: dict[str, int] = {}
+    for f in files:
+        if ledgers[f["root"]].why(f, force) is not None:
+            have = os.path.getsize(f["local_path"]) if os.path.isfile(f["local_path"]) else 0
+            need[f["root"]] = need.get(f["root"], 0) + max(f["size"] - have, 0)
+    return need
+
+
+def assemble(pipeline_dir: str, targets: list[tuple[dict, list[dict]]]) -> dict[str, str]:
+    """Build the folder the app loads, from symlinks. targets: [(target, placed files)] in list order.
+
+    A whole repo or a folder URL provides a component if that folder holds a .json config; later lines win.
+    model_index.json comes from the first repo that has one. Returns {component: source folder}.
+    """
+    chosen: dict[str, str] = {}
+    index = None
+    for target, files in targets:
+        if target["kind"] == "file":
+            continue  # a single file is kept but never a whole component
+        by_comp: dict[str, list[dict]] = {}
+        for f in files:
+            if f["component"]:
+                by_comp.setdefault(f["component"], []).append(f)
+            elif f["path"] == "model_index.json" and index is None:
+                index = f["local_path"]
+        for comp, fs in by_comp.items():
+            if any(f["path"].endswith(".json") for f in fs):
+                repo_dir = fs[0]["local_path"][: -len(fs[0]["path"])]  # <root>/<repo name>/
+                chosen[comp] = os.path.join(repo_dir, comp)
+    if index is None:
+        raise ValueError("no model_index.json in the list: add the base model, https://huggingface.co/Qwen/Qwen-Image-2.1")
+    missing = [c for c in COMPONENTS if c not in chosen]
+    if missing:
+        raise ValueError(f"the list does not provide: {', '.join(missing)}")
+    shutil.rmtree(pipeline_dir, ignore_errors=True)
+    os.makedirs(pipeline_dir)
+    os.symlink(index, os.path.join(pipeline_dir, "model_index.json"))
+    for comp, src in chosen.items():
+        os.symlink(src, os.path.join(pipeline_dir, comp))
+    return chosen

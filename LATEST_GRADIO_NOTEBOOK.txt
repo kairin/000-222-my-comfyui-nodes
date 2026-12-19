@@ -1,1 +1,1 @@
-qwen-image-gradio_20261220-023242_351d48fccf45.ipynb
+qwen-image-gradio_20261220-024748_557e2ff43676.ipynb
