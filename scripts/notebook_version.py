@@ -11,11 +11,22 @@ the GitHub version to compare with.
   uv run python scripts/notebook_version.py            -> print the version of the current notebook
   uv run python scripts/notebook_version.py --release  -> after editing: rename the notebook to its new version
                                                           name (git mv) and update LATEST_NOTEBOOK.txt
+
+A second notebook, the Gradio app (qwen-image-gradio_<date>-<time>_<hash>.ipynb, pointer LATEST_GRADIO_NOTEBOOK.txt), uses
+the same rules. Select it with --notebook gradio (the default is the downloader). That notebook downloads its app files
+from GitHub at run time, so a cell holds their SHA-256 hashes (the line starting 'APP_SHA256 ='). --release refreshes
+that line from the files before it computes the version, so the version covers the app code too:
+
+  uv run python scripts/notebook_version.py --notebook gradio --release
 """
 import datetime, glob, hashlib, json, os, subprocess, sys
 
-PREFIX = 'qwen-lora-downloader'
-POINTER = 'LATEST_NOTEBOOK.txt'
+NOTEBOOKS = {
+    'downloader': {'prefix': 'qwen-lora-downloader', 'pointer': 'LATEST_NOTEBOOK.txt', 'app_files': ()},
+    'gradio': {'prefix': 'qwen-image-gradio', 'pointer': 'LATEST_GRADIO_NOTEBOOK.txt',
+               'app_files': ('qwen-image-gradio/app.py', 'qwen-image-gradio/qwen_lora.py')},
+}
+APP_HASH_LINE = 'APP_SHA256 ='
 
 
 def notebook_version(nb):
@@ -28,17 +39,58 @@ def notebook_version(nb):
     return h.hexdigest()[:12]
 
 
-def current_notebook(root):
-    found = glob.glob(os.path.join(root, PREFIX + '*.ipynb'))
+def current_notebook(root, prefix):
+    found = glob.glob(os.path.join(root, prefix + '*.ipynb'))
     if len(found) != 1:
-        sys.exit(f'expected exactly one {PREFIX}*.ipynb in {root}, found {len(found)}')
+        sys.exit(f'expected exactly one {prefix}*.ipynb in {root}, found {len(found)}')
     return found[0]
+
+
+def app_hashes(root, app_files):
+    """SHA-256 of each app file, as the one-line dict stored in the notebook."""
+    out = {}
+    for f in app_files:
+        with open(os.path.join(root, f), 'rb') as fh:
+            out[f] = hashlib.sha256(fh.read()).hexdigest()
+    return APP_HASH_LINE + ' ' + json.dumps(out, sort_keys=True) + '\n'
+
+
+def refresh_app_hashes(nb, line):
+    """Replace the APP_SHA256 line in the notebook (exactly one cell must hold it). Returns True if it changed."""
+    hits = [(c, i) for c in nb['cells'] if c['cell_type'] == 'code'
+            for i, l in enumerate(c['source'] if isinstance(c['source'], list) else c['source'].splitlines(True))
+            if l.startswith(APP_HASH_LINE)]
+    if len(hits) != 1:
+        sys.exit(f'expected exactly one line starting {APP_HASH_LINE!r} in the notebook, found {len(hits)}')
+    cell, i = hits[0]
+    src = cell['source'] if isinstance(cell['source'], list) else cell['source'].splitlines(True)
+    changed = src[i] != line
+    src[i] = line
+    cell['source'] = src
+    return changed
 
 
 if __name__ == '__main__':
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-    path = current_notebook(root)
-    v = notebook_version(json.load(open(path)))
+    which = sys.argv[sys.argv.index('--notebook') + 1] if '--notebook' in sys.argv else 'downloader'
+    if which not in NOTEBOOKS:
+        sys.exit(f'--notebook must be one of {sorted(NOTEBOOKS)}')
+    PREFIX, POINTER, APP_FILES = (NOTEBOOKS[which][k] for k in ('prefix', 'pointer', 'app_files'))
+    path = current_notebook(root, PREFIX)
+    nb = json.load(open(path))
+    if APP_FILES:
+        line = app_hashes(root, APP_FILES)
+        if '--release' in sys.argv:
+            if refresh_app_hashes(nb, line):
+                with open(path, 'w') as fh:
+                    json.dump(nb, fh, indent=1, ensure_ascii=False)
+                    fh.write('\n')
+        else:
+            probe = json.loads(json.dumps(nb))
+            if refresh_app_hashes(probe, line):
+                print('WARNING: app files changed since the hashes in the notebook were written; run with --release', file=sys.stderr)
+            nb = probe
+    v = notebook_version(nb)
     if '--release' not in sys.argv:
         print(v)
         sys.exit()
