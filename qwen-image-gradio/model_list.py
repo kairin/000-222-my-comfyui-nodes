@@ -173,7 +173,9 @@ def sync(files: list[dict], ledgers: dict[str, Ledger], download, force: bool = 
                 status = f"download failed: {type(e).__name__}"
             if status.startswith("ok"):
                 break
-            if os.path.isfile(f["local_path"]) and attempt == 1:  # delete exactly this bad copy, then download once more
+            # A COMPLETE download that failed its check is deleted and fetched once more. After a download error the file is
+            # kept: hf keeps its unfinished part in <repo>/.cache/huggingface/, and the next attempt resumes from it.
+            if status in ("WRONG SIZE", "HASH MISMATCH") and os.path.isfile(f["local_path"]) and attempt == 1:
                 os.remove(f["local_path"])
                 log(f"     !! {status}; deleted this copy, downloading once more")
         ledger.save()
@@ -213,12 +215,17 @@ def is_single_file_vae(target: dict, f: dict) -> bool:
     return target["kind"] == "file" and f["component"] == "vae" and f["path"].endswith(".safetensors")
 
 
+def uv_python(interpreter: str) -> list[str]:
+    """The command prefix that runs Python through uv (AGENTS.md: no unwrapped python), in the given interpreter's venv."""
+    return ["uv", "run", "--python", interpreter, "--no-project", "python"]
+
+
 def venv_convert(interpreter: str, script: str):
     """convert(src, config, out) -> (returncode, output): runs the converter (tools/convert_comfy_vae.py) in
-    `interpreter`. The notebook passes its venv, which has diffusers; Colab's own Python may not have the VAE class."""
+    `interpreter`, through uv. The notebook passes its venv, which has diffusers; Colab's own Python may not have it."""
 
     def convert(src: str, config: str, out: str) -> tuple[int, str]:
-        r = subprocess.run([interpreter, script, "--input", src, "--config", config, "--output", out],
+        r = subprocess.run([*uv_python(interpreter), script, "--input", src, "--config", config, "--output", out],
                            capture_output=True, text=True, check=False)
         return r.returncode, (r.stdout + r.stderr).strip()
 
@@ -235,7 +242,7 @@ def venv_strict_check(interpreter: str):
     )
 
     def check(folder: str) -> dict:
-        r = subprocess.run([interpreter, "-c", code, folder], capture_output=True, text=True, check=False)
+        r = subprocess.run([*uv_python(interpreter), "-c", code, folder], capture_output=True, text=True, check=False)
         line = next((x for x in r.stdout.splitlines() if x.startswith("STRICT ")), None)
         if r.returncode != 0 or line is None:
             raise ValueError(f"the strict load check could not run: {(r.stdout + r.stderr).strip()[-300:]}")
@@ -244,56 +251,78 @@ def venv_strict_check(interpreter: str):
     return check
 
 
-def convert_single_file_vaes(placed: list[tuple[dict, list[dict]]], base_vae_config: str, convert, check,
-                             log=print) -> dict[str, str]:
-    """Make a diffusers VAE folder for each listed single-file VAE and return {label: folder}.
+def _vae_jobs(placed: list[tuple[dict, list[dict]]], base_vae_config: str, converter_sha256: str) -> list[tuple]:
+    """[(label, file, folder, wanted record, reusable)] for each listed single-file VAE.
 
-    These are EXTRA choices for the app (to compare with the original VAE). assemble() and the default VAE do not change.
-    The folder is <root>/<repo name>/vae_diffusers/<file stem>/ (on Drive for the default DRIVE_COMPONENTS), with
-    config.json, diffusion_pytorch_model.safetensors and converted.json. converted.json records the input key, sha256
-    and size (sync() already verified the input against Hugging Face) and the output size. A folder whose record still
-    matches is reused: nothing is converted or hashed again (the same trust rule as the ledger). A new folder is kept
-    only after a strict load (0 missing, 0 unexpected, 0 mismatched keys); a folder that fails is deleted.
-    convert and check: see venv_convert and venv_strict_check.
-    """
-    found: dict[str, str] = {}
+    The record names everything the converted folder depends on: the input (key, sha256, size; sync() verified it against
+    Hugging Face), the converter (sha256 of the script) and the base VAE config it copies (sha256). A folder is reusable
+    only if its converted.json still matches and its weights still have the recorded size."""
+    config_sha256 = sha256_of(base_vae_config) if os.path.isfile(base_vae_config) else ""
+    jobs = []
     for target, files in placed:
         for f in files:
             if not is_single_file_vae(target, f):
                 continue
             stem = os.path.splitext(os.path.basename(f["path"]))[0]
-            label = f"{stem} ({target['name']})"
             out = os.path.join(f["local_path"][: -len(f["path"])], "vae_diffusers", stem)
-            stamp_path = os.path.join(out, "converted.json")
-            weights = os.path.join(out, "diffusion_pytorch_model.safetensors")
-            want = {"input": f["key"], "input_sha256": f["sha256"], "input_size": f["size"]}
+            want = {"input": f["key"], "input_sha256": f["sha256"], "input_size": f["size"],
+                    "converter_sha256": converter_sha256, "config_sha256": config_sha256}
             try:
-                with open(stamp_path) as fh:
+                with open(os.path.join(out, "converted.json")) as fh:
                     stamp = json.load(fh)
             except (OSError, ValueError):
                 stamp = {}
-            if ({k: stamp.get(k) for k in want} == want and os.path.isfile(weights)
-                    and os.path.getsize(weights) == stamp.get("output_size")):
-                log(f"  VAE {label}: converted before, reused")
-            else:
-                log(f"  VAE {label}: converting ...")
-                tmp = out + ".tmp"
-                shutil.rmtree(out, ignore_errors=True)
-                shutil.rmtree(tmp, ignore_errors=True)
+            weights = os.path.join(out, "diffusion_pytorch_model.safetensors")
+            reusable = ({k: stamp.get(k) for k in want} == want and os.path.isfile(weights)
+                        and os.path.getsize(weights) == stamp.get("output_size"))
+            jobs.append((f"{stem} ({target['name']})", f, out, want, reusable))
+    return jobs
+
+
+def vae_conversions_needed(placed: list[tuple[dict, list[dict]]], base_vae_config: str,
+                           converter_sha256: str = "") -> list[str]:
+    """Keys of the listed single-file VAEs that convert_single_file_vaes would convert (and so write about 0.7 GB each).
+    Empty when every one is reused: then nothing is written."""
+    return [f["key"] for _, f, _, _, reusable in _vae_jobs(placed, base_vae_config, converter_sha256) if not reusable]
+
+
+def convert_single_file_vaes(placed: list[tuple[dict, list[dict]]], base_vae_config: str, convert, check,
+                             log=print, converter_sha256: str = "") -> dict[str, str]:
+    """Make a diffusers VAE folder for each listed single-file VAE and return {label: folder}.
+
+    These are EXTRA choices for the app (to compare with the original VAE). assemble() and the default VAE do not change.
+    The folder is <root>/<repo name>/vae_diffusers/<file stem>/ (on Drive for the default DRIVE_COMPONENTS), with
+    config.json, diffusion_pytorch_model.safetensors and converted.json (see _vae_jobs for what it records). A folder
+    whose record still matches is reused: nothing is converted or hashed again (the same trust rule as the ledger).
+    A new conversion is written to <folder>.tmp and replaces the old folder only after a strict load (0 missing,
+    0 unexpected, 0 mismatched keys). Whatever fails (the converter, the check, or the check itself raising), the .tmp
+    folder is removed and the old folder is left as it was. convert and check: see venv_convert and venv_strict_check.
+    """
+    found: dict[str, str] = {}
+    for label, f, out, want, reusable in _vae_jobs(placed, base_vae_config, converter_sha256):
+        if reusable:
+            log(f"  VAE {label}: converted before, reused")
+        else:
+            log(f"  VAE {label}: converting ...")
+            tmp = out + ".tmp"
+            shutil.rmtree(tmp, ignore_errors=True)
+            try:
                 code, text = convert(f["local_path"], base_vae_config, tmp)
                 if code != 0:
-                    shutil.rmtree(tmp, ignore_errors=True)
                     raise ValueError(f"cannot convert {f['key']}: {text[-300:]}")
                 info = check(tmp)
                 if any(info.get(k) for k in ("missing_keys", "unexpected_keys", "mismatched_keys")):
-                    shutil.rmtree(tmp, ignore_errors=True)
                     raise ValueError(f"the converted {f['key']} does not load strictly: {info}")
+                shutil.rmtree(out, ignore_errors=True)  # the old folder goes only now, after the new one passed
                 os.replace(tmp, out)
-                want.update(output_size=os.path.getsize(weights), strict_load=info)
-                with open(stamp_path, "w") as fh:
-                    json.dump(want, fh, indent=1)
-                log(f"  VAE {label}: converted, strict load OK")
-            found[label] = out
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)  # nothing half-made stays on Drive
+            weights = os.path.join(out, "diffusion_pytorch_model.safetensors")
+            want.update(output_size=os.path.getsize(weights), strict_load=info)
+            with open(os.path.join(out, "converted.json"), "w") as fh:
+                json.dump(want, fh, indent=1)
+            log(f"  VAE {label}: converted, strict load OK")
+        found[label] = out
     return found
 
 

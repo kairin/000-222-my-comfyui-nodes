@@ -1,6 +1,7 @@
 """Model list: URL parsing, placement, the verified ledger (skip what is already verified) and assembling the pipeline."""
 import hashlib
 import os
+from pathlib import Path
 
 import pytest
 
@@ -175,6 +176,47 @@ def test_a_file_that_stays_wrong_fails_and_is_not_recorded(roots):
     leds = ledgers(drive, local)
     r = ml.sync(placed, leds, always_wrong, log=lambda *_: None)
     assert r[0]["status"] == "HASH MISMATCH" and placed[0]["key"] not in leds[local].data
+
+
+def test_a_failed_download_keeps_the_partial_file_for_resume(roots):
+    drive, local = roots
+    data = b"p" * 100
+    sibs = [sib("transformer/w.safetensors", data)]
+    seen = []
+
+    def drop_then_resume(f):
+        os.makedirs(os.path.dirname(f["local_path"]), exist_ok=True)
+        if not seen:
+            seen.append(None)
+            with open(f["local_path"], "wb") as fh:
+                fh.write(data[:50])
+            raise ConnectionError("network dropped halfway")
+        seen.append(Path(f["local_path"]).read_bytes() if os.path.exists(f["local_path"]) else None)
+        with open(f["local_path"], "wb") as fh:
+            fh.write(data)
+
+    placed = ml.place(ml.parse("https://huggingface.co/a/b"), clean(sibs), drive, local, ("vae",))
+    r = ml.sync(placed, ledgers(drive, local), drop_then_resume, log=lambda *_: None)
+    assert seen == [None, data[:50]]
+    assert r[0]["status"] == "ok"
+
+
+def test_a_wrong_size_download_is_deleted_and_fetched_once_more(roots):
+    drive, local = roots
+    data = b"q" * 100
+    sibs = [sib("transformer/w.safetensors", data)]
+    seen = []
+
+    def short_then_full(f):
+        os.makedirs(os.path.dirname(f["local_path"]), exist_ok=True)
+        seen.append(os.path.exists(f["local_path"]))
+        with open(f["local_path"], "wb") as fh:
+            fh.write(data[:50] if len(seen) == 1 else data)
+
+    placed = ml.place(ml.parse("https://huggingface.co/a/b"), clean(sibs), drive, local, ("vae",))
+    r = ml.sync(placed, ledgers(drive, local), short_then_full, log=lambda *_: None)
+    assert seen == [False, False]
+    assert r[0]["status"] == "ok"
 
 
 def test_small_non_lfs_file_passes_on_size_alone(roots):
