@@ -133,4 +133,3 @@ def test_gradio_writes_to_drive_only_after_drive_room():
     s8 = cell(GRADIO, "#@title 8)")
     assert s8.index("drive_room(nd)") < s8.index("ml.sync(")
     assert re.search(r"drive_room\(\d[^)]*\) if ml\.vae_conversions_needed\(", s8)
-

@@ -222,8 +222,8 @@ def test_a_session_logs_every_cell_and_every_error_and_copies_to_drive(tmp_path,
     starts = [ln for ln in lines if ln.startswith("=== CELL START ")]
     ends = [ln for ln in lines if ln.startswith("=== CELL END ")]
     assert len(starts) == len(ends) == 18
-    assert re.fullmatch(r"=== CELL START \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC \| #@title 0\) Check this notebook is the GitHub version ===",
-                        starts[0])
+    assert re.fullmatch(r"=== CELL START \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC \| #@title 0\) Check this notebook is the GitHub version "
+                        r"\(run this first\) ===", starts[0])
     assert re.search(r"\| #@title \d\) Mount Google Drive ===$", starts[1])
     assert re.fullmatch(r"=== CELL END .* UTC \| ok \| \d+\.\d s ===", ends[0])
     # every printed line once, also after step 0 ran again
@@ -349,3 +349,6 @@ def test_the_app_step_logs_the_apps_errors_its_exit_code_and_gpu_lines(tmp_path,
     assert "app stopped, exit code 3" in lines
     assert sum(ln.startswith("--- GPU 0 ") and ln.endswith(": 1234 / 40960 MiB used, 7 % busy") for ln in lines) >= 3
     assert "app stopped, exit code 3" in r.stdout                    # still in the cell output too
+    # the app stopped by itself with an error, so the step fails (an error in the log, not a quiet "done")
+    assert "SystemExit: FAILED: the app stopped by itself with exit code 3." in log
+    assert re.search(r"=== CELL END .* \| ERROR SystemExit: FAILED: the app stopped by itself with exit code 3\.", log)
