@@ -11,9 +11,12 @@ import datetime, hashlib, json, sys
 
 
 def notebook_version(nb):
+    # also ignores the one setting line of step 0 (GITHUB_REF), so pinning a commit does not change the version
     h = hashlib.sha256()
     for c in nb['cells']:
-        h.update((c['cell_type'] + '\n' + ''.join(c['source']) + '\n\0').encode())
+        src = c['source'].splitlines(True) if isinstance(c['source'], str) else c['source']
+        text = ''.join(l for l in src if not l.startswith('GITHUB_REF ='))
+        h.update((c['cell_type'] + '\n' + text + '\n\0').encode())
     return h.hexdigest()[:12]
 
 
