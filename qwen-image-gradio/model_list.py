@@ -17,6 +17,8 @@ Rules that follow the LoRA downloader:
 Where a file goes: pipeline components named in DRIVE_COMPONENTS (default: vae) go to Drive, everything else goes to the
 Colab disk, whatever its size. Later lines override earlier lines for a component. A folder or repo that provides a
 component is used only if that folder has a .json config (a diffusers folder); anything else is kept but not used.
+One exception: a single-file VAE (vae/*.safetensors, ComfyUI style) is converted once into a diffusers folder next to
+it and offered in the app as an extra VAE choice, to compare with the original. The original stays the default.
 """
 from __future__ import annotations
 
@@ -25,13 +27,17 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
 
 COMPONENTS = ("transformer", "text_encoder", "vae", "processor", "scheduler")  # folders of the pipeline the app loads
 DEFAULT_LIST = """# Qwen-Image-2.1 model list: one Hugging Face URL per line, # = comment.
 # The first line is the full pipeline. Later lines override a component (a folder URL such as .../tree/main/text_encoder).
 # Files that are not a pipeline component are downloaded and kept, but the app does not use them.
+# Exception: a single-file VAE is converted and offered as an extra VAE choice in the app (the original stays the default).
 https://huggingface.co/Qwen/Qwen-Image-2.1
+# Remove the # on the next line to compare the community bf16 VAE with the original:
+# https://huggingface.co/KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors
 """
 
 _URL = re.compile(r"https?://huggingface\.co/([^/]+/[^/?#]+)(?:/(?:blob|resolve|tree)/[^/]+/?(.*?))?/?(?:[?#].*)?$")
@@ -200,6 +206,95 @@ def space_needed(files: list[dict], ledgers: dict[str, Ledger], force: bool = Fa
             have = os.path.getsize(f["local_path"]) if os.path.isfile(f["local_path"]) else 0
             need[f["root"]] = need.get(f["root"], 0) + max(f["size"] - have, 0)
     return need
+
+
+def is_single_file_vae(target: dict, f: dict) -> bool:
+    """A listed file URL under vae/ that is one .safetensors file (ComfyUI style), not a diffusers vae folder."""
+    return target["kind"] == "file" and f["component"] == "vae" and f["path"].endswith(".safetensors")
+
+
+def venv_convert(interpreter: str, script: str):
+    """convert(src, config, out) -> (returncode, output): runs the converter (tools/convert_comfy_vae.py) in
+    `interpreter`. The notebook passes its venv, which has diffusers; Colab's own Python may not have the VAE class."""
+
+    def convert(src: str, config: str, out: str) -> tuple[int, str]:
+        r = subprocess.run([interpreter, script, "--input", src, "--config", config, "--output", out],
+                           capture_output=True, text=True, check=False)
+        return r.returncode, (r.stdout + r.stderr).strip()
+
+    return convert
+
+
+def venv_strict_check(interpreter: str):
+    """check(folder) -> {missing_keys: n, unexpected_keys: n, mismatched_keys: n, error_msgs: n}, from a strict load
+    of the folder into AutoencoderKLQwenImage21, run in `interpreter` (the notebook's venv)."""
+    code = (
+        "import json, sys; from diffusers import AutoencoderKLQwenImage21 as M; "
+        "_, i = M.from_pretrained(sys.argv[1], output_loading_info=True, low_cpu_mem_usage=True); "
+        "print('STRICT ' + json.dumps({k: len(v) for k, v in i.items()}))"
+    )
+
+    def check(folder: str) -> dict:
+        r = subprocess.run([interpreter, "-c", code, folder], capture_output=True, text=True, check=False)
+        line = next((x for x in r.stdout.splitlines() if x.startswith("STRICT ")), None)
+        if r.returncode != 0 or line is None:
+            raise ValueError(f"the strict load check could not run: {(r.stdout + r.stderr).strip()[-300:]}")
+        return json.loads(line[len("STRICT "):])
+
+    return check
+
+
+def convert_single_file_vaes(placed: list[tuple[dict, list[dict]]], base_vae_config: str, convert, check,
+                             log=print) -> dict[str, str]:
+    """Make a diffusers VAE folder for each listed single-file VAE and return {label: folder}.
+
+    These are EXTRA choices for the app (to compare with the original VAE). assemble() and the default VAE do not change.
+    The folder is <root>/<repo name>/vae_diffusers/<file stem>/ (on Drive for the default DRIVE_COMPONENTS), with
+    config.json, diffusion_pytorch_model.safetensors and converted.json. converted.json records the input key, sha256
+    and size (sync() already verified the input against Hugging Face) and the output size. A folder whose record still
+    matches is reused: nothing is converted or hashed again (the same trust rule as the ledger). A new folder is kept
+    only after a strict load (0 missing, 0 unexpected, 0 mismatched keys); a folder that fails is deleted.
+    convert and check: see venv_convert and venv_strict_check.
+    """
+    found: dict[str, str] = {}
+    for target, files in placed:
+        for f in files:
+            if not is_single_file_vae(target, f):
+                continue
+            stem = os.path.splitext(os.path.basename(f["path"]))[0]
+            label = f"{stem} ({target['name']})"
+            out = os.path.join(f["local_path"][: -len(f["path"])], "vae_diffusers", stem)
+            stamp_path = os.path.join(out, "converted.json")
+            weights = os.path.join(out, "diffusion_pytorch_model.safetensors")
+            want = {"input": f["key"], "input_sha256": f["sha256"], "input_size": f["size"]}
+            try:
+                with open(stamp_path) as fh:
+                    stamp = json.load(fh)
+            except (OSError, ValueError):
+                stamp = {}
+            if ({k: stamp.get(k) for k in want} == want and os.path.isfile(weights)
+                    and os.path.getsize(weights) == stamp.get("output_size")):
+                log(f"  VAE {label}: converted before, reused")
+            else:
+                log(f"  VAE {label}: converting ...")
+                tmp = out + ".tmp"
+                shutil.rmtree(out, ignore_errors=True)
+                shutil.rmtree(tmp, ignore_errors=True)
+                code, text = convert(f["local_path"], base_vae_config, tmp)
+                if code != 0:
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    raise ValueError(f"cannot convert {f['key']}: {text[-300:]}")
+                info = check(tmp)
+                if any(info.get(k) for k in ("missing_keys", "unexpected_keys", "mismatched_keys")):
+                    shutil.rmtree(tmp, ignore_errors=True)
+                    raise ValueError(f"the converted {f['key']} does not load strictly: {info}")
+                os.replace(tmp, out)
+                want.update(output_size=os.path.getsize(weights), strict_load=info)
+                with open(stamp_path, "w") as fh:
+                    json.dump(want, fh, indent=1)
+                log(f"  VAE {label}: converted, strict load OK")
+            found[label] = out
+    return found
 
 
 def assemble(pipeline_dir: str, targets: list[tuple[dict, list[dict]]]) -> dict[str, str]:
