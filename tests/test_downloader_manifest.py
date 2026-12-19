@@ -1,6 +1,6 @@
-"""The LoRA downloader's step 6 manifest rule, run from the released notebook cell itself (so text and test cannot drift).
+"""The LoRA downloader's step 7 manifest rule, run from the released notebook cell itself (so text and test cannot drift).
 
-A .safetensors file goes in lora_manifest.json when its own step-5 record says ok, or, when it has no record this run,
+A .safetensors file goes in lora_manifest.json when its own step-6 record says ok, or, when it has no record this run,
 when the ledger vouches for it. One failed file must not remove the verified files of the same URL from the app.
 """
 import json
@@ -50,7 +50,7 @@ def test_a_failed_record_wins_over_the_ledger():
 
 
 def test_a_skipped_url_counts_through_the_ledger_and_a_fully_failed_one_adds_nothing():
-    skipped = item("o/A", ["a.safetensors"])                      # all in the ledger: step 5 skips it, no records
+    skipped = item("o/A", ["a.safetensors"])                      # all in the ledger: step 6 skips it, no records
     failed = item("o/B", ["b.safetensors"], status="download failed (exit 1)")
     assert run([skipped, failed], vouched={("o/A", "a.safetensors")}) == [("o/A", "a.safetensors")]
 
