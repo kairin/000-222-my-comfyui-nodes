@@ -1,11 +1,8 @@
-"""Drive free space and the Gradio venv's torch, checked on the released notebooks themselves (text and test cannot drift).
+"""Drive free space, checked on the released notebooks themselves (text and test cannot drift).
 
-1. On Colab, the free space of /content/drive (shutil.disk_usage, df) is the Colab machine's own disk, not the user's
-   Drive. Both notebooks read the real free space from the Drive API (about.get storageQuota) instead, and ask for
-   access only when a run writes to Drive.
-2. uv does not count packages that the venv sees only through system site-packages as installed (uv issue #4466), so a
-   package that requires torch makes it download a second torch. Gradio step 6 installs the torch users without their
-   dependencies and leaves torch to Colab.
+On Colab, the free space of /content/drive (shutil.disk_usage, df) is the Colab machine's own disk, not the user's
+Drive. Both notebooks read the real free space from the Drive API (about.get storageQuota) instead, and ask for
+access only when a run writes to Drive. (The Gradio packages, step 6, are tested in test_notebook_uv_env.py.)
 """
 import ast
 import json
@@ -37,7 +34,7 @@ def cell(nb: dict, title: str) -> str:
 
 GRADIO = notebook("LATEST_GRADIO_NOTEBOOK.txt")
 DOWNLOADER = notebook("LATEST_NOTEBOOK.txt")
-SETTINGS = {"gradio": (GRADIO, "#@title 7)"), "downloader": (DOWNLOADER, "#@title 2)")}
+SETTINGS = {"gradio": (GRADIO, "#@title 7)"), "downloader": (DOWNLOADER, "#@title 3)")}
 HELPER_NAMES = ("MIN_FREE_GB", "CHECK_DRIVE_SPACE", "drive_space", "drive_room")
 
 
@@ -136,26 +133,3 @@ def test_gradio_writes_to_drive_only_after_drive_room():
     s8 = cell(GRADIO, "#@title 8)")
     assert s8.index("drive_room(nd)") < s8.index("ml.sync(")
     assert re.search(r"drive_room\(\d[^)]*\) if ml\.vae_conversions_needed\(", s8)
-
-
-def install_lines(src: str) -> list[str]:
-    """The cell's `!uv pip install` commands, continuation lines joined."""
-    return [m.replace("\\\n", " ") for m in re.findall(r"!uv pip install(?:[^\n]*\\\n)*[^\n]*", src)]
-
-
-def test_step6_leaves_torch_to_colab():
-    s6 = cell(GRADIO, "#@title 6) Install the packages")
-    assert "--python {sys.executable} --system-site-packages" in s6
-    lines = install_lines(s6)
-    main = [l for l in lines if "torch torchvision" not in l]
-    fallback = [l for l in lines if "torch torchvision" in l]
-    assert len(main) == 2 and len(fallback) == 1
-    assert not any(re.search(r"\btorch(vision)?\b", l) for l in main)
-    deps = [l for l in main if "--no-deps" not in l]
-    no_deps = [l for l in main if "--no-deps" in l]
-    assert len(deps) == len(no_deps) == 1
-    assert re.search(r"\baccelerate\b", no_deps[0]) and re.search(r"\bpeft\b", no_deps[0])
-    assert not re.search(r"\b(accelerate|peft)\b", deps[0])
-    # the fallback runs only when torch is not importable in the venv, and the cell stops if the pipeline does not load
-    assert re.search(r"if subprocess\.run\(\[[^\n]*'import torch, torchvision'\][^\n]*\)\.returncode:\n[^\n]*\n *!uv pip install[^\n]*torch torchvision", s6)
-    assert "from diffusers import QwenImage21Pipeline" in s6 and "if r.returncode: raise SystemExit(" in s6
