@@ -37,7 +37,7 @@ def cell(nb: dict, title: str) -> str:
 
 GRADIO = notebook("LATEST_GRADIO_NOTEBOOK.txt")
 DOWNLOADER = notebook("LATEST_NOTEBOOK.txt")
-SETTINGS = {"gradio": (GRADIO, "#@title 7)"), "downloader": (DOWNLOADER, "#@title 2)")}
+SETTINGS = {"gradio": (GRADIO, "#@title 7)"), "downloader": (DOWNLOADER, "#@title 3)")}
 HELPER_NAMES = ("MIN_FREE_GB", "CHECK_DRIVE_SPACE", "drive_space", "drive_room")
 
 
