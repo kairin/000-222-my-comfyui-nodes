@@ -8,10 +8,14 @@ import qwen_lora
 
 
 def make_loras(tmp_path, entries):
-    """entries: [(repo, file)] -> creates the files and a manifest; returns (glob, manifest path)."""
+    """entries: [(repo, file)] -> creates the files and a manifest; returns (glob, manifest path).
+
+    Same layout as the downloader notebook: each repo goes to <LORA_DIR>/<repo name>/,
+    where <repo name> is the part of the repo id after the last '/'.
+    """
     manifest = []
     for repo, file in entries:
-        d = tmp_path / repo.replace("/", "__")
+        d = tmp_path / repo.split("/")[-1]
         d.mkdir(exist_ok=True)
         (d / file).write_bytes(b"")
         manifest.append({"file": file, "repo": repo, "path_in_repo": file})
@@ -24,6 +28,55 @@ def test_discover_carries_the_repo_from_the_manifest(tmp_path):
     g, m = make_loras(tmp_path, [("o/a", "x.safetensors"), ("o/b", "y.safetensors")])
     found = qwen_lora.discover([g], m)
     assert {n: i.repo for n, i in found.items()} == {"x": "o/a", "y": "o/b"}
+
+
+def test_same_path_in_two_repos_gives_two_rows_each_with_its_own_file(tmp_path):
+    """Bug 1: two repos ship the same path_in_repo. Each entry needs its own row and file."""
+    f = "pytorch_lora_weights.safetensors"
+    g, m = make_loras(tmp_path, [("owner/RepoA", f), ("owner/RepoB", f)])
+    found = qwen_lora.discover([g], m)
+    assert {n: (i.repo, i.path) for n, i in found.items()} == {
+        "RepoA/pytorch_lora_weights": ("owner/RepoA", str(tmp_path / "RepoA" / f)),
+        "RepoB/pytorch_lora_weights": ("owner/RepoB", str(tmp_path / "RepoB" / f)),
+    }
+    assert all(n == i.name for n, i in found.items())
+
+
+def test_file_not_in_manifest_with_a_longer_name_does_not_replace_the_entry(tmp_path):
+    """Bug 2: RepoD/old_style.safetensors (not in the manifest) ends with 'style.safetensors'."""
+    g, m = make_loras(tmp_path, [("owner/RepoC", "style.safetensors")])
+    (tmp_path / "RepoD").mkdir()
+    (tmp_path / "RepoD" / "old_style.safetensors").write_bytes(b"")
+    found = qwen_lora.discover([g], m)
+    assert {n: (i.repo, i.path) for n, i in found.items()} == {
+        "style": ("owner/RepoC", str(tmp_path / "RepoC" / "style.safetensors")),
+    }
+
+
+def test_entry_without_repo_needs_a_folder_boundary(tmp_path):
+    """An entry with no repo matches '/<path_in_repo>' only, never a longer file name."""
+    (tmp_path / "R").mkdir()
+    (tmp_path / "R" / "old_style.safetensors").write_bytes(b"")
+    m = tmp_path / "lora_manifest.json"
+    m.write_text(json.dumps([{"file": "style.safetensors", "path_in_repo": "style.safetensors"}]))
+    g = str(tmp_path / "**" / "*.safetensors")
+    assert qwen_lora.discover([g], str(m)) == {}
+    (tmp_path / "R" / "style.safetensors").write_bytes(b"")
+    found = qwen_lora.discover([g], str(m))
+    assert {n: (i.repo, i.path) for n, i in found.items()} == {"style": ("", str(tmp_path / "R" / "style.safetensors"))}
+
+
+def test_same_stem_in_one_repo_still_gives_unique_rows(tmp_path):
+    """Two entries of one repo share a stem (v1/x, v2/x): names must stay unique."""
+    for v in ("v1", "v2"):
+        (tmp_path / "R" / v).mkdir(parents=True)
+        (tmp_path / "R" / v / "x.safetensors").write_bytes(b"")
+    m = tmp_path / "lora_manifest.json"
+    m.write_text(json.dumps([{"file": "x.safetensors", "repo": "o/R", "path_in_repo": f"{v}/x.safetensors"}
+                             for v in ("v1", "v2")]))
+    found = qwen_lora.discover([str(tmp_path / "**" / "*.safetensors")], str(m))
+    assert sorted(i.path for i in found.values()) == [str(tmp_path / "R" / v / "x.safetensors") for v in ("v1", "v2")]
+    assert len(found) == 2 and all(n == i.name for n, i in found.items())
 
 
 def test_discover_without_manifest_has_no_repo(tmp_path):

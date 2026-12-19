@@ -109,6 +109,71 @@ def test_a_converter_refusal_stops_the_run_and_keeps_nothing(tmp_path):
     assert not list(tmp_path.glob("drive/**/vae_diffusers/*"))
 
 
+def test_a_raising_strict_check_leaves_no_tmp_and_keeps_the_old_folder(tmp_path):
+    """diffusers RAISES on a shape mismatch (it does not count it), so the realistic failure is a check that raises."""
+    placed, cfg = _placed(tmp_path)
+    conv = FakeConvert()
+    folder = ml.convert_single_file_vaes(placed, cfg, conv, lambda d: GOOD, log=quiet)[LABEL]
+    placed[1][1][0]["sha256"] = "b" * 64  # a new input forces a new conversion
+
+    def broken_check(folder):
+        raise ValueError("the strict load check could not run: Cannot load ... expected shape")
+
+    with pytest.raises(ValueError, match="could not run"):
+        ml.convert_single_file_vaes(placed, cfg, conv, broken_check, log=quiet)
+    assert not list(tmp_path.glob("drive/**/vae_diffusers/*.tmp")), "no half-made folder may stay on Drive"
+    assert Path(folder, "diffusion_pytorch_model.safetensors").read_bytes() == b"converted", \
+        "the old folder stays until a new one has passed"
+
+
+def test_conversions_needed_is_empty_when_everything_is_reused(tmp_path):
+    placed, cfg = _placed(tmp_path)
+    key = placed[1][1][0]["key"]
+    assert ml.vae_conversions_needed(placed, cfg, "c" * 64) == [key]
+    ml.convert_single_file_vaes(placed, cfg, FakeConvert(), lambda d: GOOD, log=quiet, converter_sha256="c" * 64)
+    assert ml.vae_conversions_needed(placed, cfg, "c" * 64) == [], "a reuse run writes nothing, so it needs no free space"
+    assert ml.vae_conversions_needed(placed[:1], cfg, "c" * 64) == []
+
+
+def test_a_new_converter_or_base_config_converts_again(tmp_path):
+    placed, cfg = _placed(tmp_path)
+    conv = FakeConvert()
+    ml.convert_single_file_vaes(placed, cfg, conv, lambda d: GOOD, log=quiet, converter_sha256="c" * 64)
+    ml.convert_single_file_vaes(placed, cfg, conv, lambda d: GOOD, log=quiet, converter_sha256="c" * 64)
+    assert len(conv.calls) == 1
+    ml.convert_single_file_vaes(placed, cfg, conv, lambda d: GOOD, log=quiet, converter_sha256="d" * 64)
+    assert len(conv.calls) == 2, "a fixed converter must convert again"
+    Path(cfg).write_text('{"changed": 1}')
+    ml.convert_single_file_vaes(placed, cfg, conv, lambda d: GOOD, log=quiet, converter_sha256="d" * 64)
+    assert len(conv.calls) == 3, "a new base VAE config must convert again"
+
+
+def test_a_single_file_target_never_becomes_the_default_vae_even_with_a_config(tmp_path):
+    """assemble() must skip file targets as such, not only because a single file has no .json beside it."""
+    placed, _ = _placed(tmp_path)
+    vae_t, files = placed[1]
+    cfg_file = dict(files[0], path="vae/config.json",
+                    key=files[0]["key"].replace("small_vae_bf16.safetensors", "config.json"),
+                    local_path=files[0]["local_path"].replace("small_vae_bf16.safetensors", "config.json"))
+    Path(cfg_file["local_path"]).write_text("{}")
+    placed[1] = (vae_t, files + [cfg_file])
+    chosen = ml.assemble(str(tmp_path / "pipeline"), placed)
+    assert chosen["vae"].endswith(os.path.join("Qwen-Image-2.1", "vae"))
+
+
+def test_the_subprocesses_run_through_uv(monkeypatch):
+    seen = []
+
+    class Done:
+        returncode, stdout, stderr = 0, "STRICT " + json.dumps(GOOD), ""
+
+    monkeypatch.setattr(ml.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or Done())
+    ml.venv_convert("/v/bin/python", "conv.py")("in", "cfg", "out")
+    ml.venv_strict_check("/v/bin/python")("folder")
+    assert len(seen) == 2
+    assert all(cmd[:6] == ["uv", "run", "--python", "/v/bin/python", "--no-project", "python"] for cmd in seen)
+
+
 def test_nothing_to_do_without_a_single_file_vae(tmp_path):
     placed, cfg = _placed(tmp_path)
     conv = FakeConvert()
