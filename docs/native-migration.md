@@ -6,6 +6,166 @@ migrate a copy of a saved workflow to native ComfyUI nodes.
 All user commands are subcommands of `comfygo workflow`. The test installation
 rules are in [development](development.md#test-installation).
 
+## NAT-01 replacement order
+
+The owner's goal is to minimize third-party dependencies while preserving
+workflow behavior. Apply this order to each function of a third-party node.
+
+1. Use a built-in ComfyUI node when it covers the function.
+2. Try a graph of built-in nodes when no single node covers it.
+3. Keep every part that built-ins can handle in the graph. Identify the
+   precise behavior still missing and document which combinations fell short.
+4. Implement a project-owned node only for that demonstrated gap. If the
+   evidence is incomplete, record the open question before proposing code.
+
+### Plan by shared capability
+
+Group requests by the behavior workflows need before assigning file edits.
+Use these groups to find opportunities for reuse. Split a group when the
+inputs, outputs or required behavior differ.
+
+| Capability | What to compare across workflows |
+|---|---|
+| Detection and bounding boxes | Target classes, confidence thresholds, coordinates and empty results |
+| Segmentation and masking | Prompt inputs, mask polarity, edges and multiple subjects |
+| Face, hand and region detailing | Region selection, processing order and overlap |
+| Cropping, processing and stitching | Padding, resizing, placement and preservation outside the mask |
+| Depth and pose estimation | Depth range and polarity, or keypoint layout and missing joints |
+| Model loading and conditioning | Weight formats, encoder compatibility and conditioning outputs |
+
+For each proposed replacement, list the consuming workflows and trace which
+paths execute. Assign one owner to the shared graph. Compare it with the
+original on representative inputs before adapting it to other workflows.
+Check each consumer's wiring and output separately. A shared test covers
+only the behavior and runtime it exercised. If the graph changes, revisit
+only consumers and results that depend on the changed behavior.
+
+### LOCAL-01 local model selection
+
+Plan model selection once per shared loader and verify each consumer.
+Inspect the actual prompt, including subgraphs, LoRA tags, encoders, VAEs,
+detectors, upscalers and any loader that chooses weights dynamically.
+
+1. Search the machine's local model folders first. Prefer the direct,
+   loader-visible relative path. Use a registered local alias if necessary.
+   Check each link and backing mount before opening files. A local-looking
+   path can point to network storage.
+2. Verify the intended weights using available identifiers, trusted hashes
+   or provenance. Check architecture, format, quantization and loader inputs.
+   Matching filenames or model families alone do not prove equivalence.
+3. In a migration candidate, select the verified local path explicitly.
+   Searching local roots first cannot fix a saved name beginning with
+   `NAS/` when the local file has a different relative path.
+4. If no match is verified, document the missing component and compatible
+   alternatives for review before considering nonlocal storage or downloads.
+   Treat a change of weights as a separate decision and recheck its consumers.
+
+MSI32GB runs ComfyUI with local storage only. Stop before submission if a
+required model resolves to network storage or remains unresolved. Record the
+selected local paths and check the final prompt again after any changes.
+Keep unrelated local-only tests moving.
+
+For each MSI32GB release, keep NAS search roots out of the active model
+configuration and the LoRA Manager cache. Check local folders for indirect
+links to network storage. Keep the storage sidebar, Seedream catalog and
+Spark folder picker local. Isolate the service from the NAS mount while
+leaving the mount available to other applications.
+
+Check the running service's mount view, GPU, model choices, folder pickers
+and registered node types after a restart. Verify replacement weights by
+hash or by tracing an alias to the same local file. Check the saved graph,
+including subgraphs and tags, and report unresolved references separately
+from execution results. A graph may contain an unused model choice.
+
+### Judge responsibilities
+
+- **Impact** lists the affected workflows, required behavior and third-party
+  classes and packs before and after the proposed change.
+- **Dependencies** identifies shared built-in graphs, prerequisite changes
+  and which test results need refreshing.
+- **Independent challenge** checks alternatives and asks for evidence that
+  a smaller custom implementation cannot cover the gap.
+- **Decomposition** separates built-in graph work, any justified project
+  code and equivalence tests into tasks with owners and dependencies.
+
+The coordinator includes this guidance in every review packet. The independent
+workflow reviewer reports execution, behavior equivalence and dependency
+reduction separately. Cite the tested graph, alternatives tried, observed
+outputs and any remaining external dependencies. Count a pack as removed
+only when no required node still depends on it.
+
+For example, switching the model in Impact Pack's SAMLoader can pass a run
+while removing zero third-party classes. Record the model upgrade separately
+and leave the dependency open. A cached or bypassed path cannot establish
+that its replacement works. Apply the existing verification rules below.
+
+## Visual test SOP
+
+### Stage-specific pass criteria
+
+State what each stage can demonstrate before asking for a rating. Report
+execution, fresh computation and visual agreement separately. A later
+stage's goal belongs in its own test.
+
+For Q07 (Qwen 2.1 depth), a saved render confirms execution. A cached map
+does not verify a fresh depth estimate. Show the source, map and render
+together. Score placement Yes when the head and shoulders occupy comparable
+positions, scale and angle in front of the background, allowing for aspect
+ratio. Score No for a clear shift, turn or crop that changes that layout.
+Use Unsure for borderline changes and Can't assess for missing evidence.
+Facial identity and exact reproduction are outside this stage. A matched
+layout alone cannot establish that depth caused the match. That requires
+a controlled comparison with depth disabled.
+
+### Review procedure
+
+This procedure applies to every authorized workflow test, including baselines,
+probes, retries and regressions. The coordinator includes it in each assignment.
+Keep LOCAL-01 and all test holds in force. Saving evidence grants no permission
+to run additional workflows or enable external services.
+
+1. **Plan the evidence.** The judge lists the test question, expected visual
+   change, features that must stay unchanged, and every image-producing node,
+   output slot, branch and batch. Include source images and references.
+2. **Capture each step.** On a test copy, attach built-in Save Image nodes to
+   every image output, including intermediate previews, crops, masks converted
+   to images, pose and depth maps, segmentation, detail passes, composites and
+   finals. Save every frame. Preserve original data alongside visualizations.
+   Label decoded latent previews and other derived views. Reuse compatible
+   local decoders only. Do not change the production graph, seeds or inputs.
+   Collect temporary previews immediately, including on failure or cancellation.
+3. **Name and preserve.** Use a fresh local run folder under
+   `~/Pictures/ComfyUI-Tests/`. Keep images together in a flat folder.
+   Use `test-workflow-purpose-run-step-node-slot-role-frame.png`, for example
+   `Q24-Krea-depth-control-r02-s03-n107-o0-depth-map-0001.png`.
+   Zero-pad steps and frames. Never overwrite earlier runs. Keep images,
+   private prompts and runtime metadata outside Git and off NAS.
+4. **Reconcile.** The runner checks that files decode and match the planned
+   outputs. Record filenames, source paths, node IDs, frame counts and what
+   each step demonstrates in the run index. Mark cached results, skipped
+   branches, missing previews and errors explicitly. Retain partial evidence.
+   Do not claim complete coverage when a step is missing or silently rerun it.
+5. **Review and deliver.** Judges compare references, intermediates and finals.
+   Report execution, visual quality and evidence coverage separately. Explain
+   what changed, what stayed intact and any defects. The coordinator copies
+   the complete set to the user's local review folder, opens it directly with
+   `RUST_FEH_START_FOLDER="$absolute_image_folder" rust-feh` and verifies the
+   loaded folder, image count and first selection. Give the user a short guide
+   to the filenames and findings. No ComfyUI navigation should be required.
+6. **Collect the owner's review.** Open a local HTML page with one visible
+   pass criterion beside each image, relevant references and full-size zoom.
+   Keep prior verdicts out of the question. Offer Yes, No, Unsure and Can't
+   assess, optional notes, draft recovery and a final JSON download. Keep
+   unanswered items distinct from failures. Use stable image IDs and hashes
+   so a later batch can be added without resetting answers.
+7. **Ingest and reconcile.** Match the downloaded answers to the run, image
+   IDs, hashes and criteria. Reject mismatches and duplicate IDs. Report
+   counts and send failures and uncertainties to the judges for review.
+   Preserve owner feedback separately from automatic results. Only remove
+   temporary review copies after successful ingestion and verification of
+   the retained record. Preserve source outputs and the sole copy of any
+   feedback.
+
 ## Replacement status
 
 Each entry in `docs/native-migration-record.json` has one `status` value.
