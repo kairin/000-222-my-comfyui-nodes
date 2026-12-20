@@ -1022,7 +1022,9 @@ def _prune_planner_only(api: dict[str, Any]) -> dict[str, Any]:
     return {nid: api[nid] for nid in api if nid in visited}
 
 
-def _resolve_painted_area_id(api: dict[str, Any], edit_area_id: str, zero_id: str) -> str:
+def _resolve_painted_area_id(
+    api: dict[str, Any], edit_area_id: str, zero_id: str
+) -> str:
     edit_src = api[edit_area_id].get("inputs", {}).get("source")
     if isinstance(edit_src, list) and len(edit_src) == 2 and edit_src[0] in api:
         anat_area_node = api[edit_src[0]]
@@ -1046,7 +1048,11 @@ def _resolve_painted_area_id(api: dict[str, Any], edit_area_id: str, zero_id: st
         for nid, node in api.items():
             if node.get("class_type") == "ComfySwitchNode":
                 on_true = node.get("inputs", {}).get("on_true")
-                if isinstance(on_true, list) and len(on_true) == 2 and on_true[0] == rs_painted:
+                if (
+                    isinstance(on_true, list)
+                    and len(on_true) == 2
+                    and on_true[0] == rs_painted
+                ):
                     return nid
     return zero_id
 
@@ -1230,7 +1236,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.api_out is None:
             print("--planner-only requires --api-out PATH.", file=sys.stderr)
             return 2
-        if args.probe is not None or args.with_check_outputs or args.measure is not None:
+        if (
+            args.probe is not None
+            or args.with_check_outputs
+            or args.measure is not None
+        ):
             print(
                 "--planner-only cannot be combined with --probe, --with-check-outputs, or --measure.",
                 file=sys.stderr,
