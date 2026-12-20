@@ -88,9 +88,9 @@ def test_steps_8_and_9_run_through_the_command_from_step_6():
     assert "\nUV_APP = [*UVX, '--torch-backend', TORCH_BACKEND, '--python', sys.executable, '--with-requirements', REQS, 'python']\n" in s6
     assert "ml.uv_convert(UV_APP, CONVERTER)" in s8 and "ml.uv_strict_check(UV_APP)" in s8
     assert "proc = subprocess.Popen([*UV_APP, 'app.py']," in s9
-    # a download-only run stops before the app starts
-    stop = s9.index("if globals().get('DOWNLOAD_ONLY'): raise SystemExit(")
-    assert stop < s9.index("subprocess.Popen(")
+    # a download-only run stops before the app starts, and before it reads MODEL_DIR (step 8 does not set it then)
+    stop = s9.index("if globals().get('DOWNLOAD_ONLY'):")
+    assert stop < s9.index("MODEL_DIR") and stop < s9.index("subprocess.Popen(")
 
 
 def test_the_app_requirements_are_the_local_project_dependencies_unpinned():
