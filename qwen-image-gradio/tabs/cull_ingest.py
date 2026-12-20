@@ -16,7 +16,7 @@ from datetime import datetime
 import gradio as gr
 from PIL import Image, ImageOps
 
-from tabs.common import path_of
+from tabs.common import local_folders_allowed, path_of
 
 HEIF = ""   # the HEIC/HEIF opener in use ("pi-heif" / "pillow-heif"), or "" if none is installed
 for _module, _name in (("pi_heif", "pi-heif"), ("pillow_heif", "pillow-heif")):
@@ -41,9 +41,8 @@ _ISO, _FOCAL, _FNUMBER, _EXPOSURE = 34855, 37386, 33437, 33434
 
 
 def folder_allowed() -> bool:
-    """A local folder path is offered only where the app is not public: not on a Hugging Face Space (SPACE_ID) and
-    not with HOSTED=1. On a Space a folder box would read the server's disk; uploads are the only input there."""
-    return not os.environ.get("SPACE_ID") and os.environ.get("HOSTED") != "1"
+    """Shared servers accept photo uploads only."""
+    return local_folders_allowed()
 
 
 def list_folder(folder: str) -> list[str]:

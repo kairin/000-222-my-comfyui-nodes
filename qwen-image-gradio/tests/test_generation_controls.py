@@ -6,7 +6,7 @@ import pytest
 from PIL import Image
 
 import app
-from tabs import generation, ideogram
+from tabs import cull_ingest, generation, ideogram
 
 
 def test_sizes():
@@ -113,9 +113,13 @@ def test_private_home_browser_and_public_boundary(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("GRADIO_SERVER_NAME", "127.0.0.1")
     monkeypatch.setenv("QWEN_SHARE", "0")
+    monkeypatch.delenv("SPACE_ID", raising=False)
+    monkeypatch.delenv("HOSTED", raising=False)
     monkeypatch.delenv("COLAB_RELEASE_TAG", raising=False)
     pictures = home / "Pictures" / "My project"
     assert generation.output_dir(root, str(pictures)) == pictures
+    (pictures / "example.jpg").touch()
+    assert cull_ingest.collect([], str(pictures)) == ([str(pictures / "example.jpg")], "folder")
     assert generation.folder_choices(home) == ["Pictures"]
     with pytest.raises(gr.Error):
         generation.allowed_folder(root, str(home / ".config"))
@@ -123,6 +127,24 @@ def test_private_home_browser_and_public_boundary(tmp_path, monkeypatch):
     with pytest.raises(gr.Error):
         generation.allowed_folder(root, str(pictures))
     assert generation.output_dir(root, "project") == root / "project"
+
+
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [("QWEN_SHARE", "1"), ("GRADIO_SERVER_NAME", "0.0.0.0"), ("SPACE_ID", "owner/app"), ("HOSTED", "1")],
+)
+def test_shared_servers_reject_local_folders(tmp_path, monkeypatch, setting, value):
+    for name in ("QWEN_SHARE", "GRADIO_SERVER_NAME", "SPACE_ID", "HOSTED", "COLAB_RELEASE_TAG"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(setting, value)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert not generation.home_enabled()
+    with pytest.raises(gr.Error):
+        generation.allowed_folder(tmp_path / "outputs", str(tmp_path / "Pictures"))
+    assert not cull_ingest.folder_allowed()
+    with pytest.raises(gr.Error, match="upload the photos"):
+        cull_ingest.collect([], str(tmp_path))
+    assert cull_ingest.collect(["photo.jpg"]) == (["photo.jpg"], "upload")
 
 
 def test_frame_preview_tracks_actual_pixel_dimensions():

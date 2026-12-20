@@ -7,6 +7,8 @@ from pathlib import Path
 
 import gradio as gr
 
+from tabs.common import local_folders_allowed
+
 RATIOS = [
     "1:1",
     "4:3",
@@ -131,12 +133,7 @@ def output_root():
 
 
 def home_enabled():
-    return (
-        os.getenv("QWEN_SHARE", "0") != "1"
-        and os.getenv("GRADIO_SERVER_NAME", "127.0.0.1")
-        in ("127.0.0.1", "localhost", "::1")
-        and not os.getenv("COLAB_RELEASE_TAG")
-    )
+    return local_folders_allowed() and not os.getenv("COLAB_RELEASE_TAG")
 
 
 def allowed_folder(root, folder):

@@ -19,6 +19,16 @@ _locks: dict[str, threading.Lock] = {}   # one per repo: a big download does not
 _locks_guard = threading.Lock()
 
 
+def local_folders_allowed() -> bool:
+    """Only a private loopback server may offer access to arbitrary local folders."""
+    return (
+        not os.getenv("SPACE_ID")
+        and os.getenv("HOSTED") != "1"
+        and os.getenv("QWEN_SHARE") != "1"
+        and os.getenv("GRADIO_SERVER_NAME", "127.0.0.1") in ("127.0.0.1", "localhost", "::1")
+    )
+
+
 def _repo_lock(repo_id: str) -> threading.Lock:
     with _locks_guard:
         return _locks.setdefault(repo_id, threading.Lock())
