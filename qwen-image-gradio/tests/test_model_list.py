@@ -293,3 +293,81 @@ def test_assemble_errors_are_clear(roots, tmp_path):
     incomplete = make_target("https://huggingface.co/Qwen/Qwen-Image-2.1", [sib("model_index.json"), sib("vae/config.json")], roots)
     with pytest.raises(ValueError, match="does not provide"):
         ml.assemble(str(tmp_path / "p"), [incomplete])
+
+
+# ---- model variants (Turbo) ------------------------------------------------------------------------------------
+
+TURBO = "https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo"
+
+
+def write_index(target, cls="QwenImage21Pipeline"):
+    for f in target[1]:
+        if f["path"] == "model_index.json":
+            Path(f["local_path"]).write_text(f'{{"_class_name": "{cls}"}}')
+
+
+def standard_pipeline(roots, tmp_path):
+    base = make_target("https://huggingface.co/Qwen/Qwen-Image-2.1", BASE, roots)
+    write_index(base)
+    out = str(tmp_path / "pipeline")
+    ml.assemble(out, [base])
+    return out
+
+
+def turbo_targets(roots):
+    files = {"transformer": [sib("transformer/config.json"), sib("transformer/w-00001-of-00002.safetensors")],
+             "vae": [sib("vae/config.json"), sib("vae/diffusion_pytorch_model.safetensors")],
+             "scheduler": [sib("scheduler/scheduler_config.json")],
+             "processor": [sib("processor/tokenizer.json"), sib("processor/processor_config.json")]}
+    targets = []
+    for t in ml.read_list(ml.TURBO_URLS):
+        sibs = [sib("model_index.json")] if t["kind"] == "file" else files[t["path"]]
+        targets.append(make_target(t["url"], sibs, roots))
+    write_index(targets[-1])
+    return targets
+
+
+def test_turbo_urls_are_the_parts_that_differ_and_not_the_text_encoder():
+    targets = ml.read_list(ml.TURBO_URLS)
+    assert {t["repo"] for t in targets} == {"Qwen/Qwen-Image-2.1-Turbo"}
+    assert sorted(t["path"] for t in targets) == ["model_index.json", "processor", "scheduler", "transformer", "vae"]
+    assert all(t["kind"] == ("file" if t["path"] == "model_index.json" else "folder") for t in targets)
+
+
+def test_variant_dir_is_next_to_the_standard_pipeline():
+    assert ml.variant_dir("/content/models", ml.TURBO_LABEL) == "/content/models/pipeline-turbo"
+    assert ml.variant_dir("/m", "Something Else (x)") == "/m/pipeline-something-else"
+
+
+def test_assemble_variant_takes_the_turbo_parts_and_the_standard_text_encoder(roots, tmp_path):
+    drive, _local = roots
+    standard = standard_pipeline(roots, tmp_path)
+    out = str(tmp_path / "pipeline-turbo")
+    chosen = ml.assemble_variant(out, standard, turbo_targets(roots))
+    real = lambda d, name: os.path.realpath(os.path.join(d, name))
+    assert sorted(os.listdir(out)) == sorted(("model_index.json",) + ml.COMPONENTS)
+    for comp in ("transformer", "vae", "scheduler", "processor"):
+        assert "/Qwen-Image-2.1-Turbo/" + comp in real(out, comp)
+    assert real(out, "vae").startswith(os.path.realpath(drive))              # the Turbo VAE is on Drive, like the standard one
+    assert real(out, "text_encoder") == real(standard, "text_encoder")       # the 17.5 GB text encoder is shared
+    assert "/Qwen-Image-2.1-Turbo/model_index.json" in real(out, "model_index.json")   # Turbo's sigma schedule
+    assert "/Qwen-Image-2.1/transformer" in real(standard, "transformer")    # the standard pipeline is unchanged
+    assert set(chosen) == set(ml.COMPONENTS) | {"model_index.json"}
+
+
+def test_assemble_variant_uses_the_standard_index_and_ignores_parts_without_a_config(roots, tmp_path):
+    standard = standard_pipeline(roots, tmp_path)
+    weights_only = make_target(TURBO + "/tree/main/transformer", [sib("transformer/w.safetensors")], roots)   # no config.json
+    out = str(tmp_path / "pipeline-x")
+    ml.assemble_variant(out, standard, [weights_only])
+    real = lambda d, name: os.path.realpath(os.path.join(d, name))
+    assert real(out, "transformer") == real(standard, "transformer")
+    assert real(out, "model_index.json") == real(standard, "model_index.json")
+
+
+def test_assemble_variant_refuses_another_pipeline(roots, tmp_path):
+    standard = standard_pipeline(roots, tmp_path)
+    other = make_target("https://huggingface.co/x/other/blob/main/model_index.json", [sib("model_index.json")], roots)
+    write_index(other, "FluxPipeline")
+    with pytest.raises(ValueError, match="FluxPipeline"):
+        ml.assemble_variant(str(tmp_path / "p"), standard, [other])
