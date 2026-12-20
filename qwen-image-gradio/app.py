@@ -3,6 +3,8 @@
 Run:  uv run python app.py            (http://127.0.0.1:7860)
 Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_PORT, GRADIO_SERVER_NAME,
       QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
+      QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, such as Qwen-Image-2.1-Turbo, is offered next to
+                            the standard model in QWEN_MODEL_DIR)
 """
 from __future__ import annotations
 
@@ -41,6 +43,11 @@ ORIGINAL = "original"
 EXTRA_VAES: dict[str, str] = json.loads(os.environ.get("QWEN_EXTRA_VAES") or "{}")
 _vaes: dict = {}  # label -> loaded extra VAE
 
+STANDARD = "Qwen-Image-2.1 (standard)"
+# Model variants next to the standard model, e.g. Qwen-Image-2.1-Turbo after model_list.assemble_variant.
+MODEL_VARIANTS: dict[str, str] = json.loads(os.environ.get("QWEN_MODEL_VARIANTS") or "{}")
+_pipe_model: str | None = None  # the model whose pipeline is loaded
+
 
 def catalog() -> dict[str, str]:
     """name -> repo for every LoRA found right now (the app shows one row per entry)."""
@@ -59,19 +66,61 @@ def selected_picks(state: dict, available) -> list[tuple[str, float]]:
     return [(n, float(v[1])) for n, v in state.items() if v[0] and n in available]
 
 
-def get_pipe():
-    global _pipe, _tkeys
-    if _pipe is None:
-        from diffusers import QwenImage21Pipeline
+def model_choices() -> list[str]:
+    return [STANDARD, *MODEL_VARIANTS]
 
-        pipe = QwenImage21Pipeline.from_pretrained(MODEL_DIR, dtype=torch.bfloat16)
-        if OFFLOAD:
-            pipe.enable_model_cpu_offload()
-        else:
-            pipe.to("cuda")
+
+def model_dir(model: str) -> str:
+    return MODEL_VARIANTS.get(model, MODEL_DIR)
+
+
+def _load(path: str):
+    from diffusers import QwenImage21Pipeline
+
+    pipe = QwenImage21Pipeline.from_pretrained(path, dtype=torch.bfloat16)
+    if OFFLOAD:
+        pipe.enable_model_cpu_offload()
+    else:
+        pipe.to("cuda")
+    return pipe
+
+
+def unload_pipe() -> None:
+    """Free the loaded pipeline and its LoRAs (they load again into the next pipeline when used)."""
+    global _pipe, _tkeys, _pipe_model
+    import gc
+
+    if _pipe is not None and hasattr(_pipe, "remove_all_hooks"):
+        _pipe.remove_all_hooks()  # the CPU-offload hooks keep references to the modules
+    _pipe = _tkeys = _pipe_model = None
+    _loaded.clear()
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
+def get_pipe(model: str = STANDARD):
+    """The pipeline of `model`: the standard model, or a variant from MODEL_VARIANTS (an unknown name = the standard).
+
+    One pipeline is in memory at a time: choosing another model frees the current one, then loads the other (a couple
+    of minutes)."""
+    global _pipe, _tkeys, _pipe_model
+    model = model if model in MODEL_VARIANTS else STANDARD
+    if _pipe is not None and _pipe_model != model:
+        unload_pipe()
+    if _pipe is None:
+        pipe = _load(model_dir(model))
         _tkeys = set(pipe.transformer.state_dict().keys())
-        _pipe = pipe
+        _pipe, _pipe_model = pipe, model
     return _pipe
+
+
+def denoise_steps(pipe, steps) -> int:
+    """The steps the pipeline runs: a saved schedule (Turbo's sample_sigmas in model_index.json) fixes them and the
+    Steps setting is not used; otherwise the Steps setting."""
+    config = getattr(pipe, "config", None)
+    sigmas = config.get("sample_sigmas") if hasattr(config, "get") else None
+    return len(sigmas) if sigmas else int(steps)
 
 
 def vae_choices() -> list[str]:
@@ -186,7 +235,7 @@ def apply_loras(pipe, picks: list[tuple[str, float]]) -> str:
 
 
 def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state, vae_choice=ORIGINAL,
-             progress=gr.Progress()):
+             model_choice=STANDARD, progress=gr.Progress()):
     if not prompt or not prompt.strip():
         raise gr.Error("Enter a prompt.")
     picks = selected_picks(lora_state or {}, LORAS)
@@ -199,10 +248,11 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
         raise gr.Error("At most 10 reference images.")
     with _lock:
         t0 = time.time()
-        progress(0, desc="Loading model (first run takes a couple of minutes)...")
-        pipe = get_pipe()
+        model = model_choice if model_choice in MODEL_VARIANTS else STANDARD
+        progress(0, desc=f"Loading {model} (the first run, and each model switch, take a couple of minutes)...")
+        pipe = get_pipe(model)
         lora_note = apply_loras(pipe, picks)
-        steps = int(steps)
+        steps = denoise_steps(pipe, steps)
 
         def on_step(_p, i, _t, kw):
             progress((i + 1) / steps, desc=f"Step {i + 1}/{steps}")
@@ -235,7 +285,7 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
     stamp = time.strftime("%Y%m%d-%H%M%S")
     path = OUT_DIR / f"{stamp}-s{seed}.png"
     img.save(path)
-    meta = dict(prompt=prompt, negative=negative, seed=seed, steps=steps, cfg=cfg,
+    meta = dict(model=model, prompt=prompt, negative=negative, seed=seed, steps=steps, cfg=cfg,
                 size=img.size, mode=img.mode, refs=len(images),
                 loras=picks, vae=vae, seconds=round(dt, 1))
     vae_note = ""
@@ -245,7 +295,9 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
         meta.update(vae_diff_vs_original=diff, original_vae_image=original_path.name)
         vae_note = "\n" + diff_note(vae, diff) + f"\noriginal VAE image: {original_path}"
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
-    status = f"seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}{vae_note}\nsaved: {path}"
+    model_note = f"{model} | {steps} steps | " if MODEL_VARIANTS else ""
+    status = (f"{model_note}seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}{vae_note}"
+              f"\nsaved: {path}")
     return img, status
 
 
@@ -262,8 +314,11 @@ def build():
                     width = gr.Slider(0, 2048, 1024, step=16, label="Width (0 = from reference)")
                     height = gr.Slider(0, 2048, 1024, step=16, label="Height (0 = from reference)")
                 with gr.Row():
-                    steps = gr.Slider(1, 60, 40, step=1, label="Steps (4/8 for turbo LoRAs)")
+                    steps = gr.Slider(1, 60, 40, step=1, label="Steps (standard model: 40; 4/8 for turbo LoRAs)")
                     seed = gr.Number(-1, label="Seed (-1 = random)", precision=0)
+                model_pick = gr.Radio(model_choices(), value=STANDARD, visible=len(MODEL_VARIANTS) > 0,
+                                      label="Model (Turbo runs its own saved 8-step schedule, so the Steps setting is "
+                                            "not used; switching the model reloads it: a couple of minutes)")
                 vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
                                     label="VAE (another VAE decodes the same latents as the original; "
                                           "the status line shows how much the two images differ)")
@@ -312,7 +367,7 @@ def build():
             with gr.Column(scale=1):
                 out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil")
                 status = gr.Textbox(label="Status", lines=5, interactive=False)
-        go.click(generate, [prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick],
+        go.click(generate, [prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick, model_pick],
                  [out, status])
     return demo
 

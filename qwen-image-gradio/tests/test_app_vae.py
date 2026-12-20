@@ -73,7 +73,7 @@ def test_choices_show_extras_after_the_original(monkeypatch):
 def fake_app(tmp_path, monkeypatch):
     pipe = FakePipe()
     extra = {"same": FakeVae(), "shifted": FakeVae(shift=0.1)}
-    monkeypatch.setattr(app, "get_pipe", lambda: pipe)
+    monkeypatch.setattr(app, "get_pipe", lambda *_: pipe)
     monkeypatch.setattr(app, "get_vae", lambda label: extra[label])
     monkeypatch.setattr(app, "EXTRA_VAES", {"same": "/x", "shifted": "/y"})
     monkeypatch.setattr(app, "OUT_DIR", tmp_path)
@@ -120,6 +120,6 @@ def test_an_unknown_choice_falls_back_to_the_original(fake_app):
 def test_the_vae_choice_shows_only_when_there_is_another_vae(monkeypatch, extras, visible):
     monkeypatch.setattr(app, "EXTRA_VAES", extras)
     demo = app.build()
-    radios = [b for b in demo.blocks.values() if b.__class__.__name__ == "Radio"]
+    radios = [b for b in demo.blocks.values() if b.__class__.__name__ == "Radio" and b.label.startswith("VAE")]
     assert len(radios) == 1 and radios[0].visible is visible
     assert [c[0] for c in radios[0].choices] == ["original", *extras]

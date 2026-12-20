@@ -19,6 +19,10 @@ Colab disk, whatever its size. Later lines override earlier lines for a componen
 component is used only if that folder has a .json config (a diffusers folder); anything else is kept but not used.
 One exception: a single-file VAE (vae/*.safetensors, ComfyUI style) is converted once into a diffusers folder next to
 it and offered in the app as an extra VAE choice, to compare with the original. The original stays the default.
+
+Model variants (TURBO_URLS): a variant is NOT a line of the list, so it never overrides the standard model. Its files
+are downloaded and checked with the same rules, and assemble_variant() links them, plus the standard model's other
+parts, into a second pipeline folder that the app offers as a model choice.
 """
 from __future__ import annotations
 
@@ -40,6 +44,21 @@ DEFAULT_LIST = """# Qwen-Image-2.1 model list: one Hugging Face URL per line, # 
 https://huggingface.co/Qwen/Qwen-Image-2.1
 # Remove the # on the next line to compare the community bf16 VAE with the original:
 # https://huggingface.co/KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors
+"""
+
+# Model variants: a second pipeline next to the standard one, offered in the app as a model choice. A variant lists only
+# the parts it changes; assemble_variant() takes every other part from the standard pipeline.
+STANDARD_LABEL = "Qwen-Image-2.1 (standard)"   # https://huggingface.co/Qwen/Qwen-Image-2.1, the first line of the list
+TURBO_LABEL = "Qwen-Image-2.1-Turbo (8 steps)"
+# https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo: the same pipeline with its own transformer weights, VAE, scheduler
+# config (no dynamic shift) and model_index.json, which holds its saved 8-step sigma schedule (the pipeline reads it as
+# sample_sigmas). Its text encoder (one 17.5 GB file) is not downloaded: the variant uses the standard text encoder.
+TURBO_URLS = """# Qwen-Image-2.1-Turbo: the parts that differ from the standard model
+https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/transformer
+https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/vae
+https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/scheduler
+https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/processor
+https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/model_index.json
 """
 
 _URL = re.compile(r"https?://huggingface\.co/([^/]+/[^/?#]+)(?:/(?:blob|resolve|tree)/[^/]+/?(.*?))?/?(?:[?#].*)?$")
@@ -503,9 +522,54 @@ def assemble(pipeline_dir: str, targets: list[tuple[dict, list[dict]]]) -> dict[
     missing = [c for c in COMPONENTS if c not in chosen]
     if missing:
         raise ValueError(f"the list does not provide: {', '.join(missing)}")
+    _link_folder(pipeline_dir, index, chosen)
+    return chosen
+
+
+def _link_folder(pipeline_dir: str, index: str, chosen: dict[str, str]) -> None:
     shutil.rmtree(pipeline_dir, ignore_errors=True)
     os.makedirs(pipeline_dir)
     os.symlink(index, os.path.join(pipeline_dir, "model_index.json"))
     for comp, src in chosen.items():
         os.symlink(src, os.path.join(pipeline_dir, comp))
-    return chosen
+
+
+def _target_of(link: str) -> str:
+    to = os.readlink(link)
+    return to if os.path.isabs(to) else os.path.join(os.path.dirname(link), to)
+
+
+def variant_dir(local_root: str, label: str) -> str:
+    """The folder of a variant's pipeline, next to <local_root>/pipeline: for example <local_root>/pipeline-turbo."""
+    slug = re.sub(r"[^a-z0-9]+", "-", label.lower().split("(")[0]).strip("-")
+    slug = slug.removeprefix("qwen-image-2-1-") or "variant"
+    return os.path.join(local_root, f"pipeline-{slug}")
+
+
+def assemble_variant(pipeline_dir: str, standard_dir: str, targets: list[tuple[dict, list[dict]]]) -> dict[str, str]:
+    """Build the folder of a model variant (such as Turbo) from symlinks, next to the standard one.
+
+    standard_dir is the folder assemble() made. A component comes from the variant when the variant's URLs provide it as
+    a folder with a .json config (a whole folder URL); every other component comes from the standard pipeline (for Turbo:
+    the text encoder). model_index.json comes from the variant when it is listed (Turbo's holds its sigma schedule),
+    else from the standard pipeline. Both must name the same pipeline class. Returns {component: source folder} with
+    the key "model_index.json" for the index file.
+    """
+    chosen = {c: _target_of(os.path.join(standard_dir, c)) for c in COMPONENTS}
+    standard_index = index = _target_of(os.path.join(standard_dir, "model_index.json"))
+    for target, files in targets:
+        by_comp: dict[str, list[dict]] = {}
+        for f in files:
+            if f["component"]:
+                by_comp.setdefault(f["component"], []).append(f)
+            elif f["path"] == "model_index.json":
+                index = f["local_path"]
+        for comp, fs in by_comp.items():
+            if target["kind"] != "file" and any(f["path"].endswith(".json") for f in fs):
+                chosen[comp] = os.path.join(fs[0]["local_path"][: -len(fs[0]["path"])], comp)
+    with open(standard_index) as a, open(index) as b:
+        want, got = json.load(a).get("_class_name"), json.load(b).get("_class_name")
+    if want != got:
+        raise ValueError(f"the variant is a {got}, not a {want} like the standard model: {index}")
+    _link_folder(pipeline_dir, index, chosen)
+    return {**chosen, "model_index.json": index}
