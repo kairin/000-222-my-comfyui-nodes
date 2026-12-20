@@ -774,24 +774,26 @@ def access_settings(env_value) -> dict:
     return g
 
 
-@pytest.mark.parametrize("value, share, bind", [(None, False, "0.0.0.0"), ("frame", False, "0.0.0.0"),
-                                                ("ssh", False, "127.0.0.1"), ("share", True, "0.0.0.0")])
+@pytest.mark.parametrize("value, share, bind", [(None, True, "127.0.0.1"), ("https", True, "127.0.0.1"),
+                                                ("frame", False, "0.0.0.0"), ("ssh", False, "127.0.0.1")])
 def test_access_switch(value, share, bind):
     g = access_settings(value)
-    assert (g["ACCESS"], g["SHARE"], g["BIND"]) == (value or "frame", share, bind)
+    assert (g["ACCESS"], g["SHARE"], g["BIND"]) == (value or "https", share, bind)
 
 
 def test_unknown_access_value_stops():
     with pytest.raises(SystemExit, match="ACCESS must be"):
         access_settings("public")
+    with pytest.raises(SystemExit, match="'share' .a link with no password. was removed"):
+        access_settings("share")
 
 
 def test_the_app_binds_where_access_says_and_never_shares_by_default():
     src = step9_source()
     assert "GRADIO_SERVER_NAME=BIND" in src and "GRADIO_SERVER_NAME='0.0.0.0'" not in src
-    assert "BIND = '127.0.0.1' if ACCESS == 'ssh' else '0.0.0.0'" in src
-    assert "QWEN_SHARE='1' if SHARE else '0'" in src and "SHARE = ACCESS == 'share'" in src
-    assert "os.environ.get('QWEN_ACCESS', 'frame')" in src
+    assert "BIND = '0.0.0.0' if ACCESS == 'frame' else '127.0.0.1'" in src
+    assert "QWEN_SHARE='1' if SHARE else '0'" in src and "SHARE = ACCESS == 'https'" in src
+    assert "os.environ.get('QWEN_ACCESS', 'https')" in src
 
 
 def ready_block() -> ast.Module:
@@ -801,7 +803,7 @@ def ready_block() -> ast.Module:
     return ast.Module([hits[0]], [])
 
 
-@pytest.mark.parametrize("access", ["frame", "ssh", "share"])
+@pytest.mark.parametrize("access", ["frame", "ssh", "https"])
 def test_ready_message_says_where_the_app_is(access, monkeypatch, capsys):
     frames = []
     output = types.ModuleType("google.colab.output")
@@ -812,7 +814,7 @@ def test_ready_message_says_where_the_app_is(access, monkeypatch, capsys):
     google.colab = colab
     for name, mod in {"google": google, "google.colab": colab, "google.colab.output": output}.items():
         monkeypatch.setitem(sys.modules, name, mod)
-    bind = "127.0.0.1" if access == "ssh" else "0.0.0.0"
+    bind = "0.0.0.0" if access == "frame" else "127.0.0.1"
     g = {"os": types.SimpleNamespace(environ={"QWEN_LOCAL_PORT": "7861"}), "ACCESS": access, "BIND": bind, "PORT": 7860,
          "shown": False, "port_open": lambda port: True}
     exec(compile(ready_block(), "step9", "exec"), g)  # noqa: S102 -- the notebook's own text
@@ -825,14 +827,15 @@ def test_ready_message_says_where_the_app_is(access, monkeypatch, capsys):
         assert "http://localhost:7861" in out          # the exact local URL of the tunnel
         m = cl.READY_PORT_RE.search(out)
         assert m and m.groups() == ("127.0.0.1", "7860")  # the launcher reads the port from this line
-    if access == "share":
-        assert "ANYONE with that link" in out
+    if access == "https":
+        assert "The https link comes next" in out
 
 
-def test_intro_puts_the_ssh_launcher_first_and_names_files_that_exist():
+def test_intro_puts_the_https_link_first_then_the_ssh_launcher_and_names_files_that_exist():
     intro = cl.cell_source(NB["cells"][0])
     access = intro[intro.index("**Access (only you):**"):]
-    assert access.index("colab_ssh_launch.py") < access.index("`ACCESS = 'frame'`") < access.index("`ACCESS = 'share'`")
+    assert access.index("`ACCESS = 'https'`") < access.index("colab_ssh_launch.py") < access.index("`ACCESS = 'frame'`")
+    assert "`ACCESS = 'share'`" not in access and "QWEN_APP_PASSWORD" in access and "its own browser tab" in access
     assert "`ACCESS = 'ssh'`" in access and "http://0.0.0.0:7860" in access and "inside the Colab machine" in access
     for rel in ("qwen-image-gradio/tools/colab_ssh_launch.py", "qwen-image-gradio/docs/ssh-access.md"):
         assert rel in intro and (ROOT / rel).is_file()
