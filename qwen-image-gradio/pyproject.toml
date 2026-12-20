@@ -14,6 +14,18 @@ dependencies = [
   "sentencepiece",
   "pillow",
   "gradio>=5",
+  "ultralytics",   # the YOLO26 tab (AGPL-3.0)
+  "scikit-learn",  # the photo culling tab (grouping)
+  "onnxruntime",   # the face age tab (an ONNX model)
+  "opencv-python<5",   # 5.x dropped the Haar face detector (face age tab); ultralytics allows >=4.6
+  "timm",          # SAM 3 · Ultra (Ultralytics' SAM 3)
+  "clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40",   # SAM 3 · Ultra tokenizer
+  "protobuf",      # the SigLIP tokenizer (culling tab)
+  "onnx",          # YOLO26 export to ONNX (train tab)
+  "onnxslim",
+  "plotly",        # the culling tab's map and heatmap
+  "umap-learn",    # the culling tab's map (t-SNE without it)
+  "pi-heif",       # HEIC photos (culling tab)
 ]
 
 [dependency-groups]

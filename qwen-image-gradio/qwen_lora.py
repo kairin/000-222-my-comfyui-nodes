@@ -25,6 +25,8 @@ class LoraInfo:
     name: str  # unique adapter name (file stem)
     path: str
     repo: str = ""  # Hugging Face repo it came from (from the manifest); "" if unknown
+    remote: str = ""
+    size: int = 0
 
 
 def discover(patterns: list[str] | None = None, manifest: str | None = None) -> dict[str, LoraInfo]:

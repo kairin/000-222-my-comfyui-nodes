@@ -7,6 +7,10 @@ Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_P
       QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
       QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, a [label] variant of the notebook's model list, is
                             offered next to the standard model in QWEN_MODEL_DIR)
+      LAB_SMALL_MODELS_DIR  (where the tool tabs keep small model files, e.g. a Drive folder; see tabs/README.md)
+
+The other tabs are the Vision Lab tools in tabs/ (one module per tab: Ideogram 4.6, YOLO26 ...), all in the lab's own
+design (ui_style.py, DESIGN.md). One big image model is in memory at a time: Qwen-Image or Ideogram (tabs.gpu).
 """
 from __future__ import annotations
 
@@ -14,7 +18,6 @@ import json
 import math
 import os
 import random
-import threading
 import time
 from pathlib import Path
 
@@ -23,6 +26,11 @@ import torch
 from PIL import Image
 
 import qwen_lora
+import ui_style as ui
+from tabs import gpu as lab_gpu
+from tabs import drive_loras, generation as gen, inference_timing, live_console, lora_inputs
+from tabs import layout
+from tabs.common import save_png
 
 _local = os.path.expanduser("~/Apps/Qwen-Image-2.1")
 # Local clone if present, else the Hugging Face repo id (e.g. on Colab).
@@ -34,11 +42,28 @@ OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "out
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 WARN_ACTIVE = 4  # stacking more LoRAs than this often degrades the image
 
-_lock = threading.Lock()  # one generation at a time; pipeline is not thread-safe
+_lock = lab_gpu.HEAVY_LOCK  # one generation at a time (shared with Ideogram); the pipeline is not thread-safe
+HEAVY_NAME = "Qwen-Image"
 _pipe = None
 _loaded: dict[str, dict] = {}  # adapter name -> load report
 _tkeys: set[str] | None = None
-LORAS = qwen_lora.discover()
+
+
+def discover_loras():
+    if drive_loras.enabled():
+        return drive_loras.discover()
+    return qwen_lora.discover(), ""
+
+
+LORAS, LORA_SOURCE = discover_loras()
+
+
+def lora_summary():
+    if not LORA_SOURCE:
+        return f"{len(LORAS)} found"
+    count = sum(drive_loras.cached(info) for info in LORAS.values())
+    return f"{LORA_SOURCE} · {len(LORAS)} listed · {count} cached · selected files download on Generate"
+
 
 ORIGINAL = "original"
 # Extra VAEs to compare with the original, e.g. the community bf16 VAE after model_list.convert_single_file_vaes.
@@ -50,6 +75,26 @@ STANDARD = "Standard model"   # the same label as model_list.STANDARD_LABEL
 MODEL_VARIANTS: dict[str, str] = json.loads(os.environ.get("QWEN_MODEL_VARIANTS") or "{}")
 _pipe_model: str | None = None  # the model whose pipeline is loaded
 
+STOCK_ENCODER = "Stock"
+DEFAULT_TEXT_ENCODERS: dict[str, tuple[str | None, str]] = {
+    STOCK_ENCODER: (None, "Qwen-Image-2.1's built-in Qwen3-VL-8B-Instruct text encoder."),
+    "NSFW Vision v3 (GitMylo)": (
+        "GitMylo/nsfwvision-qwen3-vl-8b-v3-safetensors",
+        "Full fine-tune of an abliterated Qwen3-VL-8B-Instruct (~17.5 GB, changes most layers including vision). "
+        "Uses a local copy if configured, otherwise the Hugging Face cache.",
+    ),
+}
+EXTRA_TEXT_ENCODERS: dict[str, str] = json.loads(os.environ.get("QWEN_TEXT_ENCODERS") or "{}")
+TEXT_ENCODERS: dict[str, tuple[str | None, str]] = {
+    **DEFAULT_TEXT_ENCODERS,
+    **{label: (source, f"Custom text encoder: {source}") for label, source in EXTRA_TEXT_ENCODERS.items()},
+}
+_ENCODER_FP_KEYS = [f"language_model.layers.{i}.mlp.down_proj.weight" for i in (5, 15, 20, 28)] + [
+    "language_model.layers.10.self_attn.o_proj.weight", "visual.blocks.10.attn.proj.weight"]
+_ENCODER_FP_STRIDE = 997
+_prepared_encoders: dict[tuple[str, str], tuple[list[str], torch.Tensor]] = {}
+_active_encoder: str = STOCK_ENCODER
+
 
 def catalog() -> dict[str, str]:
     """name -> repo for every LoRA found right now (the app shows one row per entry)."""
@@ -58,8 +103,13 @@ def catalog() -> dict[str, str]:
 
 def rescan() -> dict[str, str]:
     """Look for LoRAs again (Drive, manifest) without restarting the app."""
-    global LORAS
-    LORAS = qwen_lora.discover()
+    global LORAS, LORA_SOURCE
+    live_console.log("▶ Refresh LoRA catalog")
+    rows, source = discover_loras()
+    with _lock:
+        LORAS, LORA_SOURCE = rows, source
+    outcome = "✓ Refreshed" if source in ("", "Google Drive") else "⚠ Refresh failed"
+    live_console.log(f"{outcome} · {lora_summary()}")
     return catalog()
 
 
@@ -87,14 +137,96 @@ def _load(path: str):
     return pipe
 
 
+def text_encoder_choices() -> list[str]:
+    return list(TEXT_ENCODERS)
+
+
+def text_encoder_note(name: str) -> str:
+    return TEXT_ENCODERS.get(name, TEXT_ENCODERS[STOCK_ENCODER])[1]
+
+
+def _te_key(name: str) -> str:
+    return name.removeprefix("model.")
+
+
+def _encoder_fingerprint(files: list[str]) -> torch.Tensor:
+    from safetensors import safe_open
+
+    found = {}
+    for f in files:
+        with safe_open(f, framework="pt") as fh:
+            for k in fh.keys():
+                tk = _te_key(k)
+                if tk in _ENCODER_FP_KEYS:
+                    found[tk] = fh.get_tensor(k).reshape(-1)[::_ENCODER_FP_STRIDE].clone()
+    missing = [k for k in _ENCODER_FP_KEYS if k not in found]
+    if missing:
+        raise gr.Error(f"Not a Qwen3-VL-8B-Instruct checkpoint: missing {missing[0]}")
+    return torch.cat([found[k] for k in _ENCODER_FP_KEYS])
+
+
+def prepare_text_encoder(name: str, model_source: str) -> tuple[list[str], torch.Tensor]:
+    import glob
+
+    from huggingface_hub import snapshot_download
+
+    if name not in TEXT_ENCODERS:
+        raise gr.Error(f"Unknown text encoder {name!r}.")
+    cache_key = (name, model_source if name == STOCK_ENCODER else TEXT_ENCODERS[name][0] or "")
+    if cache_key not in _prepared_encoders:
+        source = TEXT_ENCODERS[name][0]
+        if source is None:
+            root = (os.path.join(model_source, "text_encoder") if os.path.isdir(model_source) else
+                    os.path.join(snapshot_download(model_source, allow_patterns=["text_encoder/*"]), "text_encoder"))
+        else:
+            expanded = os.path.expanduser(source)
+            root = expanded if os.path.isdir(expanded) else snapshot_download(
+                source, allow_patterns=["*.safetensors", "*.json"])
+        files = sorted(glob.glob(os.path.join(root, "*.safetensors")))
+        if not files:
+            raise gr.Error(f"{name}: no .safetensors files in {source or root}")
+        _prepared_encoders[cache_key] = (files, _encoder_fingerprint(files))
+    return _prepared_encoders[cache_key]
+
+
+@torch.no_grad()
+def apply_text_encoder(pipe, name: str, model_source: str) -> float:
+    """Swap pipe.text_encoder weights in place when switching away from or back to Stock. Returns copy seconds."""
+    global _active_encoder
+    from safetensors import safe_open
+
+    name = name if name in TEXT_ENCODERS else STOCK_ENCODER
+    if name == STOCK_ENCODER and _active_encoder == STOCK_ENCODER:
+        return 0.0
+    files, fingerprint = prepare_text_encoder(name, model_source)
+    params = {_te_key(n): p for n, p in pipe.text_encoder.named_parameters()}
+    now = torch.cat([params[k].reshape(-1)[::_ENCODER_FP_STRIDE] for k in _ENCODER_FP_KEYS]).cpu()
+    if torch.equal(now, fingerprint):
+        _active_encoder = name
+        return 0.0
+    t0 = time.perf_counter()
+    for f in files:
+        with safe_open(f, framework="pt") as fh:
+            for k in fh.keys():
+                tk = _te_key(k)
+                if tk.startswith("lm_head") or tk not in params:
+                    continue
+                params[tk].copy_(fh.get_tensor(k))
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+    _active_encoder = name
+    return time.perf_counter() - t0
+
+
 def unload_pipe() -> None:
     """Free the loaded pipeline and its LoRAs (they load again into the next pipeline when used)."""
-    global _pipe, _tkeys, _pipe_model
+    global _pipe, _tkeys, _pipe_model, _active_encoder
     import gc
 
     if _pipe is not None and hasattr(_pipe, "remove_all_hooks"):
         _pipe.remove_all_hooks()  # the CPU-offload hooks keep references to the modules
     _pipe = _tkeys = _pipe_model = None
+    _active_encoder = STOCK_ENCODER
     _loaded.clear()
     gc.collect()
     if torch.cuda.is_available():
@@ -111,6 +243,7 @@ def get_pipe(model: str = STANDARD):
     if _pipe is not None and _pipe_model != model:
         unload_pipe()
     if _pipe is None:
+        lab_gpu.claim_heavy(HEAVY_NAME, unload_pipe)   # frees Ideogram (or another big model) first
         pipe = _load(model_dir(model))
         _tkeys = set(pipe.transformer.state_dict().keys())
         _pipe, _pipe_model = pipe, model
@@ -203,8 +336,13 @@ def _adapter(name: str) -> str:
 
 
 def ensure_lora(pipe, name: str) -> dict:
+    info = LORAS[name]
+    if name in _loaded and _loaded[name].get("source_path") != info.path:
+        pipe.delete_adapters([_adapter(name)])
+        del _loaded[name]
     if name not in _loaded:
-        sd, report = qwen_lora.load_converted(LORAS[name].path, _tkeys)
+        sd, report = qwen_lora.load_converted(drive_loras.local_path(info), _tkeys)
+        report["source_path"] = info.path
         pipe.load_lora_weights(sd, adapter_name=_adapter(name))
         _loaded[name] = report
     return _loaded[name]
@@ -237,10 +375,10 @@ def apply_loras(pipe, picks: list[tuple[str, float]]) -> str:
 
 
 def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state, vae_choice=ORIGINAL,
-             model_choice=STANDARD, progress=gr.Progress()):
+             model_choice=STANDARD, second=None, mask=None, left=0, top=0, right=0, bottom=0, editor=None,
+             text_encoder=STOCK_ENCODER, progress=gr.Progress(), *, target=None):
     if not prompt or not prompt.strip():
         raise gr.Error("Enter a prompt.")
-    picks = selected_picks(lora_state or {}, LORAS)
     seed = int(seed)
     if seed < 0:
         seed = random.randrange(2**31)
@@ -249,14 +387,37 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
     if len(images) > 10:
         raise gr.Error("At most 10 reference images.")
     with _lock:
-        t0 = time.time()
+        picks = selected_picks(lora_state or {}, LORAS)
+        mode = lora_inputs.profile(picks, LORAS)
+        images, prompt = lora_inputs.prepare(mode, images, prompt, second, mask, (left, top, right, bottom), editor)
+        if len(images) > 10:
+            raise gr.Error("At most 10 reference images including additional inputs.")
+        timing = inference_timing.Timing()
         model = model_choice if model_choice in MODEL_VARIANTS else STANDARD
         progress(0, desc=f"Loading {model} (the first run, and each model switch, take a couple of minutes)...")
-        pipe = get_pipe(model)
-        lora_note = apply_loras(pipe, picks)
+        source = model_dir(model)
+        origin = live_console.model_source(source)
+        live_console.log(f"{origin} · BF16 · {'CPU offload' if OFFLOAD else 'CUDA'}")
+        reused = _pipe is not None and _pipe_model == model
+        with timing.stage("Model reuse" if reused else "Model loading"):
+            pipe = get_pipe(model)
+        runtime = inference_timing.runtime_info(pipe)
+        live_console.log(f"Attention · Auto · PyTorch Flash SDP built: {runtime['flash_sdp_built']}, "
+                         f"enabled: {runtime['flash_sdp_enabled']} · kernel not traced")
+        live_console.log(f"Compiled transformer: {runtime['compiled_transformer']}")
+        live_console.log(f"Pipeline ready · {len(picks)} LoRAs")
+        encoder_name = text_encoder if text_encoder in TEXT_ENCODERS else STOCK_ENCODER
+        with timing.stage("Text encoder"):
+            te_copy = apply_text_encoder(pipe, encoder_name, source)
+        if te_copy:
+            live_console.log(f"Text encoder · switched to {encoder_name} in {te_copy:.1f}s")
+        with timing.stage("LoRA setup"):
+            lora_note = apply_loras(pipe, picks)
         steps = denoise_steps(pipe, steps)
 
         def on_step(_p, i, _t, kw):
+            timing.step(i + 1, steps)
+            live_console.log(f"Sampling · step {i + 1}/{steps}")
             progress((i + 1) / steps, desc=f"Step {i + 1}/{steps}")
             return kw
 
@@ -269,27 +430,34 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
             kwargs["negative_prompt"] = negative
         if images:
             kwargs["image"] = images if len(images) > 1 else images[0]
-            if int(width) > 0 and int(height) > 0:
+            if mode == "outpaint":
+                kwargs["output_resolution"] = round(math.sqrt(images[0].width * images[0].height))
+            elif int(width) > 0 and int(height) > 0:
                 kwargs["width"], kwargs["height"] = int(width), int(height)
         else:
             kwargs["width"], kwargs["height"] = int(width), int(height)
         vae = vae_choice if vae_choice in EXTRA_VAES else ORIGINAL
         original_img, diff = None, None
         if vae == ORIGINAL:
-            img = pipe(**kwargs).images[0]
+            with timing.observe(pipe):
+                img = pipe(**kwargs).images[0]
         else:  # one denoising run; both VAEs decode the same latents, so any difference comes from the VAE alone
-            with capture_decode(pipe.vae) as cap:
+            with capture_decode(pipe.vae) as cap, timing.observe(pipe):
                 original_img = pipe(**kwargs).images[0]
+            live_console.log("Decoding with alternate VAE")
             progress(1, desc=f"Decoding with VAE {vae}...")
-            img = decode_with(pipe, get_vae(vae), cap.z)
+            with timing.stage("Alternate VAE load and decode"):
+                img = decode_with(pipe, get_vae(vae), cap.z)
             diff = image_diff(img, original_img)
-        dt = time.time() - t0
+        timings = timing.finish()
+        dt = timings["Generation total"]
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    path = OUT_DIR / f"{stamp}-s{seed}.png"
+    path = (target or OUT_DIR) / f"{stamp}-{time.time_ns()}-s{seed}.png"
     img.save(path)
-    meta = dict(model=model, prompt=prompt, negative=negative, seed=seed, steps=steps, cfg=cfg,
+    meta = dict(model=model, text_encoder=encoder_name, prompt=prompt, negative=negative, seed=seed, steps=steps, cfg=cfg,
                 size=img.size, mode=img.mode, refs=len(images),
-                loras=picks, vae=vae, seconds=round(dt, 1))
+                loras=picks, vae=vae, seconds=round(dt, 1), timings_seconds=timings,
+                runtime=dict(runtime, model_reused=reused, cpu_offload=OFFLOAD, dtype="bfloat16"))
     vae_note = ""
     if original_img is not None:
         original_path = path.with_name(f"{path.stem}-original-vae.png")
@@ -298,80 +466,186 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
         vae_note = "\n" + diff_note(vae, diff) + f"\noriginal VAE image: {original_path}"
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
     model_note = f"{model} | {steps} steps | " if MODEL_VARIANTS else ""
-    status = (f"{model_note}seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}{vae_note}"
+    te_note = f"TE: {encoder_name} | " if encoder_name != STOCK_ENCODER else ""
+    status = (f"{model_note}{te_note}seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}{vae_note}"
               f"\nsaved: {path}")
+    status += "\n" + " | ".join(f"{name} {value:.2f}s" for name, value in timings.items() if name != "Generation total")
+    if target is not None:
+        return (str(path) if path.is_relative_to(Path.cwd()) else save_png(img, "qwen_")), status
     return img, status
 
 
+def qwen_batch(count, folder, prompt, negative, refs, width, height, steps, cfg, seed, lora_state, vae_choice,
+               model_choice, second, mask, left, top, right, bottom, editor, text_encoder=STOCK_ENCODER,
+               progress=gr.Progress()):
+    if (width == 0) != (height == 0) or (not width and not refs):
+        raise gr.Error("Enter both dimensions, or set both to zero with a reference image.")
+    if width % 32 or height % 32:
+        raise gr.Error("Width and height must be multiples of 32.")
+    target = gen.output_dir(OUT_DIR, folder)
+    results = []
+    for index, current in enumerate(gen.seeds(count, seed, seed < 0, 2**31 - 1), 1):
+        live_console.log(f"Image {index}/{count} · seed {current}")
+
+        def image_progress(fraction, desc, position=index):
+            progress((position - 1 + fraction) / count, desc=f"Image {position}/{count} · {desc}")
+
+        path, status = generate(prompt, negative, refs, width, height, steps, cfg, current,
+                                lora_state, vae_choice, model_choice, second, mask, left, top, right, bottom,
+                                editor, text_encoder, progress=image_progress, target=target)
+        results.append((path, f"Seed {current}"))
+        yield path, f"{index}/{count} · {status}", gr.update(value=list(results), visible=count > 1)
+
+
+# ---- the tool tabs ----
+# Each module in tabs/ is one tab (contract: tabs/README.md), placed in a group (an outer tab; tabs/layout.py). A
+# module that cannot be imported is left out, with the reason in the log, so one broken tool does not take the app
+# down.
+GROUPS = [
+    ("g-make", "Generate", ["tabs.ideogram"]),   # the Qwen-Image tab comes first (built in build())
+    ("g-find", "Detect & segment", ["tabs.yolo26", "tabs.sam3_ultra", "tabs.sam3_concept", "tabs.sam3_multiclass",
+                                    "tabs.relate_anything"]),
+    ("g-sort", "Sort & check", ["tabs.dino_similarity", "tabs.dino_fewshot", "tabs.photo_cull", "tabs.face_age",
+                                "tabs.nsfw_check"]),
+    ("g-data", "Dataset & train", ["tabs.dataset", "tabs.yolo_train"]),
+]
+TOOL_MODULES = [name for _, _, names in GROUPS for name in names]
+TOOL_GROUPS = layout.load(GROUPS)
+TOOLS = layout.tools(TOOL_GROUPS)
+QWEN_TAB = ("qwen", "Qwen-Image 2.1")
+QWEN_DETAILS = """
+Text-to-image, or add reference images (up to 10) to edit them. **The model loads on the first generation** (a couple of
+minutes) and frees Ideogram if it was loaded; each model switch reloads. LoRAs found on Drive are listed below; turn one
+on and set its strength. Each image is saved with a .json record of its settings (the status box shows where).
+"""
+
+
+def send_targets(exclude: str = "") -> list[tuple[str, str]]:
+    """The tabs that take one image, as (tab_id, label), for a "Send this image to" row."""
+    targets = [QWEN_TAB] if exclude != QWEN_TAB[0] else []
+    return targets + layout.senders(TOOL_GROUPS, exclude=(exclude,))
+
+
+def _sender(lay: layout.Layout, tab_id: str, as_list: bool):
+    def send(image):
+        if image is None or image == []:
+            raise gr.Error("Make an image first.")
+        return ([image] if as_list else image), *lay.select(tab_id)
+    return send
+
+
+def _tool_kwargs(tool) -> dict:
+    """Extra build() arguments: the Ideogram tab gets its own "Send this image to" row."""
+    return {"send_to": send_targets(exclude=tool.TAB_ID)} if tool.TAB_ID == "ideogram" else {}
+
+
 def build():
-    with gr.Blocks(title="Qwen-Image-2.1") as demo:
-        gr.Markdown("# Qwen-Image-2.1\nText-to-image, or add reference images to edit. "
-                    "Model loads on the first generation.")
-        with gr.Row():
-            with gr.Column(scale=1):
-                prompt = gr.Textbox(label="Prompt", lines=4)
-                refs = gr.Gallery(label="Reference images (optional, up to 10 -> edit mode)",
-                                  type="filepath", columns=5, height=180, interactive=True)
-                with gr.Row():
-                    width = gr.Slider(0, 2048, 1024, step=16, label="Width (0 = from reference)")
-                    height = gr.Slider(0, 2048, 1024, step=16, label="Height (0 = from reference)")
-                with gr.Row():
-                    steps = gr.Slider(1, 60, 40, step=1, label="Steps (standard model: 40; 4/8 for few-step LoRAs)")
-                    seed = gr.Number(-1, label="Seed (-1 = random)", precision=0)
-                model_pick = gr.Radio(model_choices(), value=STANDARD, visible=len(MODEL_VARIANTS) > 0,
-                                      label="Model (a variant with a saved schedule, for example 8 steps, runs that "
-                                            "schedule, so the Steps setting is not used; switching the model reloads "
-                                            "it: a couple of minutes)")
-                vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
-                                    label="VAE (another VAE decodes the same latents as the original; "
-                                          "the status line shows how much the two images differ)")
-                with gr.Accordion("Guidance (off by default; model is meant to run without CFG)", open=False):
-                    cfg = gr.Slider(1.0, 8.0, 1.0, step=0.1, label="true_cfg_scale")
-                    negative = gr.Textbox(label="Negative prompt (needs scale > 1)")
-                catalog_state = gr.State(catalog())   # {name: repo}, rebuilt by Rescan
-                picks_state = gr.State({})            # {name: [switched on, strength]}
-                with gr.Accordion("LoRAs (one row per LoRA found)", open=True):
+    with gr.Blocks(fill_width=True, title=f"{ui.BRAND}: Qwen-Image 2.1 and vision tools") as demo:
+        ui.brand_bar()
+        scan_note = live_console.panel(demo, MODEL_DIR, lora_summary())
+
+        def qwen_tab() -> dict:
+            """The Qwen-Image tab (built inside its gr.Tab). Returns its image input, result and send buttons."""
+            ui.tool_header("Qwen-Image 2.1", "Text-to-image, or add reference images to edit; LoRAs from Drive.",
+                           chips=["Apache-2.0", "loads on first use"], details=QWEN_DETAILS)
+            with gr.Row():
+                with gr.Column(scale=1):
+                    folder = gen.destination()
+                    prompt = gr.Textbox(label="Prompt", lines=4)
+                    go, settings, count = ui.generation_row("qwen")
+                    with gr.Group(visible=False, elem_id="qwen-settings") as panel:
+                        width, height = gen.size_controls(2048, reference=True)
+                        with gr.Row():
+                            steps = gen.number("Steps", 40, 1, 60, info="A model schedule takes precedence.")
+                            seed = gen.number("Seed (-1 = random)", -1, -1, 2**31 - 1)
+                        cfg, negative = ui.guidance_inputs()
+                    ui.bind_settings(panel, settings)
+                    refs, active_note, second, masking, padding, borders, mask, editor = lora_inputs.controls()
+                    encoder_pick = gr.Dropdown(text_encoder_choices(), value=STOCK_ENCODER,
+                                               label="Text encoder (swaps Qwen3-VL-8B weights in place)",
+                                               elem_id="qwen-text-encoder")
+                    encoder_note = ui.note(text_encoder_note(STOCK_ENCODER))
+                    encoder_pick.change(text_encoder_note, encoder_pick, encoder_note,
+                                        show_progress="hidden", api_visibility="private")
+                    model_pick = gr.Radio(model_choices(), value=STANDARD, visible=len(MODEL_VARIANTS) > 0,
+                                          label="Model (a variant with a saved schedule, for example 8 steps, runs that "
+                                                "schedule, so the Steps setting is not used; switching the model reloads "
+                                                "it: a couple of minutes)")
+                    vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
+                                        label="VAE (another VAE decodes the same latents as the original; "
+                                              "the status line shows how much the two images differ)")
+                with gr.Column(scale=1):
+                    picks_state = gr.State({})
+
+                    def choices():
+                        return [(f"{repo} · {name}" if repo else name, name) for name, repo in catalog().items()]
+
+                    picker = gr.Dropdown(choices=choices(), value=[], multiselect=True, interactive=True,
+                                         label="LoRAs · search by task or name", elem_id="qwen-loras")
                     with gr.Row():
                         rescan_btn = gr.Button("Rescan LoRAs", size="sm", scale=1)
-                        scan_note = gr.Markdown(f"{len(LORAS)} found", container=False)
 
-                    def set_pick(name, picks, on, strength):
+                    def choose(names, picks):
+                        return {n: (picks or {}).get(n, [True, 1.0]) for n in names or [] if n in LORAS}
+
+                    def update_inputs(picks):
+                        return lora_inputs.updates(selected_picks(picks or {}, LORAS), LORAS)
+
+                    def set_weight(picks, strength, name):
                         picks = dict(picks or {})
-                        picks[name] = [bool(on), float(strength)]
+                        if name in picks and strength is not None:
+                            picks[name] = [True, float(strength)]
                         return picks
 
-                    @gr.render(inputs=[catalog_state, picks_state], triggers=[demo.load, catalog_state.change])
-                    def lora_rows(cat, picks):
-                        if not cat:
-                            gr.Markdown("No LoRAs found. Add some with the LoRA downloader, then press Rescan.")
-                            return
-                        groups: dict[str, list[str]] = {}
-                        for name, repo in cat.items():
-                            groups.setdefault(repo or "(other)", []).append(name)
-                        for repo, names in groups.items():
-                            on_now = any((picks or {}).get(n, [False])[0] for n in names)
-                            with gr.Accordion(f"{repo} ({len(names)})", open=on_now):
-                                for name in names:
-                                    on, strength = (picks or {}).get(name, [False, 1.0])
-                                    with gr.Row():
-                                        cb = gr.Checkbox(on, label=name, scale=3)
-                                        sl = gr.Slider(-2, 2, strength, step=0.05, label="Strength", scale=2)
-                                    gr.on([cb.change, sl.change],
-                                          lambda picks_, on_, w_, n=name: set_pick(n, picks_, on_, w_),
-                                          [picks_state, cb, sl], picks_state, show_progress="hidden")
+                    picker.change(choose, [picker, picks_state], picks_state, show_progress="hidden",
+                                  concurrency_id="lora-picks", concurrency_limit=1)
+                    picks_state.change(update_inputs, picks_state, [refs, active_note, second, masking, padding],
+                                       show_progress="hidden", api_visibility="private")
+
+                    @gr.render(inputs=[picker, picks_state], triggers=[demo.load, picker.change])
+                    def lora_rows(names, picks):
+                        for name in names or []:
+                            strength = (picks or {}).get(name, [True, 1.0])[1]
+                            weight = gr.Number(strength, minimum=-2, maximum=2, step=0.05, precision=2,
+                                               label=f"Strength · {name}", elem_classes=["lora-weight"],
+                                               interactive=True, key=("weight", name))
+                            weight.input(lambda state, value, n=name: set_weight(state, value, n),
+                                         [picks_state, weight], picks_state, show_progress="hidden",
+                                         trigger_mode="always_last", concurrency_id="lora-picks", concurrency_limit=1)
 
                     def do_rescan(picks):
                         cat = rescan()
-                        kept = {n: v for n, v in (picks or {}).items() if n in cat}   # keep the choices that still exist
-                        return cat, kept, f"{len(cat)} found"
+                        kept = [n for n in (picks or {}) if n in cat]
+                        return gr.update(choices=choices(), value=kept), lora_summary()
 
-                    rescan_btn.click(do_rescan, [picks_state], [catalog_state, picks_state, scan_note])
-                go = gr.Button("Generate", variant="primary")
-            with gr.Column(scale=1):
-                out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil")
-                status = gr.Textbox(label="Status", lines=5, interactive=False)
-        go.click(generate, [prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick, model_pick],
-                 [out, status])
+                    rescan_btn.click(do_rescan, [picks_state], [picker, scan_note])
+                    out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil", buttons=["download", "fullscreen"])
+                    batch_gallery = gen.gallery()
+                    status = gr.Textbox(label="Status", lines=5, interactive=False, elem_classes=["sl-statusbox"])
+                    qwen_send = ui.send_row(send_targets(exclude=QWEN_TAB[0]))
+            generation = go.click(qwen_batch, [count, folder, prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick, model_pick,
+                                            second, mask, *borders, editor, encoder_pick],
+                     [out, status, batch_gallery])
+            generation.success(lora_summary, outputs=scan_note, show_progress="hidden", api_visibility="private")
+            return {"image_in": refs, "image_out": out, "send": qwen_send}
+
+        first_tool = len(demo.fns)
+        lay = layout.build(TOOL_GROUPS, inline={"g-make": [(*QWEN_TAB, qwen_tab)]}, build_kwargs=_tool_kwargs)
+        for event in list(demo.fns.values())[first_tool:]:
+            if event.fn and any(trigger == "click" for _, trigger in event.targets):
+                label = event.fn.__name__.strip("_").replace("_", " ")
+                if event.fn.__name__ in ("do_rescan", "toggle_settings", "reset_number", "dimensions"):
+                    continue
+                event.fn = live_console.watch(event.fn, "Qwen-Image" if event.fn is qwen_batch else label)
+        list_input = {QWEN_TAB[0]: True, **{t.TAB_ID: getattr(t, "LIST_INPUT", False) for t in TOOLS}}
+        # "Send this image to": every button goes to the image input of its tab, then opens that tab (and its group)
+        for part in lay.parts.values():
+            source = part.get("image_out")
+            for tab_id, btn in (part.get("send") or {}).items():
+                target = lay.parts.get(tab_id, {}).get("image_in")
+                if source is not None and target is not None:
+                    btn.click(_sender(lay, tab_id, list_input[tab_id]), source, [target, *lay.tabs_for(tab_id)],
+                              api_visibility="private")
     return demo
 
 
@@ -392,4 +666,5 @@ def launch_options() -> dict:
 
 
 if __name__ == "__main__":
-    build().queue(max_size=8).launch(**launch_options())
+    build().queue(max_size=8).launch(theme=ui.THEME, css=ui.CSS,
+        head_paths=Path(__file__).parent / "tabs" / "run_history.html", **launch_options())
