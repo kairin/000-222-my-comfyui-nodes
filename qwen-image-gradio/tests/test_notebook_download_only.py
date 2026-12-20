@@ -61,7 +61,8 @@ def colab(tmp_path, monkeypatch):
     monkeypatch.setattr(ml, "hf_version", lambda _hf=None: "9.9.9")
     app = tmp_path / "app"
     app.mkdir()
-    (app / "convert_comfy_vae.py").write_text("# the converter (not run: the list has no single-file VAE)\n")
+    (app / "tools").mkdir()
+    (app / "tools" / "convert_comfy_vae.py").write_text("# the converter (not run: the list has no single-file VAE)\n")
     drive, local = tmp_path / "drive", tmp_path / "local"
 
     def run(download_only, **settings):
@@ -141,4 +142,3 @@ def test_step_9_stops_a_download_only_run_before_it_needs_the_pipeline(gpu, hint
     with pytest.raises(SystemExit, match="Download-only run \\(step 1\\): the app is not started") as stop:
         exec(compile(STEP9, "step 9", "exec"), g)  # noqa: S102 -- the notebook's own text
     assert hint in str(stop.value)
-

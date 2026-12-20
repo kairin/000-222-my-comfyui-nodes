@@ -7,14 +7,18 @@ Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_P
       QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
       QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, a [label] variant of the notebook's model list, is
                             offered next to the standard model in QWEN_MODEL_DIR)
+      LAB_SMALL_MODELS_DIR  (where the tool tabs keep small model files, e.g. a Drive folder; see tabs/README.md)
+
+The other tabs are the Vision Lab tools in tabs/ (one module per tab: Ideogram 4.6, YOLO26 ...), all in the lab's own
+design (ui_style.py, DESIGN.md). One big image model is in memory at a time: Qwen-Image or Ideogram (tabs.gpu).
 """
 from __future__ import annotations
 
+import importlib
 import json
 import math
 import os
 import random
-import threading
 import time
 from pathlib import Path
 
@@ -23,6 +27,8 @@ import torch
 from PIL import Image
 
 import qwen_lora
+import ui_style as ui
+from tabs import gpu as lab_gpu
 
 _local = os.path.expanduser("~/Apps/Qwen-Image-2.1")
 # Local clone if present, else the Hugging Face repo id (e.g. on Colab).
@@ -34,7 +40,8 @@ OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "out
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 WARN_ACTIVE = 4  # stacking more LoRAs than this often degrades the image
 
-_lock = threading.Lock()  # one generation at a time; pipeline is not thread-safe
+_lock = lab_gpu.HEAVY_LOCK  # one generation at a time (shared with Ideogram); the pipeline is not thread-safe
+HEAVY_NAME = "Qwen-Image"
 _pipe = None
 _loaded: dict[str, dict] = {}  # adapter name -> load report
 _tkeys: set[str] | None = None
@@ -111,6 +118,7 @@ def get_pipe(model: str = STANDARD):
     if _pipe is not None and _pipe_model != model:
         unload_pipe()
     if _pipe is None:
+        lab_gpu.claim_heavy(HEAVY_NAME, unload_pipe)   # frees Ideogram (or another big model) first
         pipe = _load(model_dir(model))
         _tkeys = set(pipe.transformer.state_dict().keys())
         _pipe, _pipe_model = pipe, model
@@ -303,75 +311,132 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
     return img, status
 
 
+# ---- the tool tabs ----
+# Each module in tabs/ is one tab (contract: tabs/README.md). A tab whose module cannot be imported is left out, with
+# the reason in the log, so one broken tool does not take the app down.
+TOOL_MODULES = ["tabs.ideogram", "tabs.yolo26", "tabs.sam3_concept", "tabs.sam3_multiclass", "tabs.dino_similarity",
+                "tabs.dino_fewshot", "tabs.photo_cull", "tabs.face_age"]
+
+
+def load_tools(names: list[str] = TOOL_MODULES) -> list:
+    tools = []
+    for name in names:
+        try:
+            tools.append(importlib.import_module(name))
+        except Exception as e:   # noqa: BLE001 - any import failure leaves just this tab out
+            print(f"[tabs] {name} left out: {e!r}", flush=True)
+    return tools
+
+
+TOOLS = load_tools()
+QWEN_TAB = ("qwen", "Qwen-Image 2.1")
+QWEN_DETAILS = """
+Text-to-image, or add reference images (up to 10) to edit them. **The model loads on the first generation** (a couple of
+minutes) and frees Ideogram if it was loaded; each model switch reloads. LoRAs found on Drive are listed below; turn one
+on and set its strength. Each image is saved with a .json record of its settings (the status box shows where).
+"""
+
+
+def send_targets(exclude: str = "") -> list[tuple[str, str]]:
+    """The tabs that take one image, as (tab_id, label), for a "Send this image to" row."""
+    targets = [QWEN_TAB] if exclude != QWEN_TAB[0] else []
+    return targets + [(t.TAB_ID, t.TAB_LABEL) for t in TOOLS if getattr(t, "TAKES_IMAGE", False) and t.TAB_ID != exclude]
+
+
+def _sender(tab_id: str, as_list: bool):
+    def send(image):
+        if image is None or image == []:
+            raise gr.Error("Make an image first.")
+        return ([image] if as_list else image), gr.Tabs(selected=tab_id)
+    return send
+
+
 def build():
-    with gr.Blocks(title="Qwen-Image-2.1") as demo:
-        gr.Markdown("# Qwen-Image-2.1\nText-to-image, or add reference images to edit. "
-                    "Model loads on the first generation.")
-        with gr.Row():
-            with gr.Column(scale=1):
-                prompt = gr.Textbox(label="Prompt", lines=4)
-                refs = gr.Gallery(label="Reference images (optional, up to 10 -> edit mode)",
-                                  type="filepath", columns=5, height=180, interactive=True)
+    with gr.Blocks(title=f"{ui.BRAND}: Qwen-Image 2.1 and vision tools") as demo:
+        ui.brand_bar()
+        with gr.Tabs() as tabs:
+            with gr.Tab(QWEN_TAB[1], id=QWEN_TAB[0]):
+                ui.tool_header("Qwen-Image 2.1", "Text-to-image, or add reference images to edit; LoRAs from Drive.",
+                               chips=["Apache-2.0", "loads on first use"], details=QWEN_DETAILS)
                 with gr.Row():
-                    width = gr.Slider(0, 2048, 1024, step=16, label="Width (0 = from reference)")
-                    height = gr.Slider(0, 2048, 1024, step=16, label="Height (0 = from reference)")
-                with gr.Row():
-                    steps = gr.Slider(1, 60, 40, step=1, label="Steps (standard model: 40; 4/8 for few-step LoRAs)")
-                    seed = gr.Number(-1, label="Seed (-1 = random)", precision=0)
-                model_pick = gr.Radio(model_choices(), value=STANDARD, visible=len(MODEL_VARIANTS) > 0,
-                                      label="Model (a variant with a saved schedule, for example 8 steps, runs that "
-                                            "schedule, so the Steps setting is not used; switching the model reloads "
-                                            "it: a couple of minutes)")
-                vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
-                                    label="VAE (another VAE decodes the same latents as the original; "
-                                          "the status line shows how much the two images differ)")
-                with gr.Accordion("Guidance (off by default; model is meant to run without CFG)", open=False):
-                    cfg = gr.Slider(1.0, 8.0, 1.0, step=0.1, label="true_cfg_scale")
-                    negative = gr.Textbox(label="Negative prompt (needs scale > 1)")
-                catalog_state = gr.State(catalog())   # {name: repo}, rebuilt by Rescan
-                picks_state = gr.State({})            # {name: [switched on, strength]}
-                with gr.Accordion("LoRAs (one row per LoRA found)", open=True):
-                    with gr.Row():
-                        rescan_btn = gr.Button("Rescan LoRAs", size="sm", scale=1)
-                        scan_note = gr.Markdown(f"{len(LORAS)} found", container=False)
+                    with gr.Column(scale=1):
+                        prompt = gr.Textbox(label="Prompt", lines=4)
+                        refs = gr.Gallery(label="Reference images (optional, up to 10 -> edit mode)",
+                                          type="filepath", columns=5, height=180, interactive=True)
+                        with gr.Row():
+                            width = gr.Slider(0, 2048, 1024, step=16, label="Width (0 = from reference)")
+                            height = gr.Slider(0, 2048, 1024, step=16, label="Height (0 = from reference)")
+                        with gr.Row():
+                            steps = gr.Slider(1, 60, 40, step=1, label="Steps (standard model: 40; 4/8 for few-step LoRAs)")
+                            seed = gr.Number(-1, label="Seed (-1 = random)", precision=0)
+                        model_pick = gr.Radio(model_choices(), value=STANDARD, visible=len(MODEL_VARIANTS) > 0,
+                                              label="Model (a variant with a saved schedule, for example 8 steps, runs that "
+                                                    "schedule, so the Steps setting is not used; switching the model reloads "
+                                                    "it: a couple of minutes)")
+                        vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
+                                            label="VAE (another VAE decodes the same latents as the original; "
+                                                  "the status line shows how much the two images differ)")
+                        with gr.Accordion("Guidance (off by default; model is meant to run without CFG)", open=False):
+                            cfg = gr.Slider(1.0, 8.0, 1.0, step=0.1, label="true_cfg_scale")
+                            negative = gr.Textbox(label="Negative prompt (needs scale > 1)")
+                        catalog_state = gr.State(catalog())   # {name: repo}, rebuilt by Rescan
+                        picks_state = gr.State({})            # {name: [switched on, strength]}
+                        with gr.Accordion("LoRAs (one row per LoRA found)", open=True):
+                            with gr.Row():
+                                rescan_btn = gr.Button("Rescan LoRAs", size="sm", scale=1)
+                                scan_note = gr.Markdown(f"{len(LORAS)} found", container=False)
 
-                    def set_pick(name, picks, on, strength):
-                        picks = dict(picks or {})
-                        picks[name] = [bool(on), float(strength)]
-                        return picks
+                            def set_pick(name, picks, on, strength):
+                                picks = dict(picks or {})
+                                picks[name] = [bool(on), float(strength)]
+                                return picks
 
-                    @gr.render(inputs=[catalog_state, picks_state], triggers=[demo.load, catalog_state.change])
-                    def lora_rows(cat, picks):
-                        if not cat:
-                            gr.Markdown("No LoRAs found. Add some with the LoRA downloader, then press Rescan.")
-                            return
-                        groups: dict[str, list[str]] = {}
-                        for name, repo in cat.items():
-                            groups.setdefault(repo or "(other)", []).append(name)
-                        for repo, names in groups.items():
-                            on_now = any((picks or {}).get(n, [False])[0] for n in names)
-                            with gr.Accordion(f"{repo} ({len(names)})", open=on_now):
-                                for name in names:
-                                    on, strength = (picks or {}).get(name, [False, 1.0])
-                                    with gr.Row():
-                                        cb = gr.Checkbox(on, label=name, scale=3)
-                                        sl = gr.Slider(-2, 2, strength, step=0.05, label="Strength", scale=2)
-                                    gr.on([cb.change, sl.change],
-                                          lambda picks_, on_, w_, n=name: set_pick(n, picks_, on_, w_),
-                                          [picks_state, cb, sl], picks_state, show_progress="hidden")
+                            @gr.render(inputs=[catalog_state, picks_state], triggers=[demo.load, catalog_state.change])
+                            def lora_rows(cat, picks):
+                                if not cat:
+                                    gr.Markdown("No LoRAs found. Add some with the LoRA downloader, then press Rescan.")
+                                    return
+                                groups: dict[str, list[str]] = {}
+                                for name, repo in cat.items():
+                                    groups.setdefault(repo or "(other)", []).append(name)
+                                for repo, names in groups.items():
+                                    on_now = any((picks or {}).get(n, [False])[0] for n in names)
+                                    with gr.Accordion(f"{repo} ({len(names)})", open=on_now):
+                                        for name in names:
+                                            on, strength = (picks or {}).get(name, [False, 1.0])
+                                            with gr.Row():
+                                                cb = gr.Checkbox(on, label=name, scale=3)
+                                                sl = gr.Slider(-2, 2, strength, step=0.05, label="Strength", scale=2)
+                                            gr.on([cb.change, sl.change],
+                                                  lambda picks_, on_, w_, n=name: set_pick(n, picks_, on_, w_),
+                                                  [picks_state, cb, sl], picks_state, show_progress="hidden")
 
-                    def do_rescan(picks):
-                        cat = rescan()
-                        kept = {n: v for n, v in (picks or {}).items() if n in cat}   # keep the choices that still exist
-                        return cat, kept, f"{len(cat)} found"
+                            def do_rescan(picks):
+                                cat = rescan()
+                                kept = {n: v for n, v in (picks or {}).items() if n in cat}   # keep the choices that still exist
+                                return cat, kept, f"{len(cat)} found"
 
-                    rescan_btn.click(do_rescan, [picks_state], [catalog_state, picks_state, scan_note])
-                go = gr.Button("Generate", variant="primary")
-            with gr.Column(scale=1):
-                out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil")
-                status = gr.Textbox(label="Status", lines=5, interactive=False)
+                            rescan_btn.click(do_rescan, [picks_state], [catalog_state, picks_state, scan_note])
+                        go = gr.Button("Generate", variant="primary", elem_classes=["sl-run"])
+                    with gr.Column(scale=1):
+                        out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil")
+                        status = gr.Textbox(label="Status", lines=5, interactive=False, elem_classes=["sl-statusbox"])
+                        qwen_send = ui.send_row(send_targets(exclude=QWEN_TAB[0]))
+            parts = {QWEN_TAB[0]: {"image_in": refs, "list_input": True}}
+            for tool in TOOLS:
+                with gr.Tab(tool.TAB_LABEL, id=tool.TAB_ID):
+                    built = tool.build(send_to=send_targets(exclude=tool.TAB_ID)) if tool.TAB_ID == "ideogram" \
+                        else tool.build()
+                    parts[tool.TAB_ID] = {**(built or {}), "list_input": getattr(tool, "LIST_INPUT", False)}
         go.click(generate, [prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick, model_pick],
                  [out, status])
+        # "Send this image to": every button goes to the image input of its tab, then opens that tab
+        for source, buttons in [(out, qwen_send), *[(p.get("image_out"), p.get("send") or {}) for p in parts.values()]]:
+            for tab_id, btn in buttons.items():
+                target = parts.get(tab_id, {})
+                if source is not None and target.get("image_in") is not None:
+                    btn.click(_sender(tab_id, target["list_input"]), source, [target["image_in"], tabs],
+                              api_visibility="private")
     return demo
 
 
@@ -392,4 +457,4 @@ def launch_options() -> dict:
 
 
 if __name__ == "__main__":
-    build().queue(max_size=8).launch(**launch_options())
+    build().queue(max_size=8).launch(theme=ui.THEME, css=ui.CSS, **launch_options())

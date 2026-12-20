@@ -14,6 +14,10 @@ dependencies = [
   "sentencepiece",
   "pillow",
   "gradio>=5",
+  "ultralytics",   # the YOLO26 tab (AGPL-3.0)
+  "scikit-learn",  # the photo culling tab (grouping)
+  "onnxruntime",   # the face age tab (an ONNX model)
+  "opencv-python<5",   # 5.x dropped the Haar face detector (face age tab); ultralytics allows >=4.6
 ]
 
 [dependency-groups]

@@ -25,7 +25,14 @@ NOTEBOOKS = {
     'downloader': {'prefix': 'qwen-lora-downloader', 'pointer': 'LATEST_NOTEBOOK.txt', 'app_files': ()},
     'gradio': {'prefix': 'qwen-image-gradio', 'pointer': 'LATEST_GRADIO_NOTEBOOK.txt',
                'app_files': ('qwen-image-gradio/app.py', 'qwen-image-gradio/qwen_lora.py', 'qwen-image-gradio/model_list.py',
-                             'qwen-image-gradio/tools/convert_comfy_vae.py')},
+                             'qwen-image-gradio/tools/convert_comfy_vae.py', 'qwen-image-gradio/ui_style.py',
+                             'qwen-image-gradio/tabs/__init__.py', 'qwen-image-gradio/tabs/common.py',
+                             'qwen-image-gradio/tabs/gpu.py', 'qwen-image-gradio/tabs/ideogram.py',
+                             'qwen-image-gradio/tabs/yolo26.py', 'qwen-image-gradio/tabs/sam3_model.py',
+                             'qwen-image-gradio/tabs/sam3_concept.py', 'qwen-image-gradio/tabs/sam3_multiclass.py',
+                             'qwen-image-gradio/tabs/dinov3_model.py', 'qwen-image-gradio/tabs/dino_similarity.py',
+                             'qwen-image-gradio/tabs/dino_fewshot.py', 'qwen-image-gradio/tabs/photo_cull.py',
+                             'qwen-image-gradio/tabs/face_age.py')},
 }
 APP_HASH_LINE = 'APP_SHA256 ='
 
