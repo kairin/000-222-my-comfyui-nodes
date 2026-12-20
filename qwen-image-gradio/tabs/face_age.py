@@ -21,6 +21,7 @@ TAB_LABEL = "Face age"
 TAKES_IMAGE = True   # a sent image goes to its image input
 
 REPO = "GlucoseDao/face-age-dinov3"
+REVISION = "2293c65702b5f2948e6c230979831aef15e9ae4e"   # pinned: a third-party upload
 ONNX_FILE = "faceage_dinov3.onnx"
 ALLOW_PATTERNS = ["*.onnx", "*.json"]   # the model and its small json files (anymodel, reference, scores)
 INPUT, OUTPUT = "pixels", "age_years"   # float32 [N, 3, 224, 224] RGB 0..1 -> float32 [N, 1]
@@ -51,7 +52,7 @@ def _haar():
 
 def onnx_path() -> str:
     """The ONNX file (111 MB), downloaded once (LAB_SMALL_MODELS_DIR if set, else the Hugging Face cache)."""
-    return os.path.join(model_repo(REPO, ALLOW_PATTERNS), ONNX_FILE)
+    return os.path.join(model_repo(REPO, ALLOW_PATTERNS, revision=REVISION), ONNX_FILE)
 
 
 def _onnx():

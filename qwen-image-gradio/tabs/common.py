@@ -2,8 +2,10 @@
 
 Model files: a tab asks `model_repo(repo_id)` (Hugging Face) or `small_model_path(folder, name)` (any other small
 file) for a local path. If LAB_SMALL_MODELS_DIR is set (the Colab notebook sets it to a Google Drive folder), files
-are kept there and found again in the next session, so they are downloaded once. Otherwise Hugging Face's own cache
-is used. Downloads happen here, in the main process, never inside a GPU call.
+are kept there and found again in the next session, so they are downloaded once, but only up to LAB_DRIVE_MAX_GB
+(default 1) per repo: bigger models go to Hugging Face's own cache (on Colab, the runtime's local disk), so the Drive
+folder holds the small files only. Without LAB_SMALL_MODELS_DIR the Hugging Face cache is used for everything.
+Downloads happen here, in the main process, never inside a GPU call.
 """
 import os
 import tempfile
@@ -13,7 +15,13 @@ from pathlib import Path
 import gradio as gr
 from PIL import Image, ImageOps
 
-_lock = threading.Lock()
+_locks: dict[str, threading.Lock] = {}   # one per repo: a big download does not hold up another repo's
+_locks_guard = threading.Lock()
+
+
+def _repo_lock(repo_id: str) -> threading.Lock:
+    with _locks_guard:
+        return _locks.setdefault(repo_id, threading.Lock())
 
 
 def path_of(item) -> str | None:
@@ -58,17 +66,50 @@ def small_model_path(folder: str, name: str) -> Path:
     return base / folder / name
 
 
-def model_repo(repo_id: str, allow_patterns: list[str] | None = None) -> str:
+def drive_max_bytes() -> float:
+    """The largest download (per repo, in bytes) kept in LAB_SMALL_MODELS_DIR: LAB_DRIVE_MAX_GB, default 1 GB."""
+    try:
+        return float(os.environ.get("LAB_DRIVE_MAX_GB", "1")) * 1e9
+    except ValueError:
+        return 1e9
+
+
+def _fits_folder(folder: Path, repo_id: str, allow_patterns: list[str] | None, revision: str | None) -> bool:
+    """Whether a repo's files go to the small-models folder: yes if they are already there, else only if the files
+    asked for add up to at most drive_max_bytes() (read from the Hub's file list). If that cannot be read: no."""
+    if folder.is_dir() and any(p.is_file() and not p.name.startswith(".") for p in folder.iterdir()):
+        return True
+    try:
+        from huggingface_hub import HfApi
+        from huggingface_hub.utils import filter_repo_objects
+
+        info = HfApi().model_info(repo_id, revision=revision, files_metadata=True)
+        sizes = {s.rfilename: s.size or 0 for s in info.siblings or []}
+        total = sum(sizes[name] for name in filter_repo_objects(list(sizes), allow_patterns=allow_patterns))
+    except Exception as e:   # noqa: BLE001 - offline, gated without a token, ...: keep it off the Drive folder
+        print(f"[models] {repo_id}: size unknown ({type(e).__name__}), using the Hugging Face cache", flush=True)
+        return False
+    if total > drive_max_bytes():
+        print(f"[models] {repo_id}: {total / 1e9:.1f} GB is over LAB_DRIVE_MAX_GB, using the Hugging Face cache",
+              flush=True)
+        return False
+    return True
+
+
+def model_repo(repo_id: str, allow_patterns: list[str] | None = None, keep_on_drive: bool = True,
+               revision: str | None = None) -> str:
     """A local folder with the repo's files (downloaded once; gated repos read HF_TOKEN by themselves).
 
-    With LAB_SMALL_MODELS_DIR: <dir>/hf/<owner>--<name> (hf checks the files there and fetches only what is missing).
-    Without it: the Hugging Face cache.
+    With LAB_SMALL_MODELS_DIR: <dir>/hf/<owner>--<name> (hf checks the files there and fetches only what is missing),
+    if the files fit LAB_DRIVE_MAX_GB. Without it, for bigger files, or with keep_on_drive=False: the Hugging Face
+    cache, which on Colab is the runtime's local disk. revision: a commit to pin (for a third-party repo,
+    so a later upload there cannot change what the lab loads).
     """
     from huggingface_hub import snapshot_download
 
-    base = small_models_dir()
-    with _lock:
-        if base is None:
-            return snapshot_download(repo_id, allow_patterns=allow_patterns)
-        return snapshot_download(repo_id, allow_patterns=allow_patterns,
-                                 local_dir=base / "hf" / repo_id.replace("/", "--"))
+    base = small_models_dir() if keep_on_drive else None
+    with _repo_lock(repo_id):
+        folder = base / "hf" / repo_id.replace("/", "--") if base is not None else None
+        if folder is None or not _fits_folder(folder, repo_id, allow_patterns, revision):
+            return snapshot_download(repo_id, allow_patterns=allow_patterns, revision=revision)
+        return snapshot_download(repo_id, allow_patterns=allow_patterns, revision=revision, local_dir=folder)

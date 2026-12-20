@@ -1,6 +1,7 @@
 """Multiclass segmentation tab: name up to eight classes ("person, dog, bicycle") and SAM 3 outlines every instance of
-each, one colour per class, with a legend and a summary per class. One pass over the image, one text pass per class.
-Images only for now. Meta's SAM 3 weights are gated and under the SAM License.
+each, one colour per class, with a legend and a summary per class. One pass over the image, one text pass per class;
+a panorama (a very wide or tall image) is cut into overlapping tiles and merged back. Images only. Meta's SAM 3 weights
+are gated and under the SAM License.
 
 Built to the tab contract in tabs/README.md; the model and the drawing helpers are in tabs/sam3_model.py.
 """
@@ -27,7 +28,7 @@ LEGEND_BACK, LEGEND_TEXT = (20, 18, 16), (250, 248, 244)   # inside the result i
 def _with_legend(image: Image.Image, items: list[tuple[str, tuple]]) -> Image.Image:
     """The image with a legend band under it: a colour swatch and "class xk" for each class, wrapped into rows."""
     w, h = image.size
-    size = max(13, round(w / 60))
+    size = max(13, round(sam3.draw_side(image.size) / 60))
     font = sam3.font(size)
     pad, gap = max(6, size // 2), size
     measure = ImageDraw.Draw(image)
@@ -63,7 +64,8 @@ def _summary(found: sam3.Found, classes: list[str], threshold: float, pixels: in
             "area_percent": round(100.0 * int(found.areas[i]) / pixels, 2),
             "mean_score": round(float(scores.mean()), 3) if len(scores) else None,
         }
-    return {"model": sam3.REPO, "threshold": threshold, "instances": int(len(found.scores)), "classes": per_class}
+    return {"model": sam3.REPO, "threshold": threshold, "instances": int(len(found.scores)),
+            "panorama_tiles": found.tiles, "classes": per_class}
 
 
 def _status(found: sam3.Found, classes: list[str], note: str) -> str:
@@ -81,25 +83,29 @@ def _status(found: sam3.Found, classes: list[str], note: str) -> str:
     return " | ".join(parts)
 
 
-def sam3_multiclass(image: str | None, classes: str, threshold: float) -> tuple[str, dict, str]:
+def sam3_multiclass(image: str | None, classes: str, threshold: float,
+                    panorama: bool = True) -> tuple[str, dict, str]:
     """Outline every instance of up to 8 classes of objects in an image, one colour per class, with Meta's SAM 3.
 
     Args:
         image: the image file.
         classes: the classes to find, separated by commas, at most 8, for example "person, dog, bicycle".
         threshold: the detection threshold (0 to 1). Matches that score lower are dropped; 0.5 is a good start.
+        panorama: cut a panorama (at least 2.5 times wider than tall, or taller than wide) into overlapping square
+            tiles, segment each and merge the results, so the model does not see it squashed. Default True.
 
     Returns:
         The image with each class tinted in its own colour and a legend under it; a summary with, per class, its
         colour, the number of instances, the share of the image its masks cover (area_percent) and the mean
-        detection score; and a line that says what was found.
+        detection score, and the number of panorama tiles (0 if the image was segmented whole); and a line that
+        says what was found.
     """
     names = sam3.parse_phrases(classes, MAX_CLASSES, "class name")
     threshold = sam3.check_threshold(threshold, "detection threshold")
-    img, note = sam3.fit(open_rgb(image, "an image (or send one from another tab)"))
+    original = open_rgb(image, "an image (or send one from another tab)")
     sam3.load()
     sam3.check_lengths(names)
-    found = sam3.segment(img, names, threshold, MASK_THRESHOLD)
+    img, found, note = sam3.segment_image(original, names, threshold, MASK_THRESHOLD, bool(panorama))
     overlay = sam3.blend(img, found.labels, CLASS_COLORS[found.phrase.astype(np.int64)], alpha=0.55)
     counts = found.counts(len(names))
     legend = [(f"{n} x{k}", tuple(int(c) for c in CLASS_COLORS[i]))
@@ -115,8 +121,13 @@ Concepts*): it looks at the image once, then finds every instance of each class 
 by commas) and tints each class in its own colour, with a legend under the image. The **summary** gives, per class, the
 number of instances, the share of the image its masks cover (overlaps counted once) and the mean detection score. Where
 classes overlap, the most confident match is shown. Short, concrete class names work best; lower the **detection
-threshold** to find more. **Images only: video is not supported yet.** The weights (3.4 GB, downloaded on first use)
-are gated, under the [SAM License](https://huggingface.co/facebook/sam3/blob/main/LICENSE).
+threshold** to find more. **Panoramas:** the model always looks at a square, so an image at least
+{sam3.PANORAMA_RATIO} times wider than tall (or taller than wide) is cut into overlapping square tiles (at most
+{sam3.MAX_TILES}); each tile is segmented and an object seen by two tiles is merged into one (turn this off under
+**Settings**). Results are drawn at most {sam3.MAX_SIDE} pixels on the longer side (a tiled panorama: up to
+{sam3.PANORAMA_MAX_PIXELS / 1e6:.1f} megapixels and {sam3.PANORAMA_MAX_SIDE} pixels long). Images only. The weights
+(3.4 GB, downloaded on first use) are gated, under the
+[SAM License](https://huggingface.co/facebook/sam3/blob/main/LICENSE).
 """
 
 
@@ -132,13 +143,14 @@ def build() -> dict:
             ui.note("One pass over the image, then one short text pass per class.")
             with gr.Accordion("Settings", open=False):
                 threshold = gr.Slider(0.05, 0.95, value=0.5, step=0.05, label="Detection threshold")
+                panorama = gr.Checkbox(value=True, label="Panoramas: cut very wide or tall images into tiles")
             run = ui.run_button("Outline the classes")
         with gr.Column():
             overlay_out = gr.Image(type="filepath", label="Classes", interactive=False)
             status = ui.status()
             summary_out = gr.JSON(label="Summary per class")
 
-    inputs = [image_in, classes, threshold]
+    inputs = [image_in, classes, threshold, panorama]
     outputs = [overlay_out, summary_out, status]
     run.click(sam3_multiclass, inputs, outputs)
     classes.submit(sam3_multiclass, inputs, outputs, api_visibility="private")

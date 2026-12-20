@@ -146,6 +146,11 @@ CSS = """
 /* a multi-line status box (the Qwen-Image tab): mono like the result strip */
 .sl-statusbox textarea { font-family: var(--font-mono) !important; font-size: 12.5px !important; }
 
+/* tool groups (tabs/layout.py): the outer tabs are the lab's sections, the inner tabs its tools */
+.sl-groups > .tab-wrapper button[role="tab"] { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.sl-tools > .tab-wrapper button[role="tab"] { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; }
+.sl-tools > .tab-wrapper { border-bottom-style: dashed; }
+
 /* the main action of a tool */
 .sl-run { min-height: 46px; font-size: 15px !important; font-weight: 700 !important; }
 footer { opacity: .7; }

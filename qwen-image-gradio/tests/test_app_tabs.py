@@ -2,6 +2,7 @@
 files kept in LAB_SMALL_MODELS_DIR (the notebook: a Drive folder), and Ideogram's generate path, all without weights."""
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import app
 import pytest
@@ -18,15 +19,17 @@ def labels(demo, kind):
     return [b.label for b in demo.blocks.values() if b.__class__.__name__ == kind and getattr(b, "label", None)]
 
 
-def test_each_tool_is_its_own_tab_after_qwen_image():
+def test_tools_are_tabs_inside_groups_with_qwen_image_first():
     demo = app.build()
-    tabs = labels(demo, "Tab")
-    top = [b.label for b in demo.blocks.values() if b.__class__.__name__ == "Tab"
-           and b.id in {"qwen", *(t.TAB_ID for t in app.TOOLS)}]   # tools may have sub-tabs (Image / Video) of their own
-    assert top == ["Qwen-Image 2.1", *(t.TAB_LABEL for t in app.TOOLS)]
+    blocks = [b for b in demo.blocks.values() if b.__class__.__name__ == "Tab"]
+    groups = [b.label for b in blocks if b.id in {g.id for g in app.TOOL_GROUPS}]
+    assert groups == ["Generate", "Detect & segment", "Sort & check", "Dataset & train"]
+    tools = [b.label for b in blocks
+             if b.id in {"qwen", *(t.TAB_ID for t in app.TOOLS)}]   # tools may have sub-tabs (Image / Video) of their own
+    assert tools == ["Qwen-Image 2.1", *(t.TAB_LABEL for t in app.TOOLS)]
     for name in ("Ideogram 4.6", "YOLO26", "SAM 3 concepts", "SAM 3 classes", "Similarity", "Few-shot", "Culling",
-                 "Face age"):
-        assert name in tabs
+                 "Face age", "NSFW check"):
+        assert name in tools
 
 
 def test_every_listed_tab_loads_and_follows_the_contract():
@@ -35,7 +38,8 @@ def test_every_listed_tab_loads_and_follows_the_contract():
     ids = [t.TAB_ID for t in app.TOOLS]
     assert len(set(ids)) == len(ids) and "qwen" not in ids
     takes = {t.TAB_ID for t in app.TOOLS if getattr(t, "TAKES_IMAGE", False)}
-    assert takes == {"ideogram", "yolo", "sam3_concept", "sam3_multiclass", "dino_fewshot", "face_age"}
+    assert takes == {"ideogram", "yolo", "sam3_ultra", "sam3_concept", "sam3_multiclass", "relate_anything",
+                     "dino_fewshot", "face_age", "nsfw_check", "dataset"}
     assert {tab_id for tab_id, _ in app.send_targets(exclude="qwen")} == takes
 
 
@@ -47,10 +51,14 @@ def test_the_qwen_result_can_be_sent_to_every_tab_that_takes_an_image():
     assert all(tab_id != "yolo" for tab_id, _ in app.send_targets(exclude="yolo"))
 
 
-def test_a_sent_image_goes_into_a_gallery_as_a_list():
-    image, tab = app._sender("ideogram", as_list=True)("x.png")
-    assert image == ["x.png"] and tab.selected == "ideogram"
-    assert app._sender("yolo", as_list=False)("x.png")[0] == "x.png"
+def test_a_send_opens_the_group_and_the_tab_and_a_gallery_gets_a_list():
+    lay = app.layout.Layout(outer=None, inner={}, parts={}, group_of={"ideogram": "g-make", "yolo": "g-find"})
+    image, group, tab = app._sender(lay, "ideogram", as_list=True)("x.png")
+    assert image == ["x.png"] and group.selected == "g-make" and tab.selected == "ideogram"
+    image, group, tab = app._sender(lay, "yolo", as_list=False)("x.png")
+    assert image == "x.png" and group.selected == "g-find" and tab.selected == "yolo"
+    with pytest.raises(app.gr.Error):
+        app._sender(lay, "yolo", as_list=False)(None)
 
 
 @pytest.fixture
@@ -97,8 +105,39 @@ def test_small_model_files_go_to_the_drive_folder(tmp_path, monkeypatch):
     calls = []
     import huggingface_hub
     monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda repo, **kw: calls.append((repo, kw)) or "dir")
-    common.model_repo("facebook/sam3", allow_patterns=["*.json"])
-    assert calls[0][1]["local_dir"] == tmp_path / "small" / "hf" / "facebook--sam3"
+    sizes = {"config.json": 2_000, "model.safetensors": 3_440_000_000}
+    monkeypatch.setattr(huggingface_hub.HfApi, "model_info", lambda self, repo, **kw: SimpleNamespace(
+        siblings=[SimpleNamespace(rfilename=name, size=size) for name, size in sizes.items()]))
+    common.model_repo("facebook/sam3", allow_patterns=["*.json"], revision="abc123")   # 2 kB: kept on Drive, pinned
+    assert calls[-1][1]["local_dir"] == tmp_path / "small" / "hf" / "facebook--sam3"
+    assert calls[-1][1]["revision"] == "abc123"
+
+
+def test_a_model_over_the_drive_limit_goes_to_the_runtime_disk(tmp_path, monkeypatch):
+    """LAB_DRIVE_MAX_GB (default 1): a bigger download goes to the Hugging Face cache; files already on Drive stay."""
+    import huggingface_hub
+    monkeypatch.setenv("LAB_SMALL_MODELS_DIR", str(tmp_path / "small"))
+    calls = []
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda repo, **kw: calls.append(kw) or "dir")
+    sizes = {"config.json": 2_000, "model.safetensors": 3_440_000_000}
+    monkeypatch.setattr(huggingface_hub.HfApi, "model_info", lambda self, repo, **kw: SimpleNamespace(
+        siblings=[SimpleNamespace(rfilename=name, size=size) for name, size in sizes.items()]))
+    common.model_repo("facebook/sam3", allow_patterns=["model.safetensors", "*.json"])
+    assert "local_dir" not in calls[-1]                       # 3.4 GB > 1 GB: the runtime's disk
+    monkeypatch.setenv("LAB_DRIVE_MAX_GB", "4")
+    common.model_repo("facebook/sam3", allow_patterns=["model.safetensors", "*.json"])
+    assert calls[-1]["local_dir"] == tmp_path / "small" / "hf" / "facebook--sam3"
+    monkeypatch.setenv("LAB_DRIVE_MAX_GB", "1")
+    (tmp_path / "small" / "hf" / "facebook--sam3").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "small" / "hf" / "facebook--sam3" / "config.json").write_text("{}")
+    common.model_repo("facebook/sam3", allow_patterns=["model.safetensors", "*.json"])
+    assert calls[-1]["local_dir"] == tmp_path / "small" / "hf" / "facebook--sam3"   # already there: keep using it
+
+    def offline(self, repo, **kw):
+        raise OSError("offline")
+    monkeypatch.setattr(huggingface_hub.HfApi, "model_info", offline)
+    common.model_repo("org/other", allow_patterns=["*.onnx"])
+    assert "local_dir" not in calls[-1]                       # size unknown: not on Drive
 
 
 def test_yolo_choices_name_the_model_file_and_reject_unknown_ones():

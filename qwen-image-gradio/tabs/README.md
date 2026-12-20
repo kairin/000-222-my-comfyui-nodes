@@ -1,9 +1,10 @@
 # Tool modules (one tab each)
 
-Every tool of the Vision Lab is one Python module in `tabs/`, shown as its own tab. `app.py` lists them in
-`TOOL_MODULES`
-and builds each one inside `with gr.Tab(module.TAB_LABEL, id=module.TAB_ID):`. The same modules are meant to run in
-the Qwen-Image Colab app too, so a module must not depend on ZeroGPU or on `app.py`.
+Every tool of the Vision Lab is one Python module in `tabs/`, shown as its own tab. The tabs sit in groups (outer
+tabs: Generate, Detect & segment, Sort & check, Dataset & train): `app.py` lists the modules of each group in `GROUPS`,
+and `tabs/layout.py` builds each one inside `with gr.Tab(module.TAB_LABEL, id=module.TAB_ID):` in its group. A
+"Send this image to" button opens the target's group and then its tab (`Layout.select`). The same modules run in the
+Qwen-Image Colab app too, so a module must not depend on ZeroGPU or on `app.py`.
 
 ## The contract
 
@@ -43,6 +44,6 @@ def build() -> dict:
 ## Adding a tool
 
 1. Write `tabs/<name>.py` to the contract (copy `tabs/yolo26.py`).
-2. Add it to `TOOL_MODULES` in `app.py`, and its packages to `requirements.txt` (the Space) and, in the Qwen-Image
+2. Add it to a group in `GROUPS` in `app.py`, and its packages to `requirements.txt` (the Space) and, in the Qwen-Image
    app, to `pyproject.toml`, the notebook's step 6 `REQUIREMENTS` and `scripts/notebook_version.py` (app files).
 3. Add a line to the README's feature list.

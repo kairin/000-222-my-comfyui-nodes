@@ -57,7 +57,8 @@ def dino_similarity(files: list[str] | None, backbone: str = dm.DEFAULT_BACKBONE
     Args:
         files: 2 to 100 image files.
         backbone: the DINOv3 model: ViT-S+/16, ViT-B/16 (default), ViT-L/16, ViT-L/16 satellite, ViT-H+/16,
-            ConvNeXt tiny, ConvNeXt base or ConvNeXt large.
+            ConvNeXt tiny, ConvNeXt base or ConvNeXt large; ViT-7B/16 and ViT-7B/16 satellite only where a GPU of
+            40 GB or more is free for them (not on a ZeroGPU Space by default).
 
     Returns:
         The similarity matrix (a table: the first column names the image, then one column per image; 1.0 means the

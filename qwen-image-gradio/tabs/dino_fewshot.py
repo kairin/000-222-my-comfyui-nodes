@@ -67,7 +67,8 @@ def dino_fewshot(query: str | None, backbone: str = dm.DEFAULT_BACKBONE, top_k: 
     Args:
         query: the image to classify (or leave empty and use `batch`).
         backbone: the DINOv3 model: ViT-S+/16, ViT-B/16 (default), ViT-L/16, ViT-L/16 satellite, ViT-H+/16,
-            ConvNeXt tiny, ConvNeXt base or ConvNeXt large.
+            ConvNeXt tiny, ConvNeXt base or ConvNeXt large; ViT-7B/16 and ViT-7B/16 satellite only where a GPU of
+            40 GB or more is free for them (not on a ZeroGPU Space by default).
         top_k: how many classes to show for the query (1 to 6).
         name_1: the name of class 1. A class with examples but no name is called "class N".
         examples_1: 1 to 24 example images of class 1.

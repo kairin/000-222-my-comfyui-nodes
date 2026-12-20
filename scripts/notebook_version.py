@@ -25,16 +25,18 @@ NOTEBOOKS = {
     'downloader': {'prefix': 'qwen-lora-downloader', 'pointer': 'LATEST_NOTEBOOK.txt', 'app_files': ()},
     'gradio': {'prefix': 'qwen-image-gradio', 'pointer': 'LATEST_GRADIO_NOTEBOOK.txt',
                'app_files': ('qwen-image-gradio/app.py', 'qwen-image-gradio/qwen_lora.py', 'qwen-image-gradio/model_list.py',
-                             'qwen-image-gradio/tools/convert_comfy_vae.py', 'qwen-image-gradio/ui_style.py',
-                             'qwen-image-gradio/tabs/__init__.py', 'qwen-image-gradio/tabs/common.py',
-                             'qwen-image-gradio/tabs/gpu.py', 'qwen-image-gradio/tabs/ideogram.py',
-                             'qwen-image-gradio/tabs/yolo26.py', 'qwen-image-gradio/tabs/sam3_model.py',
-                             'qwen-image-gradio/tabs/sam3_concept.py', 'qwen-image-gradio/tabs/sam3_multiclass.py',
-                             'qwen-image-gradio/tabs/dinov3_model.py', 'qwen-image-gradio/tabs/dino_similarity.py',
-                             'qwen-image-gradio/tabs/dino_fewshot.py', 'qwen-image-gradio/tabs/photo_cull.py',
-                             'qwen-image-gradio/tabs/face_age.py')},
+                             'qwen-image-gradio/tools/convert_comfy_vae.py', 'qwen-image-gradio/ui_style.py'),
+               'app_dirs': ('qwen-image-gradio/tabs',)},   # every file git tracks there (a new tool ships once git-added)
 }
 APP_HASH_LINE = 'APP_SHA256 ='
+
+
+def tracked_files(root, dirs):
+    """The files git tracks (committed or staged) under dirs, sorted; caches and untracked files are left out."""
+    if not dirs:
+        return ()
+    out = subprocess.run(['git', '-C', root, 'ls-files', '--', *dirs], check=True, capture_output=True, text=True).stdout
+    return tuple(sorted(l for l in out.splitlines() if l and '__pycache__' not in l))
 
 
 def notebook_version(nb):
@@ -84,6 +86,7 @@ if __name__ == '__main__':
     if which not in NOTEBOOKS:
         sys.exit(f'--notebook must be one of {sorted(NOTEBOOKS)}')
     PREFIX, POINTER, APP_FILES = (NOTEBOOKS[which][k] for k in ('prefix', 'pointer', 'app_files'))
+    APP_FILES = APP_FILES + tracked_files(root, NOTEBOOKS[which].get('app_dirs', ()))
     path = current_notebook(root, PREFIX)
     nb = json.load(open(path))
     if APP_FILES:
