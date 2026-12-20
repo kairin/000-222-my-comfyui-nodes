@@ -2,6 +2,7 @@
 
 Run:  uv run python app.py            (http://127.0.0.1:7860)
 Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_PORT, GRADIO_SERVER_NAME,
+      QWEN_OUTPUT_DIR  (where each image and its .json record are saved; default: outputs/ next to this file)
       QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
       QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, a [label] variant of the notebook's model list, is
                             offered next to the standard model in QWEN_MODEL_DIR)
@@ -28,8 +29,8 @@ MODEL_DIR = os.path.expanduser(
     os.environ.get("QWEN_MODEL_DIR") or (_local if os.path.isdir(_local) else "Qwen/Qwen-Image-2.1")
 )
 OFFLOAD = os.environ.get("QWEN_OFFLOAD", "0") == "1"  # low-VRAM GPUs: slower, ~12 GB+
-OUT_DIR = Path(__file__).parent / "outputs"
-OUT_DIR.mkdir(exist_ok=True)
+OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "outputs")   # the notebook: MyDrive/qwen-models/outputs
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 WARN_ACTIVE = 4  # stacking more LoRAs than this often degrades the image
 
 _lock = threading.Lock()  # one generation at a time; pipeline is not thread-safe
