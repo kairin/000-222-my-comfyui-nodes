@@ -111,3 +111,37 @@ def test_the_model_choice_shows_only_when_there_is_a_variant(monkeypatch, varian
     radios = [b for b in demo.blocks.values() if b.__class__.__name__ == "Radio" and b.label.startswith("Model")]
     assert len(radios) == 1 and radios[0].visible is visible
     assert [c[0] for c in radios[0].choices] == [app.STANDARD, *variants_env]
+
+
+def test_timing_records_reuse_and_runtime_flags(run):
+    _, cold, _ = run(app.STANDARD)
+    status, warm, _ = run(app.STANDARD)
+    assert "Model loading" in cold["timings_seconds"]
+    assert warm["runtime"]["model_reused"] and "Model reuse" in status
+    assert "flash_sdp_built" in warm["runtime"]
+    assert warm["timings_seconds"]["Generation total"] >= 0
+
+
+def test_measure_stages_and_restore_on_error(monkeypatch):
+    from types import SimpleNamespace
+
+    from tabs import inference_timing
+
+    monkeypatch.setattr(inference_timing, "now", iter(range(20)).__next__)
+    timer = inference_timing.Timing()
+
+    def identity(value):
+        return value
+
+    pipe = SimpleNamespace(encode_prompt=identity, transformer=SimpleNamespace(forward=identity),
+                           vae=SimpleNamespace(decode=identity))
+    with pytest.raises(ValueError), timer.observe(pipe):
+        assert pipe.encode_prompt(1) == 1
+        pipe.encode_prompt(2)
+        for step in range(1, 4):
+            pipe.transformer.forward(step)
+            timer.step(step, 3)
+        pipe.vae.decode(0)
+        raise ValueError
+    assert timer.seconds == {"Prompt encoding": 2, "Denoising": 1, "VAE decoding": 1}
+    assert pipe.encode_prompt is pipe.transformer.forward is pipe.vae.decode is identity

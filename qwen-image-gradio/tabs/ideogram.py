@@ -27,7 +27,7 @@ import torch
 from PIL import Image
 
 import ui_style as ui
-from tabs import gpu
+from tabs import generation, gpu, live_console
 from tabs.common import open_rgb, path_of, save_png
 
 TAB_ID = "ideogram"
@@ -39,7 +39,7 @@ MODEL_ID = os.environ.get("IDEOGRAM_MODEL") or "ideogram-ai/Ideogram-4.6-dev"
 ENHANCER_ID = "ideogram-ai/Ideogram-4.6-dev-prompt-enhancer"
 MAX_SEED = 2**31 - 1
 GRID = 32           # output sides are multiples of 32
-MIN_SIDE, MAX_SIDE = 256, 2048
+MIN_SIDE, MAX_SIDE = 256, 4096
 MAX_REFS = 6
 MAX_RATIO = 6       # the model's limit on aspect ratio (6:1)
 HEAVY_NAME = "Ideogram 4.6"
@@ -220,7 +220,7 @@ def _use_encoder(pipe, files: list[str], fingerprint: torch.Tensor) -> float:
 
 # ---- one image ----
 def _run(prompt: str, refs: list, width: int, height: int, steps: int, seed: int, snapback: bool, magic: bool,
-         encoder: str):
+         encoder: str, guidance: float = 1.0, negative: str = ""):
     """The chosen text encoder, the magic-prompt caption (if asked), then the image. Returns (image, caption, timings).
     Holds the big-model lock: Qwen-Image and Ideogram take turns."""
     with gpu.HEAVY_LOCK:
@@ -259,6 +259,8 @@ def _run(prompt: str, refs: list, width: int, height: int, steps: int, seed: int
             kwargs.update(reference_images=[refs], snapback=snapback)   # the output has the first image's size
         else:
             kwargs.update(width=width, height=height)
+        if guidance > 1:
+            kwargs.update(guidance_scale=guidance, negative_prompt=negative or "")
         image = pipe(**kwargs).images[0]
         timings["image"] = time.perf_counter() - t
         if torch.cuda.is_available():
@@ -289,6 +291,8 @@ def _inputs(prompt, refs, width, height, edit_side, seed, randomize_seed):
     refs = list(refs or [])
     if len(refs) > MAX_REFS:
         raise gr.Error(f"At most {MAX_REFS} input images.")
+    if not refs and (width % GRID or height % GRID or max(width, height) > MAX_RATIO * min(width, height)):
+        raise gr.Error("Use multiples of 32 and an aspect ratio no wider or taller than 6:1.")
     images = [_open(r, int(edit_side)) for r in refs]
     seed = random.randint(0, MAX_SEED) if randomize_seed else int(seed)
     return prompt.strip(), images, int(width) // GRID * GRID, int(height) // GRID * GRID, seed
@@ -298,13 +302,13 @@ def _times(timings: dict) -> str:
     return ", ".join(f"{k} {v:.1f}s" for k, v in timings.items())
 
 
-def _keep(image: Image.Image, record: dict) -> str:
+def _keep(image: Image.Image, record: dict, target=None) -> str:
     """A temporary PNG for the UI; with QWEN_OUTPUT_DIR also a saved copy and its .json record (like Qwen-Image)."""
     path = save_png(image, "ideogram46_")
-    out = os.environ.get("QWEN_OUTPUT_DIR")
+    out = target or os.environ.get("QWEN_OUTPUT_DIR")
     if out:
         Path(out).mkdir(parents=True, exist_ok=True)
-        saved = Path(out) / f"{time.strftime('%Y%m%d-%H%M%S')}-ideogram-s{record['seed']}.png"
+        saved = Path(out) / f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}-ideogram-s{record['seed']}.png"
         image.save(saved)
         saved.with_suffix(".json").write_text(json.dumps(record, indent=2))
     return path
@@ -312,7 +316,7 @@ def _keep(image: Image.Image, record: dict) -> str:
 
 def ideogram_generate(prompt: str, refs: list | None, width: float, height: float, edit_side: float, steps: float,
                       seed: float, randomize_seed: bool, snapback: bool, magic_prompt: bool, encoder: str,
-                      history: list | None):
+                      history: list | None, guidance: float = 1.0, negative: str = "", target=None):
     """Generate an image with Ideogram 4.6 dev.
 
     Args:
@@ -328,15 +332,18 @@ def ideogram_generate(prompt: str, refs: list | None, width: float, height: floa
         magic_prompt: first rewrite the prompt into the model's structured caption.
         encoder: the text encoder (Stock, Heretic or NSFW Vision v3).
         history: earlier results.
+        guidance: classifier-free guidance scale, off at one.
+        negative: negative prompt for guided sampling.
 
     Returns:
         The image file, the seed used, the magic-prompt caption, a status line, and the updated history.
     """
     text, images, width, height, seed = _inputs(prompt, refs, width, height, edit_side, seed, randomize_seed)
     magic = bool(magic_prompt and not text.startswith("{"))
-    image, caption, timings = _run(text, images, width, height, int(steps), seed, bool(snapback), magic, encoder)
+    image, caption, timings = _run(text, images, width, height, int(steps), seed, bool(snapback), magic, encoder, guidance, negative)
     path = _keep(image, dict(model=MODEL_ID, prompt=text, caption=caption, encoder=encoder, seed=seed,
-                             steps=int(steps), size=image.size, refs=len(images), seconds=timings))
+                             steps=int(steps), size=image.size, refs=len(images), seconds=timings,
+                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else ""), target)
     status = f"{encoder} | {image.size[0]}x{image.size[1]} | seed {seed} | {_times(timings)}"
     history = [(path, f"{encoder}: {text[:70]}")] + list(history or [])
     return path, seed, caption, status, history[:12], history[:12]
@@ -344,7 +351,7 @@ def ideogram_generate(prompt: str, refs: list | None, width: float, height: floa
 
 def ideogram_compare(prompt: str, refs: list | None, width: float, height: float, edit_side: float, steps: float,
                      seed: float, randomize_seed: bool, snapback: bool, magic_prompt: bool, which: list | None,
-                     history: list | None):
+                     history: list | None, guidance: float = 1.0, negative: str = "", target=None):
     """Generate the same prompt with the same seed and settings once per chosen text encoder, one after another.
 
     Yields the comparison gallery (one image per encoder, labeled), the captions, a status line, the seed and history.
@@ -358,18 +365,45 @@ def ideogram_compare(prompt: str, refs: list | None, width: float, height: float
     for i, name in enumerate(which, 1):
         yield shots, "\n\n".join(captions), f"{i}/{len(which)}: {name}...", seed, history[:12], history[:12]
         try:
-            image, caption, timings = _run(text, images, width, height, int(steps), seed, bool(snapback), magic, name)
+            image, caption, timings = _run(text, images, width, height, int(steps), seed, bool(snapback), magic, name, guidance, negative)
         except Exception as e:   # one encoder failing does not stop the others
             captions.append(f"**{name}:** failed: {e}")
             continue
         path = _keep(image, dict(model=MODEL_ID, prompt=text, caption=caption, encoder=name, seed=seed,
-                                 steps=int(steps), size=image.size, refs=len(images), seconds=timings))
+                                 steps=int(steps), size=image.size, refs=len(images), seconds=timings,
+                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else ""), target)
         shots.append((path, f"{name} | seed {seed} | {_times(timings)}"))
         if caption:
             captions.append(f"**{name}:** {caption}")
         history = [(path, f"{name}: {text[:70]}")] + history
     yield shots, "\n\n".join(captions), f"Compared {len(shots)} of {len(which)} text encoders | seed {seed}", seed, \
         history[:12], history[:12]
+
+
+def batch(count, folder, prompt, refs, width, height, edit_side, steps, seed, randomize, snapback,
+          magic, encoder, history, guidance, negative):
+    target = generation.output_dir(generation.output_root(), folder)
+    shots = []
+    for index, current in enumerate(generation.seeds(count, seed, randomize, MAX_SEED), 1):
+        live_console.log(f"Ideogram {index}/{count} · seed {current}")
+        path, used, caption, status, _, history = ideogram_generate(
+            prompt, refs, width, height, edit_side, steps, current, False, snapback, magic,
+            encoder, history, guidance, negative, target)
+        shots.append((path, f"Seed {used}"))
+        yield (path, used, caption, f"{index}/{count} · {status}", history, history,
+               gr.update(value=list(shots), visible=count > 1))
+
+
+def compare_batch(count, folder, prompt, refs, width, height, edit_side, steps, seed, randomize,
+                  snapback, magic, which, history, guidance, negative):
+    target = generation.output_dir(generation.output_root(), folder)
+    previous = []
+    for index, current in enumerate(generation.seeds(count, seed, randomize, MAX_SEED), 1):
+        for shots, captions, status, used, _, history in ideogram_compare(
+                prompt, refs, width, height, edit_side, steps, current, False, snapback, magic,
+                which, history, guidance, negative, target):
+            yield previous + shots, captions, f"{index}/{count} · {status}", used, history, history
+        previous.extend(shots)
 
 
 def _picked(name: str) -> str:
@@ -379,7 +413,7 @@ def _picked(name: str) -> str:
 
 DETAILS = """
 Text-to-image and editing with the open [Ideogram 4.6 dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev) weights:
-12 steps, no guidance. Leave the input images empty for text-to-image; add one to edit it. **The first generation loads
+Defaults to 12 steps with guidance off. Leave the input images empty for text-to-image; add one to edit it. **The first generation loads
 the model (about 38 GB; a few minutes) and frees Qwen-Image**; generating on the Qwen-Image tab frees Ideogram again.
 The model is gated: accept its license on Hugging Face, and give the notebook a Colab secret `HF_TOKEN`. Images are
 under the model's non-commercial license. The image model was trained with the stock text encoder; the other two can
@@ -394,36 +428,37 @@ def build(send_to=None) -> dict:
                    chips=["unofficial", ("non-commercial", "warn"), "38 GB, loads on first use"], details=DETAILS)
     with gr.Row(equal_height=False):
         with gr.Column(scale=5):
-            refs = gr.Gallery(label="Input images (optional: the first is edited, the others are references)",
-                              type="filepath", columns=3, object_fit="contain", interactive=True)
+            folder = generation.destination()
             prompt = gr.Textbox(label="Prompt", lines=3,
                                 placeholder="Describe an image, or the change to make to the input image")
-            magic_prompt = gr.Checkbox(label="Magic prompt (rewrite the prompt into the model's structured caption)",
-                                       value=True)
-            encoder = gr.Dropdown(list(ENCODERS), value=STOCK, label="Text encoder")
-            encoder_note = ui.note(_picked(STOCK))
-            with gr.Row():
-                clear_btn = gr.Button("Clear images", variant="secondary", scale=1)
-                run = gr.Button("Generate", variant="primary", elem_classes=["sl-run"], scale=3)
-            with gr.Accordion("Compare text encoders: same prompt, seed and settings, one image each", open=False):
-                compare_with = gr.CheckboxGroup(list(ENCODERS), value=list(ENCODERS), label="Text encoders to compare")
-                compare_btn = gr.Button("Generate with each", variant="secondary")
-            with gr.Accordion("Settings", open=False):
+            run, toggle, count = ui.generation_row("ideogram")
+            with gr.Group(visible=False, elem_id="ideogram-settings") as panel:
+                width, height = generation.size_controls(MAX_SIDE)
                 with gr.Row():
-                    width = gr.Slider(MIN_SIDE, MAX_SIDE, value=1024, step=GRID, label="Width (text-to-image)")
-                    height = gr.Slider(MIN_SIDE, MAX_SIDE, value=1024, step=GRID, label="Height (text-to-image)")
-                edit_side = gr.Slider(512, MAX_SIDE, value=1024, step=64, label="Input image size",
-                                      info="Input images are scaled down to at most this size squared in area. "
-                                           "An edit comes back at the size of the (scaled) first image.")
-                steps = gr.Slider(4, 30, value=12, step=1, label="Steps (12 recommended)")
+                    edit_side = generation.number("Input image size", 1024, 512, MAX_SIDE, 64)
+                    steps = generation.number("Steps", 12, 4, 30)
                 snapback = gr.Checkbox(value=True, label="Snapback",
                                        info="Edits: keep the pixels the edit did not change, so repeated edits do not "
                                             "drift. Turn off for a subtle restyle of the whole image.")
                 with gr.Row():
-                    seed = gr.Number(value=0, precision=0, label="Seed")
+                    seed = generation.number("Seed", 0, 0, MAX_SEED)
                     randomize = gr.Checkbox(value=True, label="Random seed")
+                guidance, negative = ui.guidance_inputs(
+                    "Ideogram dev was trained without guidance. Values above 1 add a second pass per step.")
+                magic_prompt = gr.Checkbox(label="Magic prompt (rewrite the prompt into the model's structured caption)",
+                                           value=True)
+            with gr.Accordion("Compare text encoders: same prompt, seed and settings, one image each", open=False):
+                compare_with = gr.CheckboxGroup(list(ENCODERS), value=list(ENCODERS), label="Text encoders to compare")
+                compare_btn, compare_toggle, compare_count = ui.generation_row("ideogram-compare", "Generate with each")
+            ui.bind_settings(panel, toggle, compare_toggle)
+            encoder = gr.Dropdown(list(ENCODERS), value=STOCK, label="Text encoder")
+            encoder_note = ui.note(_picked(STOCK))
+            refs = gr.Gallery(label="Input images (optional: the first is edited, the others are references)",
+                              type="filepath", columns=3, object_fit="contain", interactive=True)
+            clear_btn = gr.Button("Clear images", variant="secondary")
         with gr.Column(scale=6):
-            out_image = gr.Image(label="Result", type="filepath", height=520, interactive=False)
+            out_image = gr.Image(label="Result", type="filepath", height=520, interactive=False, buttons=["download", "fullscreen"])
+            batch_gallery = generation.gallery()
             status = ui.status()
             with gr.Row():
                 edit_btn = gr.Button("Edit this image", variant="secondary")
@@ -438,10 +473,10 @@ def build(send_to=None) -> dict:
             history = gr.Gallery(label="History (click to show again)", columns=6, height=150, object_fit="cover",
                                  interactive=False)
 
-    settings = [width, height, edit_side, steps, seed, randomize, snapback, magic_prompt]
-    run.click(ideogram_generate, [prompt, refs, *settings, encoder, history_state],
-              [out_image, seed, caption_box, status, history, history_state])
-    compare_btn.click(ideogram_compare, [prompt, refs, *settings, compare_with, history_state],
+    settings = [folder, prompt, refs, width, height, edit_side, steps, seed, randomize, snapback, magic_prompt]
+    run.click(batch, [count, *settings, encoder, history_state, guidance, negative],
+              [out_image, seed, caption_box, status, history, history_state, batch_gallery])
+    compare_btn.click(compare_batch, [compare_count, *settings, compare_with, history_state, guidance, negative],
                       [compare_gallery, compare_captions, status, seed, history, history_state])
     encoder.change(_picked, encoder, encoder_note, api_visibility="private")
     edit_btn.click(lambda img: ([img], "") if img else gr.skip(), out_image, [refs, prompt],

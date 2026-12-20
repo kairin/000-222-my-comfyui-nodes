@@ -106,6 +106,9 @@ def model_repo(repo_id: str, allow_patterns: list[str] | None = None, keep_on_dr
     so a later upload there cannot change what the lab loads).
     """
     from huggingface_hub import snapshot_download
+    from tabs import live_console
+
+    live_console.log(f"Model repository · {repo_id}")
 
     base = small_models_dir() if keep_on_drive else None
     with _repo_lock(repo_id):

@@ -1,0 +1,51 @@
+<style>
+[data-testid="run-history"] .vision-action {
+    display: inline-flex; align-items: center; margin: 4px 6px; padding: 6px 10px;
+    border: 1px solid currentColor; border-radius: 6px; cursor: pointer;
+    font: 500 13px system-ui; letter-spacing: normal; text-transform: none;
+    background: transparent; color: inherit; text-decoration: none;
+}
+[data-testid="run-history"] .vision-action:hover { text-decoration: underline; }
+</style>
+<script>
+(() => {
+    if (!location.pathname.replace(/\/$/, "").endsWith("/gradio_api/runs")) return;
+    function enhance() {
+        for (const run of document.querySelectorAll('[data-testid="run-history"] article.run')) {
+            const output = run.querySelectorAll("section.run-values")[1];
+            if (!output) continue;
+            // Gradio owns the confirmation and the scoped browser history.
+            const remove = run.querySelector("footer button.delete");
+            const title = output;
+            if (remove && title && !title.querySelector("button.vision-action")) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "vision-action";
+                button.textContent = "Delete run";
+                button.title = "Remove this browser history entry. Saved files stay on the server.";
+                button.onclick = () => run.querySelector("footer button.delete")?.click();
+                title.prepend(button);
+            }
+            for (const cell of output.querySelectorAll(".example-cell")) {
+                const urls = [...cell.querySelectorAll("img[src]")].map(img => new URL(img.src, location.href))
+                    .filter(url => url.origin === location.origin && ["http:", "https:", "blob:"].includes(url.protocol));
+                const existing = [...cell.querySelectorAll("a.vision-download")];
+                if (existing.length === urls.length && existing.every((a,i) => a.href === urls[i].href)) continue;
+                existing.forEach(a => a.remove());
+                urls.forEach((url, index) => {
+                    const link = document.createElement("a");
+                    link.className = "vision-action vision-download";
+                    link.textContent = urls.length > 1 ? "Download image " + (index + 1) : "Download image";
+                    link.href = url.href;
+                    link.download = url.pathname.split("/").pop() || "image";
+                    cell.append(link);
+                });
+            }
+        }
+    }
+    new MutationObserver(enhance).observe(document.body, {
+        subtree: true, childList: true, attributes: true, attributeFilter: ["src"]
+    });
+    enhance();
+})();
+</script>

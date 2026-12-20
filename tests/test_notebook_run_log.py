@@ -334,6 +334,8 @@ def test_the_app_step_logs_the_apps_errors_its_exit_code_and_gpu_lines(tmp_path,
             for line in proc.stdout: lines.put(line)
             lines.put(None)
         threading.Thread(target=pump, daemon=True).start()
+        ACCESS = 'https'
+        linked = False
         shown = True
         run_log.every = 0.2
     ''')

@@ -15,6 +15,7 @@ See DESIGN.md.
 import html
 
 import gradio as gr
+from tabs import generation
 
 BRAND = "Vision Lab"
 TAGLINE = "generate · detect · segment · sort"
@@ -105,8 +106,8 @@ THEME = gr.themes.Base(
 )
 
 CSS = """
-/* full width up to 1320px on every tab (without width, the container shrinks to the widest label of the open tab) */
-.gradio-container { width: 100% !important; max-width: 1320px !important; margin: 0 auto !important; }
+/* Let every tab fill its host, including narrow embeds. */
+.gradio-container { width: 100% !important; max-width: none !important; box-sizing: border-box; padding-inline: clamp(8px, 1vw, 20px) !important; }
 
 /* brand bar */
 .sl-brand { display: flex; align-items: center; gap: 14px; padding: 14px 2px 12px;
@@ -216,6 +217,72 @@ def send_row(targets) -> dict:
         return {tab_id: gr.Button(text, size="sm", variant="secondary") for tab_id, text in targets}
 
 
+def generation_row(prefix, text="Generate"):
+    with gr.Row(elem_id=f"{prefix}-generate-row", elem_classes=["generation-row"]):
+        count = gr.Number(1, label="Batch size", show_label=False, minimum=1, maximum=generation.MAX_BATCH,
+                          step=1, precision=0, interactive=True, scale=0, min_width=68,
+                          elem_classes=["gen-number", "batch-count"])
+        run = gr.Button(text, variant="primary", elem_classes=["sl-run"], scale=1, min_width=92)
+        toggle = gr.Button("Settings ▾", scale=0, min_width=108, elem_id=f"{prefix}-settings-toggle")
+    return run, toggle, count
+
+
+def bind_settings(panel, *toggles):
+    """Each generator has independent visibility. Comparison uses the same inputs."""
+    expanded = gr.State(False)
+
+    def toggle_settings(is_open):
+        label = "Settings ▾" if is_open else "Settings ▴"
+        return not is_open, gr.update(visible=not is_open), *([label] * len(toggles))
+
+    gr.on([button.click for button in toggles], toggle_settings, expanded, [expanded, panel, *toggles],
+          queue=False, show_progress="hidden", api_visibility="private")
+
+
+def guidance_inputs(info=None):
+    cfg = generation.number("Guidance (1 = off)", 1.0, 1.0, 8.0, 0.1, info)
+    negative = gr.Textbox(label="Negative prompt (needs guidance above 1)")
+    return cfg, negative
+
+
 def run_button(text: str) -> gr.Button:
     """The one primary button of a tool: the action that runs the model."""
     return gr.Button(text, variant="primary", elem_classes=["sl-run"])
+
+CSS += "\n#lab-console textarea, #lab-startup textarea {font-family: ui-monospace, monospace; font-size: 13px;}"
+CSS += """
+:is(.lora-weight, .gen-number) input[type=number] { appearance: auto; font-variant-numeric: tabular-nums; }
+:is(.lora-weight, .gen-number) input[type=number]::-webkit-inner-spin-button { appearance: auto; opacity: 1; }
+"""
+CSS += """
+.save-destination { flex-wrap: nowrap !important; align-items: center !important; }
+.save-destination .save-picker { flex: 0 0 46px !important; height: 46px; font-size: 20px !important; }
+"""
+CSS += """
+.folder-list { max-height: 260px; overflow-y: auto; }
+.folder-list label { overflow-wrap: anywhere; }
+"""
+CSS += """
+.frame-preview { display: flex; gap: 18px; align-items: center; padding: 10px 14px;
+    font-size: 14px; font-variant-numeric: tabular-nums; color: var(--body-text-color); }
+.frame-stage { display: grid; place-items: center; width: 116px; height: 116px; flex: none; }
+.frame-outline { border: 2px solid #e56134; box-sizing: border-box; border-radius: 2px;
+    background-color: rgba(229,97,52,.13);
+    background-image: linear-gradient(to right, transparent calc(100% - 1px), #e5613466 0),
+                      linear-gradient(to bottom, transparent calc(100% - 1px), #e5613466 0);
+    background-size: 33.333333% 33.333333%; }
+.frame-preview strong { display: block; font-size: 16px; margin-bottom: 3px; }
+.frame-preview small { opacity: .8; }
+"""
+
+CSS += """
+.generation-row { flex-wrap: nowrap !important; align-items: center !important; gap: 6px !important; }
+.generation-row > :has(.batch-count), .generation-row > .batch-count { flex: 0 0 68px !important; min-width: 68px !important; }
+.generation-row .batch-count { padding: 0 !important; }
+.generation-row .batch-count input { height: 46px; text-align: center; padding-inline: 5px; }
+.generation-row button { min-height: 46px; padding-inline: 6px !important; }
+.generation-row button[id$="-settings-toggle"] { white-space: nowrap; }
+@media (max-width: 360px) {
+    .generation-row button[id$="-settings-toggle"] { min-width: 82px !important; font-size: 13px !important; }
+}
+"""

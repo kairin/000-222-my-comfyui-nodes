@@ -169,6 +169,11 @@ def test_ideogram_generates_and_saves_like_qwen_image(no_heavy, tmp_path, monkey
     assert gpu.heavy_loaded() == ["Ideogram 4.6"]
     record = json.loads(next(Path(tmp_path).glob("*-ideogram-s7.json")).read_text())
     assert record["prompt"] == "a red bicycle" and record["encoder"] == "Stock"
+    assert "guidance_scale" not in seen and "negative_prompt" not in seen
+    result = list(ideogram.ideogram_compare("a red bicycle", [], 256, 320, 1024, 12, 8, False, True, False,
+                                            ["Stock"], [], 2.5, "rain"))
+    assert len(result[-1][0]) == 1
+    assert seen["guidance_scale"] == 2.5 and seen["negative_prompt"] == "rain"
 
 
 def test_ideogram_refuses_an_empty_prompt_and_too_many_images():
