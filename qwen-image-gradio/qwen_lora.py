@@ -15,11 +15,8 @@ from dataclasses import dataclass
 import torch
 from safetensors.torch import load_file
 
-DEFAULT_PATTERNS = [
-    "~/Apps/Qwen-Image-2.1-Uncensored-Omni-LoRA-v0.1/*.safetensors",
-    "~/Apps/Qwen-Image-2.1-Fix/*.safetensors",
-    "~/Apps/BFS-Best-Face-Swap/*2.1*.safetensors",
-]
+# Without QWEN_LORA_GLOBS: the .safetensors in any ~/Apps folder whose name has "lora" in it (no LoRA is named here)
+DEFAULT_PATTERNS = ["~/Apps/*[Ll][Oo][Rr][Aa]*/**/*.safetensors"]
 _PREFIXES = ("diffusion_model.", "transformer.")
 
 

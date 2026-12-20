@@ -1,13 +1,13 @@
-# The community Qwen-Image-2.1 VAE
+# A community single-file VAE
 
 Checked 2026-12-20.
 
 ## Result
 
-The single-file VAE in the community repo is the **base Qwen-Image-2.1 VAE, stored in bf16**. It has no other changes.
+The single-file VAE that was checked is the **standard model's VAE, stored in bf16**. It has no other changes. Its repo is not named here: like every model, its URL is only in your list on Drive.
 
-- Community file: `KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF`, `vae/qwen_image_2.1_vae_bf16.safetensors`. It is 0.68 GB, in ComfyUI (Wan 2.2) naming, bf16. Its sha256 starts with `bb21f747`.
-- Base folder: `Qwen/Qwen-Image-2.1`, `vae/`. It is 1.35 GB, in diffusers naming, fp32. Its sha256 starts with `a07a1b7c`.
+- Community file: a single file in a community repo, `vae/<name>_bf16.safetensors`. It is 0.68 GB, in ComfyUI (Wan 2.2) naming, bf16. Its sha256 starts with `bb21f747`.
+- Base folder: the standard model's `vae/` folder. It is 1.35 GB, in diffusers naming, fp32. Its sha256 starts with `a07a1b7c`.
 
 All 238 community tensors are bit-identical to the base tensors cast to bf16. In bf16, the encode and decode outputs are also bit-identical. The app loads the pipeline in bf16 (`app.py`, `dtype=torch.bfloat16`), so the community VAE gives the same images as the base VAE.
 
@@ -17,9 +17,9 @@ Owner decision, 2026-12-20. This replaces an earlier decision on the same day no
 
 How to use it:
 
-1. In `qwen-models/model_urls.txt` on Drive, add this line after the base model (the default list has it as a comment):
-   `https://huggingface.co/KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors`
-2. Run the notebook. Step 8 downloads the file with the ledger rules and converts it once into `vae_diffusers/qwen_image_2.1_vae_bf16/` next to it on Drive. The conversion and a strict-load check run through uv in the app's environment from step 6 (`UV_APP`, the same command that starts the app). A new conversion is written to a `.tmp` folder and replaces the old folder only after the strict load passes; if anything fails, the `.tmp` folder is removed, the old folder stays, and the app offers only the original VAE (step 8 prints a warning). A later run reuses the folder when `converted.json` still matches the file that Hugging Face publishes, the converter script and the base VAE config (all three by SHA-256); a reuse writes nothing, so it needs no free Drive space. Folders made before this record existed are converted once more.
+1. In `qwen-models/model_urls.txt` on Drive, add the file's URL after the standard model:
+   `https://huggingface.co/OWNER/REPO/blob/main/vae/NAME.safetensors`
+2. Run the notebook. Step 8 downloads the file with the ledger rules and converts it once into `vae_diffusers/<file name>/` next to it on Drive. The conversion and a strict-load check run through uv in the app's environment from step 6 (`UV_APP`, the same command that starts the app). A new conversion is written to a `.tmp` folder and replaces the old folder only after the strict load passes; if anything fails, the `.tmp` folder is removed, the old folder stays, and the app offers only the original VAE (step 8 prints a warning). A later run reuses the folder when `converted.json` still matches the file that Hugging Face publishes, the converter script and the base VAE config (all three by SHA-256); a reuse writes nothing, so it needs no free Drive space. Folders made before this record existed are converted once more.
 3. In the app, a **VAE** choice appears. With **original**, nothing changes. With the community VAE, the app runs the denoising once and decodes the same latents with both VAEs. The result is the community image. Only the decoders are compared: the latents are scaled with the original VAE's settings, and in edit mode the reference images are encoded by the original VAE. The status line says whether the two images are identical, and if not, gives the maximum and mean pixel difference and the PSNR. Both images and the numbers are saved in `outputs/`.
 
 Any other single-file VAE in ComfyUI (Wan 2.2) naming works the same way, if it has the Qwen-Image-2.1 layout. The converter refuses any other layout.
@@ -34,7 +34,7 @@ To run it by hand, from `qwen-image-gradio/`:
 
 ```bash
 uv run python tools/convert_comfy_vae.py \
-    --input  qwen_image_2.1_vae_bf16.safetensors \
+    --input  NAME.safetensors \
     --config config.json \
     --output out_dir
 ```

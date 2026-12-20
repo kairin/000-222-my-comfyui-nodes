@@ -49,8 +49,8 @@ def ledgers(drive, local):
 # ---- URLs and the list -----------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("url,repo,path,kind", [
-    ("https://huggingface.co/Qwen/Qwen-Image-2.1", "Qwen/Qwen-Image-2.1", "", "repo"),
-    ("https://huggingface.co/Qwen/Qwen-Image-2.1/tree/main/text_encoder", "Qwen/Qwen-Image-2.1", "text_encoder", "folder"),
+    ("https://huggingface.co/owner/model", "owner/model", "", "repo"),
+    ("https://huggingface.co/owner/model/tree/main/text_encoder", "owner/model", "text_encoder", "folder"),
     ("https://huggingface.co/a/b/blob/main/vae/x.safetensors", "a/b", "vae/x.safetensors", "file"),
     ("https://huggingface.co/a/b/resolve/main/m.gguf?download=true", "a/b", "m.gguf", "file"),
 ])
@@ -67,7 +67,20 @@ def test_parse_rejects_other_hosts():
 def test_read_list_skips_comments_and_blank_lines():
     text = "# c\n\nhttps://huggingface.co/a/b  # trailing\n  https://huggingface.co/c/d/blob/main/f.bin\n"
     assert [t["repo"] for t in ml.read_list(text)] == ["a/b", "c/d"]
-    assert len(ml.read_list(ml.DEFAULT_LIST)) == 1
+    # the list written to a new Drive names no model: instructions only, with OWNER/REPO placeholders
+    assert ml.read_sections(ml.DEFAULT_LIST) == ([], {})
+    assert "huggingface.co/" not in ml.DEFAULT_LIST.replace("huggingface.co/OWNER/REPO", "")
+
+
+def test_a_name_line_starts_a_variant_and_a_variant_with_every_line_commented_is_skipped():
+    text = "https://huggingface.co/a/b\n[Fast]\nhttps://huggingface.co/a/f/tree/main/vae\n[Off]\n# https://huggingface.co/a/o\n"
+    standard, variants = ml.read_sections(text)
+    assert [t["repo"] for t in standard] == ["a/b"] and list(variants) == ["Fast"]
+    assert variants["Fast"][0]["path"] == "vae"
+    with pytest.raises(ValueError, match=r"\[Fast\] twice"):
+        ml.read_sections("[Fast]\nhttps://huggingface.co/a/f\n[Fast]\nhttps://huggingface.co/a/g\n")
+    with pytest.raises(ValueError, match="standard model's name"):
+        ml.read_sections(f"[{ml.STANDARD_LABEL}]\nhttps://huggingface.co/a/f\n")
 
 
 def test_select_by_kind():
@@ -255,7 +268,7 @@ BASE = [sib("model_index.json"), sib("scheduler/scheduler_config.json"), sib("pr
 
 def test_assemble_links_every_component_and_the_vae_comes_from_drive(roots, tmp_path):
     drive, local = roots
-    base = make_target("https://huggingface.co/Qwen/Qwen-Image-2.1", BASE, roots)
+    base = make_target("https://huggingface.co/owner/model", BASE, roots)
     out = str(tmp_path / "pipeline")
     chosen = ml.assemble(out, [base])
     assert sorted(os.listdir(out)) == sorted(("model_index.json",) + ml.COMPONENTS)
@@ -265,23 +278,23 @@ def test_assemble_links_every_component_and_the_vae_comes_from_drive(roots, tmp_
 
 
 def test_a_later_folder_url_overrides_a_component(roots, tmp_path):
-    base = make_target("https://huggingface.co/Qwen/Qwen-Image-2.1", BASE, roots)
+    base = make_target("https://huggingface.co/owner/model", BASE, roots)
     other = make_target("https://huggingface.co/me/better-te/tree/main/text_encoder",
                         [sib("text_encoder/config.json"), sib("text_encoder/t.safetensors")], roots)
     out = str(tmp_path / "pipeline")
     ml.assemble(out, [base, other])
     assert "/better-te/text_encoder" in os.path.realpath(os.path.join(out, "text_encoder"))
-    assert "/Qwen-Image-2.1/transformer" in os.path.realpath(os.path.join(out, "transformer"))
+    assert "/model/transformer" in os.path.realpath(os.path.join(out, "transformer"))
 
 
 def test_single_files_and_non_diffusers_folders_are_kept_but_not_used(roots, tmp_path):
-    base = make_target("https://huggingface.co/Qwen/Qwen-Image-2.1", BASE, roots)
+    base = make_target("https://huggingface.co/owner/model", BASE, roots)
     single = make_target("https://huggingface.co/x/y/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors",
                          [sib("vae/qwen_image_2.1_vae_bf16.safetensors")], roots)       # a lone ComfyUI-style file
     comfy_repo = make_target("https://huggingface.co/x/y", [sib("vae/only_weights.safetensors"), sib("m.gguf")], roots)  # no .json
     out = str(tmp_path / "pipeline")
     ml.assemble(out, [base, single, comfy_repo])
-    assert "/Qwen-Image-2.1/vae" in os.path.realpath(os.path.join(out, "vae"))          # still the base VAE
+    assert "/model/vae" in os.path.realpath(os.path.join(out, "vae"))          # still the base VAE
     assert os.path.exists(single[1][0]["local_path"]) and os.path.exists(comfy_repo[1][1]["local_path"])   # still downloaded
 
 
@@ -290,14 +303,16 @@ def test_assemble_errors_are_clear(roots, tmp_path):
                               [sib("text_encoder/config.json")], roots)
     with pytest.raises(ValueError, match="model_index.json"):
         ml.assemble(str(tmp_path / "p"), [only_folder])
-    incomplete = make_target("https://huggingface.co/Qwen/Qwen-Image-2.1", [sib("model_index.json"), sib("vae/config.json")], roots)
+    incomplete = make_target("https://huggingface.co/owner/model", [sib("model_index.json"), sib("vae/config.json")], roots)
     with pytest.raises(ValueError, match="does not provide"):
         ml.assemble(str(tmp_path / "p"), [incomplete])
 
 
-# ---- model variants (Turbo) ------------------------------------------------------------------------------------
+# ---- model variants (an 8-step checkpoint, say) ---------------------------------------------------------------------------------
 
-TURBO = "https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo"
+FAST = "https://huggingface.co/owner/model-fast"
+FAST_URLS = "\n".join([FAST + "/tree/main/transformer", FAST + "/tree/main/vae", FAST + "/tree/main/scheduler",
+                       FAST + "/tree/main/processor", FAST + "/blob/main/model_index.json"])
 
 
 def write_index(target, cls="QwenImage21Pipeline"):
@@ -307,57 +322,50 @@ def write_index(target, cls="QwenImage21Pipeline"):
 
 
 def standard_pipeline(roots, tmp_path):
-    base = make_target("https://huggingface.co/Qwen/Qwen-Image-2.1", BASE, roots)
+    base = make_target("https://huggingface.co/owner/model", BASE, roots)
     write_index(base)
     out = str(tmp_path / "pipeline")
     ml.assemble(out, [base])
     return out
 
 
-def turbo_targets(roots):
+def fast_targets(roots):
     files = {"transformer": [sib("transformer/config.json"), sib("transformer/w-00001-of-00002.safetensors")],
              "vae": [sib("vae/config.json"), sib("vae/diffusion_pytorch_model.safetensors")],
              "scheduler": [sib("scheduler/scheduler_config.json")],
              "processor": [sib("processor/tokenizer.json"), sib("processor/processor_config.json")]}
     targets = []
-    for t in ml.read_list(ml.TURBO_URLS):
+    for t in ml.read_list(FAST_URLS):
         sibs = [sib("model_index.json")] if t["kind"] == "file" else files[t["path"]]
         targets.append(make_target(t["url"], sibs, roots))
     write_index(targets[-1])
     return targets
 
 
-def test_turbo_urls_are_the_parts_that_differ_and_not_the_text_encoder():
-    targets = ml.read_list(ml.TURBO_URLS)
-    assert {t["repo"] for t in targets} == {"Qwen/Qwen-Image-2.1-Turbo"}
-    assert sorted(t["path"] for t in targets) == ["model_index.json", "processor", "scheduler", "transformer", "vae"]
-    assert all(t["kind"] == ("file" if t["path"] == "model_index.json" else "folder") for t in targets)
-
-
 def test_variant_dir_is_next_to_the_standard_pipeline():
-    assert ml.variant_dir("/content/models", ml.TURBO_LABEL) == "/content/models/pipeline-turbo"
+    assert ml.variant_dir("/content/models", "Fast (8 steps)") == "/content/models/pipeline-fast"
     assert ml.variant_dir("/m", "Something Else (x)") == "/m/pipeline-something-else"
 
 
-def test_assemble_variant_takes_the_turbo_parts_and_the_standard_text_encoder(roots, tmp_path):
+def test_assemble_variant_takes_the_variant_parts_and_the_standard_text_encoder(roots, tmp_path):
     drive, _local = roots
     standard = standard_pipeline(roots, tmp_path)
-    out = str(tmp_path / "pipeline-turbo")
-    chosen = ml.assemble_variant(out, standard, turbo_targets(roots))
+    out = str(tmp_path / "pipeline-fast")
+    chosen = ml.assemble_variant(out, standard, fast_targets(roots))
     real = lambda d, name: os.path.realpath(os.path.join(d, name))
     assert sorted(os.listdir(out)) == sorted(("model_index.json",) + ml.COMPONENTS)
     for comp in ("transformer", "vae", "scheduler", "processor"):
-        assert "/Qwen-Image-2.1-Turbo/" + comp in real(out, comp)
-    assert real(out, "vae").startswith(os.path.realpath(drive))              # the Turbo VAE is on Drive, like the standard one
+        assert "/model-fast/" + comp in real(out, comp)
+    assert real(out, "vae").startswith(os.path.realpath(drive))              # the variant's VAE is on Drive, like the standard one
     assert real(out, "text_encoder") == real(standard, "text_encoder")       # the 17.5 GB text encoder is shared
-    assert "/Qwen-Image-2.1-Turbo/model_index.json" in real(out, "model_index.json")   # Turbo's sigma schedule
-    assert "/Qwen-Image-2.1/transformer" in real(standard, "transformer")    # the standard pipeline is unchanged
+    assert "/model-fast/model_index.json" in real(out, "model_index.json")   # the variant's sigma schedule
+    assert "/model/transformer" in real(standard, "transformer")    # the standard pipeline is unchanged
     assert set(chosen) == set(ml.COMPONENTS) | {"model_index.json"}
 
 
 def test_assemble_variant_uses_the_standard_index_and_ignores_parts_without_a_config(roots, tmp_path):
     standard = standard_pipeline(roots, tmp_path)
-    weights_only = make_target(TURBO + "/tree/main/transformer", [sib("transformer/w.safetensors")], roots)   # no config.json
+    weights_only = make_target(FAST + "/tree/main/transformer", [sib("transformer/w.safetensors")], roots)   # no config.json
     out = str(tmp_path / "pipeline-x")
     ml.assemble_variant(out, standard, [weights_only])
     real = lambda d, name: os.path.realpath(os.path.join(d, name))

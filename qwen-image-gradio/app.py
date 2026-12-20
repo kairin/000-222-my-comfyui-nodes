@@ -3,8 +3,8 @@
 Run:  uv run python app.py            (http://127.0.0.1:7860)
 Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_PORT, GRADIO_SERVER_NAME,
       QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
-      QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, such as Qwen-Image-2.1-Turbo, is offered next to
-                            the standard model in QWEN_MODEL_DIR)
+      QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, a [label] variant of the notebook's model list, is
+                            offered next to the standard model in QWEN_MODEL_DIR)
 """
 from __future__ import annotations
 
@@ -43,8 +43,8 @@ ORIGINAL = "original"
 EXTRA_VAES: dict[str, str] = json.loads(os.environ.get("QWEN_EXTRA_VAES") or "{}")
 _vaes: dict = {}  # label -> loaded extra VAE
 
-STANDARD = "Qwen-Image-2.1 (standard)"
-# Model variants next to the standard model, e.g. Qwen-Image-2.1-Turbo after model_list.assemble_variant.
+STANDARD = "Standard model"   # the same label as model_list.STANDARD_LABEL
+# Model variants next to the standard model: the [label] sections of the model list, after model_list.assemble_variant.
 MODEL_VARIANTS: dict[str, str] = json.loads(os.environ.get("QWEN_MODEL_VARIANTS") or "{}")
 _pipe_model: str | None = None  # the model whose pipeline is loaded
 
@@ -116,7 +116,7 @@ def get_pipe(model: str = STANDARD):
 
 
 def denoise_steps(pipe, steps) -> int:
-    """The steps the pipeline runs: a saved schedule (Turbo's sample_sigmas in model_index.json) fixes them and the
+    """The steps the pipeline runs: a saved schedule (sample_sigmas in a variant's model_index.json, for example 8 steps) fixes them and the
     Steps setting is not used; otherwise the Steps setting."""
     config = getattr(pipe, "config", None)
     sigmas = config.get("sample_sigmas") if hasattr(config, "get") else None
@@ -314,11 +314,12 @@ def build():
                     width = gr.Slider(0, 2048, 1024, step=16, label="Width (0 = from reference)")
                     height = gr.Slider(0, 2048, 1024, step=16, label="Height (0 = from reference)")
                 with gr.Row():
-                    steps = gr.Slider(1, 60, 40, step=1, label="Steps (standard model: 40; 4/8 for turbo LoRAs)")
+                    steps = gr.Slider(1, 60, 40, step=1, label="Steps (standard model: 40; 4/8 for few-step LoRAs)")
                     seed = gr.Number(-1, label="Seed (-1 = random)", precision=0)
                 model_pick = gr.Radio(model_choices(), value=STANDARD, visible=len(MODEL_VARIANTS) > 0,
-                                      label="Model (Turbo runs its own saved 8-step schedule, so the Steps setting is "
-                                            "not used; switching the model reloads it: a couple of minutes)")
+                                      label="Model (a variant with a saved schedule, for example 8 steps, runs that "
+                                            "schedule, so the Steps setting is not used; switching the model reloads "
+                                            "it: a couple of minutes)")
                 vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
                                     label="VAE (another VAE decodes the same latents as the original; "
                                           "the status line shows how much the two images differ)")

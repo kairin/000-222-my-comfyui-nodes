@@ -82,6 +82,23 @@ def test_a_gpu_too_small_even_with_offload_is_named(capsys):
     assert "WARNING: 15.0 GiB is too small even with OFFLOAD" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(("gpu", "setting", "download_only", "says"), [
+    (None, "auto", True, "No GPU (a CPU runtime), so this is a download-only run: go on with steps 2-8."),
+    (A100, "auto", False, None),
+    (A100, True, True, "DOWNLOAD_ONLY = True: a download-only run: go on with steps 2-8."),
+    (None, True, True, "No GPU (a CPU runtime), so this is a download-only run"),
+])
+def test_no_gpu_makes_a_download_only_run_instead_of_a_stop(gpu, setting, download_only, says, capsys):
+    g = step1_decides(gpu, DOWNLOAD_ONLY=setting)
+    assert g["DOWNLOAD_ONLY"] is download_only
+    out = capsys.readouterr().out
+    if says:
+        assert says in out and "the model files that are kept on your Drive (the VAEs)" in out
+        assert "not used: step 9 does not start the app on a download-only run" in out
+    else:
+        assert "download-only" not in out
+
+
 def test_a_wrong_value_stops_step_1():
     with pytest.raises(SystemExit, match=r"OFFLOAD \(step 1\) must be 'auto', True or False, not 'yes'"):
         step1_decides(A100, OFFLOAD="yes")

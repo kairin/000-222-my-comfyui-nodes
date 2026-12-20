@@ -1,8 +1,8 @@
 """The converter against the REAL tensor layout of both VAE files (names and shapes from their headers, no weights).
 
 tests/data/qwen21_vae_shapes.json holds the names and shapes of
-  community: KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF  vae/qwen_image_2.1_vae_bf16.safetensors
-  base:      Qwen/Qwen-Image-2.1                                     vae/diffusion_pytorch_model.safetensors
+  community: a single-file community VAE (ComfyUI naming, bf16)  vae/<name>_bf16.safetensors
+  base:      the standard model's VAE folder                     vae/diffusion_pytorch_model.safetensors
 tests/data/qwen21_vae_config.json is the base repo's vae/config.json.
 """
 import json
