@@ -1,7 +1,8 @@
 """Concept segmentation tab: type what to find ("dog, red car") and SAM 3 outlines every match in the image. Up to six
-phrases share one pass over the image; a panorama (a very wide or tall image) is cut into overlapping tiles and merged
-back. Example prompts fill the prompt box, and the last results stay in a "Recent results" gallery (this browser
-session only). Meta's SAM 3 weights are gated and under the SAM License.
+phrases share one pass over the image, or "One result per phrase" segments each phrase on its own; a panorama (a
+very wide or tall image) is cut into overlapping tiles and merged back. Example prompts fill the prompt box, and the
+last results stay in a "Recent results" gallery (this browser session only). Meta's SAM 3 weights are gated and
+under the SAM License.
 
 Built to the tab contract in tabs/README.md; the model and the drawing helpers are in tabs/sam3_model.py.
 """
@@ -93,6 +94,53 @@ def sam3_concept(image: str | None, prompts: str, threshold: float, mask_thresho
             _status(found, phrases, note))
 
 
+def sam3_concept_each(image: str | None, prompts: str, threshold: float, mask_threshold: float, show_boxes: bool,
+                      panorama: bool = True, history: list | None = None) -> tuple[str, str, str, list, list]:
+    """Like sam3_concept, but each phrase is segmented on its own and gets its own result, so matches of different
+    phrases never hide each other ("person" and "person with umbrella" both show in full).
+
+    Args:
+        image: the image file.
+        prompts: up to 6 short noun phrases separated by commas, for example "dog, red car".
+        threshold: the detection threshold (0 to 1); 0.5 is a good start.
+        mask_threshold: the mask threshold (0 to 1); 0.5 is a good start.
+        show_boxes: draw a box on each match, with its phrase and its score.
+        panorama: cut a panorama into overlapping tiles (as in sam3_concept). Default True.
+        history: (set by the app) the recent results of this browser session.
+
+    Returns:
+        The first phrase's overlay and mask image, a line that says what each phrase found, and the recent results
+        with one overlay per phrase first (captioned "phrase · matches").
+    """
+    phrases = sam3.parse_phrases(prompts, MAX_PHRASES)
+    threshold = sam3.check_threshold(threshold, "detection threshold")
+    mask_threshold = sam3.check_threshold(mask_threshold, "mask threshold")
+    original = open_rgb(image, "an image (or send one from another tab)")
+    sam3.load()
+    sam3.check_lengths(phrases)
+    results, notes, seconds = [], [], 0.0
+    first_mask = None
+    for phrase in phrases:
+        img, found, note = sam3.segment_image(original, [phrase], threshold, mask_threshold, bool(panorama))
+        colors = sam3.instance_colors(len(found.scores))
+        overlay = sam3.blend(img, found.labels, colors)
+        if show_boxes:
+            _draw_boxes(overlay, found, [phrase], colors)
+        count = len(found.scores)
+        results.append((save_png(overlay, "sam3_concept_"), f"{phrase} · {count}"))
+        if first_mask is None:
+            first_mask = save_png(sam3.mask_image(found.labels), "sam3_mask_")
+        seconds += found.seconds
+        if note and note not in notes:
+            notes.append(note)
+    total = sum(int(caption.rsplit(" · ", 1)[1]) for _, caption in results)
+    status = " | ".join([sam3.NAME, f"{len(phrases)} phrase{'' if len(phrases) == 1 else 's'}, one result each: "
+                         + ", ".join(caption.replace(" · ", " x") for _, caption in results),
+                         f"{total} match{'' if total == 1 else 'es'}", f"{seconds:.1f}s", *notes])
+    history = (results + list(history or []))[:HISTORY]
+    return results[0][0], first_mask, status, history, history
+
+
 def _fill_prompt(choice: str | None):
     """An example prompt from the menu into the prompt box."""
     return choice if choice else gr.update()
@@ -129,7 +177,9 @@ image at least {sam3.PANORAMA_RATIO} times wider than tall (or taller than wide)
 (at most {sam3.MAX_TILES}), so the model does not see it squashed; an object seen by two tiles is merged into one, and
 the result is drawn up to {sam3.PANORAMA_MAX_PIXELS / 1e6:.1f} megapixels and {sam3.PANORAMA_MAX_SIDE} pixels long
 (turn tiling off under **Settings**). **Example prompts** fill the prompt box; **Recent results** keeps your last
-{HISTORY} results in this browser session; **Reset** empties the inputs and results. The weights (3.4 GB, downloaded on
+{HISTORY} results in this browser session; **One result per phrase** segments each phrase on its own (one pass each,
+so matches of different phrases never hide each other) and puts one result per phrase there; **Reset** empties the
+inputs and results. The weights (3.4 GB, downloaded on
 first use) are gated, under the [SAM License](https://huggingface.co/facebook/sam3/blob/main/LICENSE).
 """
 
@@ -152,7 +202,9 @@ def build() -> dict:
                 show_boxes = gr.Checkbox(value=True, label="Draw boxes with the phrase and the score")
                 panorama = gr.Checkbox(value=True, label="Panoramas: cut very wide or tall images into tiles")
             run = ui.run_button("Find and outline")
-            reset = gr.Button("Reset", variant="secondary", size="sm")
+            with gr.Row():
+                each = gr.Button("One result per phrase", variant="secondary", size="sm")
+                reset = gr.Button("Reset", variant="secondary", size="sm")
         with gr.Column():
             with gr.Tabs():
                 with gr.Tab("Overlay"):
@@ -160,7 +212,7 @@ def build() -> dict:
                 with gr.Tab("Masks"):
                     mask_out = gr.Image(type="filepath", label="Masks (white on black)", interactive=False)
             status = ui.status()
-            with gr.Accordion(f"Recent results (the last {HISTORY})", open=False):
+            with gr.Accordion(f"Recent results (the last {HISTORY})", open=False) as recent:
                 history_out = gr.Gallery(label="Recent results", columns=4, height=260, object_fit="contain",
                                          preview=False, interactive=False)
                 forget = gr.Button("Clear the recent results", variant="secondary", size="sm")
@@ -172,6 +224,8 @@ def build() -> dict:
                     api_visibility="private")
     run.click(sam3_concept, inputs, outputs).success(**remember)
     prompts.submit(sam3_concept, inputs, outputs, api_visibility="private").success(**remember)
+    each.click(sam3_concept_each, [*inputs, history], [overlay_out, mask_out, status, history_out, history]).success(
+        lambda: gr.Accordion(open=True), None, recent, api_visibility="private")
     examples.input(_fill_prompt, examples, prompts, api_visibility="private")
     reset.click(_reset, None, [image_in, prompts, examples, overlay_out, mask_out, status], api_visibility="private")
     forget.click(_forget, None, [history_out, history], api_visibility="private")

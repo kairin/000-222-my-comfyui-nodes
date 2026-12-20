@@ -324,8 +324,9 @@ def _place(rects: list, x: float, y: float, w: float, h: float, width: int, heig
     return x, y
 
 
-def _draw(image: Image.Image, graph: Graph) -> Image.Image:
-    """Numbered boxes, and an arrow from subject to object for each relation, with the predicate and its score."""
+def _draw(image: Image.Image, graph: Graph, show_labels: bool = True) -> Image.Image:
+    """Boxes, and an arrow from subject to object for each relation, with the predicate and its score; with
+    show_labels, each box also carries its number and class name."""
     out = image.convert("RGB").copy()
     draw = ImageDraw.Draw(out)
     side = max(out.size)
@@ -365,8 +366,9 @@ def _draw(image: Image.Image, graph: Graph) -> Image.Image:
         draw.rectangle([tx, ty, tx + tw, ty + th], fill=color)
         draw.text((tx + pad - left, ty + pad - top), text, fill=_ink_on(color), font=font)
 
-    for i, (x1, y1, _x2, _y2) in enumerate(graph.boxes.tolist()):
-        put(_name(graph, i), colors[i], x1, y1, centred=False)
+    if show_labels:
+        for i, (x1, y1, _x2, _y2) in enumerate(graph.boxes.tolist()):
+            put(_name(graph, i), colors[i], x1, y1, centred=False)
     for text, color, x, y in rel_labels:
         put(text, color, x, y, centred=True)
     return out
@@ -402,7 +404,7 @@ def _status(graph: Graph, seconds: float, notes: list[str]) -> str:
 
 def relate_anything(image: str | None, objects: str = DEFAULT_OBJECTS, predicates: str = DEFAULT_PREDICATE_TEXT,
                     threshold: float = 0.35, top_k: int = 10, decode: str = "merged", max_regions: int = 8,
-                    min_score: float = 0.25) -> tuple[str, list[list], dict, str]:
+                    min_score: float = 0.25, show_labels: bool = True) -> tuple[str, list[list], dict, str]:
     """Find objects in an image and rank the relations between them: an open-vocabulary scene graph (RelateAnything).
 
     Grounding DINO finds the objects named in `objects`; the RelateAnything relation model (maelic/relsgg-vits16plus)
@@ -420,6 +422,7 @@ def relate_anything(image: str | None, objects: str = DEFAULT_OBJECTS, predicate
             do), whose scores are ranks, not probabilities.
         max_regions: the most objects kept, the most confident first (2 to 20).
         min_score: with decode "merged", relations that score lower are dropped (0 to 1). Not used with "split".
+        show_labels: write each object's number and class name on its box (default True).
 
     Returns:
         The image with numbered boxes and an arrow from subject to object for each relation; a table of triplets
@@ -453,7 +456,7 @@ def relate_anything(image: str | None, objects: str = DEFAULT_OBJECTS, predicate
         notes.append(f"kept the {len(graph.boxes)} most confident of {graph.found} objects")
     rows = [[_name(graph, s), p, _name(graph, o), round(sc, 3), tag] for s, o, p, sc, tag in graph.relations]
     scale = source.width / img.width
-    return (save_png(_draw(img, graph), "relate_anything_"), rows,
+    return (save_png(_draw(img, graph, bool(show_labels)), "relate_anything_"), rows,
             _json(graph, scale, source.size, decode, names), _status(graph, time.perf_counter() - t, notes))
 
 
@@ -513,6 +516,7 @@ def build() -> dict:
                     top_k = gr.Slider(1, 50, value=10, step=1, label="Top-k relations")
                     min_score = gr.Slider(0.0, 0.95, value=0.25, step=0.05,
                                           label="Lowest relation score (merged graph)")
+                show_labels = gr.Checkbox(value=True, label="Show region labels (number and class on each box)")
                 with gr.Group():
                     decode = gr.Radio(DECODES, value="merged", label="Graph decode")
                 decode_note = ui.note(_decode_note("merged"))
@@ -527,7 +531,7 @@ def build() -> dict:
                     graph_json = gr.JSON(label="Scene graph (JSON)")
             status = ui.status()
 
-    inputs = [image_in, objects, predicates, threshold, top_k, decode, max_regions, min_score]
+    inputs = [image_in, objects, predicates, threshold, top_k, decode, max_regions, min_score, show_labels]
     outputs = [graph_out, table, graph_json, status]
     run.click(relate_anything, inputs, outputs)
     decode.change(_decode_note, decode, decode_note, api_visibility="private")

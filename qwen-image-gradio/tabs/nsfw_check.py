@@ -61,7 +61,8 @@ LABELS = ["FEMALE_GENITALIA_COVERED", "FACE_FEMALE", "BUTTOCKS_EXPOSED", "FEMALE
           "ANUS_COVERED", "FEMALE_BREAST_COVERED", "BUTTOCKS_COVERED"]
 EXPLICIT = ["FEMALE_GENITALIA_EXPOSED", "MALE_GENITALIA_EXPOSED", "FEMALE_BREAST_EXPOSED", "BUTTOCKS_EXPOSED",
             "ANUS_EXPOSED"]   # counted as explicit, drawn in the accent colour and blurred by default
-NMS_IOU = 0.45          # NudeNet's overlap limit (one box per region, whatever its class)
+NMS_IOU = 0.45          # NudeNet's overlap limit (one box per region, whatever its class); the default
+BOX_LABELS = {"box": "Box only", "label": "Box and class", "confidence": "Box, class and score"}
 MAX_IMAGES = 200
 BATCH_EDGE = 640        # batch images are opened at this long edge (the 640m detector's input; the thumbnails)
 MAX_SIDE = 2048         # a single image is checked and drawn at most this large
@@ -220,8 +221,9 @@ def _nms(boxes: np.ndarray, scores: np.ndarray, iou: float) -> list[int]:
     return keep
 
 
-def detect(image: Image.Image, key: str, threshold: float) -> list[dict]:
-    """NudeNet regions in the image: [{"class", "score", "box": [x1, y1, x2, y2]}], the most confident first."""
+def detect(image: Image.Image, key: str, threshold: float, overlap: float = NMS_IOU) -> list[dict]:
+    """NudeNet regions in the image: [{"class", "score", "box": [x1, y1, x2, y2]}], the most confident first. Of two
+    boxes that overlap more than `overlap` (IoU), only the more confident is kept."""
     if key == "off":
         return []
     session = _session(key)
@@ -242,7 +244,7 @@ def detect(image: Image.Image, key: str, threshold: float) -> list[dict]:
                       np.clip(cx + bw / 2, 0, w), np.clip(cy + bh / 2, 0, h)], axis=1)
     cls, score = cls[keep], score[keep]
     found = []
-    for i in _nms(boxes, score, NMS_IOU):
+    for i in _nms(boxes, score, overlap):
         x1, y1, x2, y2 = (int(round(float(v))) for v in boxes[i])
         if x2 > x1 and y2 > y1:
             found.append({"class": LABELS[int(cls[i])], "score": round(float(score[i]), 3), "box": [x1, y1, x2, y2]})
@@ -258,8 +260,9 @@ def _font(size: int):
         return ImageFont.load_default()
 
 
-def draw_regions(image: Image.Image, regions: list[dict]) -> Image.Image:
-    """The image with a box and "class score" on each region: explicit regions in the accent colour, others dark."""
+def draw_regions(image: Image.Image, regions: list[dict], labels: str = "confidence") -> Image.Image:
+    """The image with a box on each region and, by `labels`, nothing ("box"), the class ("label") or the class and
+    score ("confidence") on it: explicit regions in the accent colour, others dark."""
     out = image.copy()
     d = ImageDraw.Draw(out)
     side = max(out.size)
@@ -269,7 +272,9 @@ def draw_regions(image: Image.Image, regions: list[dict]) -> Image.Image:
         color = ui.SAFELIGHT.c600 if r["class"] in EXPLICIT else ui.PAPER.c700
         x1, y1, x2, y2 = r["box"]
         d.rectangle([x1, y1, x2, y2], outline=color, width=line)
-        text = f"{pretty(r['class'])} {r['score']:.2f}"
+        if labels == "box":
+            continue
+        text = pretty(r["class"]) + (f" {r['score']:.2f}" if labels == "confidence" else "")
         left, top, right, bottom = d.textbbox((0, 0), text, font=font)
         tw, th = right - left + 2 * pad, bottom - top + 2 * pad
         tx = min(x1, max(0, out.width - tw))
@@ -296,8 +301,10 @@ def blur_regions(image: Image.Image, regions: list[dict], classes) -> Image.Imag
 
 # ---- inputs ----
 
-def _check(threshold, detector: str, region_threshold, blur) -> tuple[float, float, list[str]]:
-    threshold, region_threshold = float(threshold), float(region_threshold)
+def _check(threshold, detector: str, region_threshold, blur, overlap=NMS_IOU) -> tuple[float, float, list[str], float]:
+    threshold, region_threshold, overlap = float(threshold), float(region_threshold), float(overlap)
+    if not 0.05 <= overlap <= 1.0:
+        raise gr.Error("The overlap threshold must be between 0.05 and 1.")
     if not 0.0 <= threshold <= 1.0:
         raise gr.Error("The NSFW threshold must be between 0 and 1.")
     if not 0.01 <= region_threshold <= 1.0:
@@ -308,7 +315,7 @@ def _check(threshold, detector: str, region_threshold, blur) -> tuple[float, flo
     unknown = [c for c in blur if c not in LABELS]
     if unknown:
         raise gr.Error(f"Unknown region class {unknown[0]!r}: use NudeNet names such as FEMALE_BREAST_EXPOSED.")
-    return threshold, region_threshold, blur
+    return threshold, region_threshold, blur, overlap
 
 
 def _models(detector: str) -> str:
@@ -325,7 +332,8 @@ def _regions_text(regions: list[dict]) -> str:
 
 
 def nsfw_check(image: str | None, threshold: float = 0.5, detector: str = DEFAULT_DETECTOR,
-               region_threshold: float = 0.25, blur: list[str] | None = None) -> tuple[str, str | None, dict, str]:
+               region_threshold: float = 0.25, blur: list[str] | None = None, overlap: float = NMS_IOU,
+               labels: str = "confidence") -> tuple[str, str | None, dict, str]:
     """Check one image: is it safe for work (a whole-image score), and which body regions show (boxes).
 
     Args:
@@ -336,13 +344,19 @@ def nsfw_check(image: str | None, threshold: float = 0.5, detector: str = DEFAUL
         region_threshold: the lowest score (0.01 to 1) for a region to be kept; 0.25 by default, as in NudeNet.
         blur: the region classes to blur in the censored copy, as NudeNet names (for example FEMALE_BREAST_EXPOSED,
             FACE_FEMALE); by default the five explicit classes (genitalia, female breast, buttocks, anus exposed).
+        overlap: the overlap threshold (IoU, 0.05 to 1): of two boxes that overlap more, only the more confident
+            is kept; 0.45 by default, as in NudeNet.
+        labels: what is written on each box: "box" (nothing), "label" (the class) or "confidence" (the class and
+            the score, the default).
 
     Returns:
         The image with a labelled box on each region; a censored copy with the chosen regions blurred (None when
         the detector is off); the result as JSON (label, nsfw_score, regions with class, score and box
         [x1, y1, x2, y2] in pixels, region_counts, explicit_regions); and a status line.
     """
-    threshold, region_threshold, blur = _check(threshold, detector, region_threshold, blur)
+    threshold, region_threshold, blur, overlap = _check(threshold, detector, region_threshold, blur, overlap)
+    if labels not in BOX_LABELS:
+        raise gr.Error(f"labels must be one of {', '.join(BOX_LABELS)}.")
     img = open_rgb(image, "an image (or send one from another tab)")
     note = ""
     if max(img.size) > MAX_SIDE:
@@ -351,7 +365,7 @@ def nsfw_check(image: str | None, threshold: float = 0.5, detector: str = DEFAUL
         note = f" | checked at {img.width}x{img.height} (input {w}x{h})"
     t = time.perf_counter()
     score = float(classify([img])[0])
-    regions = detect(img, detector, region_threshold)
+    regions = detect(img, detector, region_threshold, overlap)
     label = "nsfw" if score >= threshold else "normal"
     result = {"label": label, "nsfw_score": round(score, 3), "threshold": threshold, "classifier": CLASSIFIER,
               "detector": None if detector == "off" else f"NudeNet {detector}", "regions": regions,
@@ -360,12 +374,12 @@ def nsfw_check(image: str | None, threshold: float = 0.5, detector: str = DEFAUL
     found = f"{label} (score {score:.2f})" + ("" if detector == "off" else f" · {_regions_text(regions)}")
     status = f"{_models(detector)} | {found} | {time.perf_counter() - t:.1f}s{note}"
     censored = None if detector == "off" else save_png(blur_regions(img, regions, blur), "nsfw_censored_")
-    return save_png(draw_regions(img, regions), "nsfw_regions_"), censored, result, status
+    return save_png(draw_regions(img, regions, labels), "nsfw_regions_"), censored, result, status
 
 
 def nsfw_batch(files: list[str] | None, threshold: float = 0.5, detector: str = DEFAULT_DETECTOR,
                region_threshold: float = 0.25, blur_gallery: bool = False, blur: list[str] | None = None,
-               progress=gr.Progress()) -> tuple[list, pd.DataFrame, str, str]:
+               overlap: float = NMS_IOU, progress=gr.Progress()) -> tuple[list, pd.DataFrame, str, str]:
     """Check up to 200 images for dataset curation: a label and an nsfw score each, and the regions found.
 
     Args:
@@ -375,6 +389,7 @@ def nsfw_batch(files: list[str] | None, threshold: float = 0.5, detector: str = 
         region_threshold: the lowest score (0.01 to 1) for a region to be kept; 0.25 by default.
         blur_gallery: blur the chosen region classes in the gallery thumbnails.
         blur: the region classes to blur (NudeNet names); by default the five explicit classes.
+        overlap: the overlap threshold (IoU, 0.05 to 1) between region boxes; 0.45 by default.
         progress: (set by Gradio) a progress bar.
 
     Returns:
@@ -382,7 +397,7 @@ def nsfw_batch(files: list[str] | None, threshold: float = 0.5, detector: str = 
         nsfw_score, regions, explicit, classes); the same as a CSV file, with each region's class, score and box;
         and a status line.
     """
-    threshold, region_threshold, blur = _check(threshold, detector, region_threshold, blur)
+    threshold, region_threshold, blur, overlap = _check(threshold, detector, region_threshold, blur, overlap)
     t = time.perf_counter()
     progress(0, desc="Opening the images")
     images, names, skipped = open_images(files, MAX_IMAGES, long_edge=BATCH_EDGE, what="images")
@@ -392,7 +407,7 @@ def nsfw_batch(files: list[str] | None, threshold: float = 0.5, detector: str = 
     for i, img in enumerate(images):
         if detector != "off":
             progress(0.3 + 0.6 * i / len(images), desc=f"Finding regions (NudeNet {detector}): {i + 1}/{len(images)}")
-        regions.append(detect(img, detector, region_threshold))
+        regions.append(detect(img, detector, region_threshold, overlap))
     order = sorted(range(len(images)), key=lambda i: (-float(scores[i]),
                                                       -sum(r["class"] in EXPLICIT for r in regions[i]), names[i]))
     folder = tempfile.mkdtemp(prefix="nsfw_batch_")
@@ -434,7 +449,9 @@ models exported to ONNX; code and weights under the AGPL-3.0, like Ultralytics Y
 each body part it finds: 18 classes, exposed or covered, and male and female faces. The five explicit classes
 (genitalia, female breast, buttocks and anus, exposed) are drawn in the accent colour and blurred in the **censored
 copy** by default; pick other classes in Settings (faces, for example, to anonymise a set). 640m is more accurate, 320n
-faster; both run on the CPU and are downloaded from the NudeNet GitHub release on first use.
+faster; both run on the CPU and are downloaded on first use (from the NudeNet GitHub release, or a pinned Hugging
+Face copy of it, checked by SHA-256). The **overlap threshold** decides when two boxes are one region (only the more
+confident is kept); **On the boxes** chooses what is written on them.
 
 **Batch:** up to {MAX_IMAGES} images, opened at {BATCH_EDGE} px on the long edge (JPEGs are decoded at reduced size).
 The gallery is sorted by nsfw score, highest first; the table and the CSV give each file's label, score and regions (the
@@ -457,6 +474,9 @@ def build() -> dict:
         with gr.Row():
             threshold = gr.Slider(0.05, 0.95, value=0.5, step=0.05, label="NSFW threshold (whole image)")
             region_threshold = gr.Slider(0.05, 0.95, value=0.25, step=0.05, label="Region threshold")
+            overlap = gr.Slider(0.05, 0.95, value=NMS_IOU, step=0.05, label="Overlap threshold (IoU)")
+        labels = gr.Radio([(text, key) for key, text in BOX_LABELS.items()], value="confidence",
+                          label="On the boxes")
         blur = gr.CheckboxGroup([(pretty(c), c) for c in LABELS], value=list(EXPLICIT),
                                 label="Regions to blur (censored copy and, if asked, the batch gallery)")
     with gr.Tabs():
@@ -488,8 +508,8 @@ def build() -> dict:
                     csv_out = gr.File(label="Results (CSV)", interactive=False)
 
     detector.change(detector_note, detector, note, api_visibility="private")
-    run_one.click(nsfw_check, [image_in, threshold, detector, region_threshold, blur],
+    run_one.click(nsfw_check, [image_in, threshold, detector, region_threshold, blur, overlap, labels],
                   [regions_out, censored_out, result, status_one])
-    run_batch.click(nsfw_batch, [files, threshold, detector, region_threshold, blur_gallery, blur],
+    run_batch.click(nsfw_batch, [files, threshold, detector, region_threshold, blur_gallery, blur, overlap],
                     [gallery, table, csv_out, status_batch])
     return {"image_in": image_in}
