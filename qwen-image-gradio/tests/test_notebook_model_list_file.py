@@ -41,10 +41,12 @@ def step7(tmp_path):
 
 
 def test_the_notebook_and_the_app_code_name_no_model():
+    # (this test names no model either: it allows only the OWNER/REPO placeholder and a generic LoRA glob)
     for text in [*CELLS, (APP / "model_list.py").read_text(), (APP / "qwen_lora.py").read_text()]:
         urls = re.findall(r"huggingface\.co/([\w.-]+/[\w.-]+)", text)
         assert set(urls) <= {"OWNER/REPO"}, urls
-        assert not re.search(r"Turbo|TURBO|[Uu]ncensored|Kasugai|BFS-|Omni-LoRA", text)
+    import qwen_lora
+    assert qwen_lora.DEFAULT_PATTERNS == ["~/Apps/*[Ll][Oo][Rr][Aa]*/**/*.safetensors"]
 
 
 def test_a_missing_list_is_made_with_instructions_only_and_the_step_stops(step7, capsys):
