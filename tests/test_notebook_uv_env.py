@@ -112,11 +112,15 @@ def test_the_tool_check_is_the_same_block_in_both_notebooks():
     assert "APP" not in block(GRADIO) and "app.py" not in block(GRADIO)       # nothing Gradio-specific inside the block
 
 
-def test_the_downloader_never_needs_a_gpu_and_gradio_does_unless_download_only():
+def test_the_downloader_never_needs_a_gpu_and_gradio_only_with_download_only_false():
+    # A CPU runtime does not stop the Gradio notebook: DOWNLOAD_ONLY = 'auto' (the default) makes it a download-only run.
     assert settings(DOWNLOADER)["NEED_GPU"] is False
     g = settings(GRADIO)
-    assert g["DOWNLOAD_ONLY"] is False and g["NEED_GPU"] is True and "DOWNLOAD_ONLY = True" in g["NO_GPU_HINT"]
-    assert settings(GRADIO, **{"DOWNLOAD_ONLY = False": "DOWNLOAD_ONLY = True"})["NEED_GPU"] is False
+    assert g["DOWNLOAD_ONLY"] == "auto" and g["NEED_GPU"] is False and "DOWNLOAD_ONLY = 'auto'" in g["NO_GPU_HINT"]
+    assert settings(GRADIO, **{"\nDOWNLOAD_ONLY = 'auto'": "\nDOWNLOAD_ONLY = True"})["NEED_GPU"] is False
+    assert settings(GRADIO, **{"\nDOWNLOAD_ONLY = 'auto'": "\nDOWNLOAD_ONLY = False"})["NEED_GPU"] is True
+    with pytest.raises(SystemExit, match=r"DOWNLOAD_ONLY \(step 1\) must be 'auto', True or False, not 'yes'"):
+        settings(GRADIO, **{"\nDOWNLOAD_ONLY = 'auto'": "\nDOWNLOAD_ONLY = 'yes'"})
     dl = [c for c in DOWNLOADER["cells"] if c.get("id") in ("cell-tools-md", "cell-tools")]
     assert [c["cell_type"] for c in dl] == ["markdown", "code"]
     assert text(dl[1]).startswith('#@title 1) Check the tools { display-mode: "form" }\n')
@@ -221,8 +225,9 @@ def test_hf_version_is_read_from_its_json_not_from_the_first_line_of_its_plain_o
 
 def test_no_gpu_stops_only_where_a_gpu_is_needed(tools, capsys):
     tools("nvidia-smi")
-    with pytest.raises(SystemExit, match=r"no GPU: Runtime > Change runtime type > A100 GPU.*DOWNLOAD_ONLY = True"):
+    with pytest.raises(SystemExit, match=r"no GPU: Runtime > Change runtime type > A100 GPU.*DOWNLOAD_ONLY = 'auto'"):
         run_block(need_gpu=True, hint=settings(GRADIO)["NO_GPU_HINT"])
+    assert run_block(need_gpu=settings(GRADIO)["NEED_GPU"])["GPU_INFO"] is None   # Gradio's default: no stop
     g = run_block(nb=DOWNLOADER, need_gpu=settings(DOWNLOADER)["NEED_GPU"])
     assert g["GPU_INFO"] is None and "none (no nvidia-smi: a CPU runtime)" in capsys.readouterr().out
 

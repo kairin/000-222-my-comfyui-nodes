@@ -6,7 +6,7 @@ import pytest
 import torch
 from PIL import Image
 
-TURBO = "Qwen-Image-2.1-Turbo (8 steps)"
+TURBO = "Fast (8 steps)"   # a [name] variant of the model list (made-up name)
 
 
 class FakeTransformer:

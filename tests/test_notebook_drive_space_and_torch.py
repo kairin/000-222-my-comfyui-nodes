@@ -41,7 +41,7 @@ HELPER_NAMES = ("MIN_FREE_GB", "CHECK_DRIVE_SPACE", "drive_space", "drive_room")
 def helper_nodes(which: str) -> list[ast.stmt]:
     nb, title = SETTINGS[which]
     nodes = [n for n in ast.parse(cell(nb, title)).body
-             if (isinstance(n, ast.Assign) and n.targets[0].id in HELPER_NAMES) or
+             if (isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id in HELPER_NAMES) or
              (isinstance(n, ast.FunctionDef) and n.name in HELPER_NAMES)]
     assert sorted(getattr(n, "name", None) or n.targets[0].id for n in nodes) == sorted(HELPER_NAMES)
     return nodes

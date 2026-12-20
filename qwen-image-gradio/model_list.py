@@ -20,9 +20,10 @@ component is used only if that folder has a .json config (a diffusers folder); a
 One exception: a single-file VAE (vae/*.safetensors, ComfyUI style) is converted once into a diffusers folder next to
 it and offered in the app as an extra VAE choice, to compare with the original. The original stays the default.
 
-Model variants (TURBO_URLS): a variant is NOT a line of the list, so it never overrides the standard model. Its files
-are downloaded and checked with the same rules, and assemble_variant() links them, plus the standard model's other
-parts, into a second pipeline folder that the app offers as a model choice.
+Model variants: a line [name] in the same list starts a model variant (such as an 8-step checkpoint); the URLs after it
+are the parts that differ from the standard model (read_sections). A variant never overrides the standard model. Its
+files are downloaded and checked with the same rules, and assemble_variant() links them, plus the standard model's other
+parts, into a second pipeline folder that the app offers as a model choice. Every download URL is in the list file.
 """
 from __future__ import annotations
 
@@ -37,29 +38,23 @@ import subprocess
 import time
 
 COMPONENTS = ("transformer", "text_encoder", "vae", "processor", "scheduler")  # folders of the pipeline the app loads
-DEFAULT_LIST = """# Qwen-Image-2.1 model list: one Hugging Face URL per line, # = comment.
-# The first line is the full pipeline. Later lines override a component (a folder URL such as .../tree/main/text_encoder).
+# Written to Drive when the list file is missing. The code names no model: every model and file is a URL in that file.
+DEFAULT_LIST = """# Model list: one Hugging Face URL per line, # = comment. Every model URL of the Gradio notebook is in this file on your
+# Drive; the notebook and the app name no model.
+# The standard model: the first URL is the full pipeline (https://huggingface.co/OWNER/REPO). Later lines override a
+# component (a folder URL such as https://huggingface.co/OWNER/REPO/tree/main/text_encoder).
 # Files that are not a pipeline component are downloaded and kept, but the app does not use them.
-# Exception: a single-file VAE is converted and offered as an extra VAE choice in the app (the original stays the default).
-https://huggingface.co/Qwen/Qwen-Image-2.1
-# Remove the # on the next line to compare the community bf16 VAE with the original:
-# https://huggingface.co/KasugaiSakura/Qwen-Image-2.1-Uncensored-Abenzerps-GGUF/blob/main/vae/qwen_image_2.1_vae_bf16.safetensors
+# A single-file VAE (https://huggingface.co/OWNER/REPO/blob/main/vae/NAME.safetensors) is converted and offered as an
+# extra VAE choice in the app; the original VAE stays the default.
+# A model variant: a line [name], then only the parts that differ from the standard model (folder URLs such as
+# .../tree/main/transformer, .../tree/main/vae, .../tree/main/scheduler, and the file .../blob/main/model_index.json).
+# The app offers it as a model choice named [name]; its other parts come from the standard model. To turn a variant off,
+# put a # before each of its lines (the [name] line and its URLs).
 """
 
 # Model variants: a second pipeline next to the standard one, offered in the app as a model choice. A variant lists only
 # the parts it changes; assemble_variant() takes every other part from the standard pipeline.
-STANDARD_LABEL = "Qwen-Image-2.1 (standard)"   # https://huggingface.co/Qwen/Qwen-Image-2.1, the first line of the list
-TURBO_LABEL = "Qwen-Image-2.1-Turbo (8 steps)"
-# https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo: the same pipeline with its own transformer weights, VAE, scheduler
-# config (no dynamic shift) and model_index.json, which holds its saved 8-step sigma schedule (the pipeline reads it as
-# sample_sigmas). Its text encoder (one 17.5 GB file) is not downloaded: the variant uses the standard text encoder.
-TURBO_URLS = """# Qwen-Image-2.1-Turbo: the parts that differ from the standard model
-https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/transformer
-https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/vae
-https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/scheduler
-https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/tree/main/processor
-https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo/blob/main/model_index.json
-"""
+STANDARD_LABEL = "Standard model"   # the URLs before the first [name] line of the list
 
 _URL = re.compile(r"https?://huggingface\.co/([^/]+/[^/?#]+)(?:/(?:blob|resolve|tree)/[^/]+/?(.*?))?/?(?:[?#].*)?$")
 
@@ -76,6 +71,31 @@ def parse(url: str) -> dict:
 def read_list(text: str) -> list[dict]:
     lines = [re.split(r"\s+#", line.strip())[0].strip() for line in text.splitlines()]
     return [parse(u) for u in lines if u and not u.startswith("#")]
+
+
+def read_sections(text: str) -> tuple[list[dict], dict[str, list[dict]]]:
+    """The model list file: (the standard model's URLs, {variant name: its URLs}).
+
+    The URLs before the first line [name] are the standard model. Each line [name] starts a model variant, and the URLs
+    after it are the parts that differ from the standard model. A variant with no URL left (every line of it starts
+    with #) is skipped."""
+    standard: list[dict] = []
+    variants: dict[str, list[dict]] = {}
+    current = None
+    for line in text.splitlines():
+        u = re.split(r"\s+#", line.strip())[0].strip()
+        if not u or u.startswith("#"):
+            continue
+        if u.startswith("[") and u.endswith("]"):
+            current = u[1:-1].strip()
+            if not current or current in variants or current == STANDARD_LABEL:
+                raise ValueError(f"the model list has [{current}] twice, empty, or as the standard model's name")
+            variants[current] = []
+        elif current is None:
+            standard.append(parse(u))
+        else:
+            variants[current].append(parse(u))
+    return standard, {name: urls for name, urls in variants.items() if urls}
 
 
 def component_of(path: str) -> str | None:
@@ -518,7 +538,7 @@ def assemble(pipeline_dir: str, targets: list[tuple[dict, list[dict]]]) -> dict[
                 repo_dir = fs[0]["local_path"][: -len(fs[0]["path"])]  # <root>/<repo name>/
                 chosen[comp] = os.path.join(repo_dir, comp)
     if index is None:
-        raise ValueError("no model_index.json in the list: add the base model, https://huggingface.co/Qwen/Qwen-Image-2.1")
+        raise ValueError("no model_index.json in the list: its first URL must be the full pipeline (https://huggingface.co/OWNER/REPO)")
     missing = [c for c in COMPONENTS if c not in chosen]
     if missing:
         raise ValueError(f"the list does not provide: {', '.join(missing)}")
@@ -540,18 +560,17 @@ def _target_of(link: str) -> str:
 
 
 def variant_dir(local_root: str, label: str) -> str:
-    """The folder of a variant's pipeline, next to <local_root>/pipeline: for example <local_root>/pipeline-turbo."""
-    slug = re.sub(r"[^a-z0-9]+", "-", label.lower().split("(")[0]).strip("-")
-    slug = slug.removeprefix("qwen-image-2-1-") or "variant"
+    """The folder of a variant's pipeline, next to <local_root>/pipeline: [Fast (8 steps)] -> <local_root>/pipeline-fast."""
+    slug = re.sub(r"[^a-z0-9]+", "-", label.lower().split("(")[0]).strip("-") or "variant"
     return os.path.join(local_root, f"pipeline-{slug}")
 
 
 def assemble_variant(pipeline_dir: str, standard_dir: str, targets: list[tuple[dict, list[dict]]]) -> dict[str, str]:
-    """Build the folder of a model variant (such as Turbo) from symlinks, next to the standard one.
+    """Build the folder of a model variant ([name] in the list) from symlinks, next to the standard one.
 
     standard_dir is the folder assemble() made. A component comes from the variant when the variant's URLs provide it as
-    a folder with a .json config (a whole folder URL); every other component comes from the standard pipeline (for Turbo:
-    the text encoder). model_index.json comes from the variant when it is listed (Turbo's holds its sigma schedule),
+    a folder with a .json config (a whole folder URL); every other component comes from the standard pipeline (for example
+    the text encoder). model_index.json comes from the variant when it is listed (it may hold a saved sigma schedule),
     else from the standard pipeline. Both must name the same pipeline class. Returns {component: source folder} with
     the key "model_index.json" for the index file.
     """
