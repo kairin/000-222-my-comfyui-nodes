@@ -11,6 +11,7 @@ import ast
 import json
 import os
 import re
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -123,6 +124,13 @@ def test_the_downloader_never_needs_a_gpu_and_gradio_does_unless_download_only()
     assert ids.index("cell-tools-md") == ids.index("cell-check") + 1
 
 
+# What `hf version` prints, as seen with hf 2.8.0 and 1.33.0 outside an AI agent (on Colab): the plain output has the
+# version on its SECOND line (a live Colab run stopped on that: the check read only the first line); with --format json
+# it is one JSON line. (Inside an AI agent, hf prints `version=X` instead, so a local run alone does not show this.)
+HF_VERSION_OUTPUT = ('case "$*" in *"--format json"*) echo \'{"version": "VERSION"}\';;\n'
+                     '  *) printf \'\\033[32m\\342\\234\\223 hf version\\033[0m\\n  version: VERSION\\n\';; esac\n')
+
+
 def stub(path: Path, body: str) -> None:
     path.write_text("#!/bin/sh\n" + body)
     path.chmod(0o755)
@@ -137,18 +145,20 @@ def tools(tmp_path, monkeypatch):
         d.mkdir()
     for name in ("sh", "env", "mkdir", "chmod", "cat"):
         os.symlink(next(p for p in (f"/bin/{name}", f"/usr/bin/{name}") if os.path.exists(p)), sbin / name)
-    latest = ('mkdir -p "$UV_UNMANAGED_INSTALL"\n'
-              'printf \'#!/bin/sh\\necho "uv 9.0.0 (fake latest)"\\n\' > "$UV_UNMANAGED_INSTALL/uv"\n'
-              'printf \'#!/bin/sh\\necho "version=9.9.9"\\n\' > "$UV_UNMANAGED_INSTALL/uvx"\n'
-              'chmod +x "$UV_UNMANAGED_INSTALL/uv" "$UV_UNMANAGED_INSTALL/uvx"\n')
+    # Like astral's install.sh: UV_INSTALL_DIR wins, then CARGO_DIST_FORCE_INSTALL_DIR, then UV_UNMANAGED_INSTALL.
+    latest = ('d="${UV_INSTALL_DIR:-${CARGO_DIST_FORCE_INSTALL_DIR:-$UV_UNMANAGED_INSTALL}}"\n'
+              'mkdir -p "$d"\n'
+              'printf \'#!/bin/sh\\necho "uv 9.0.0 (fake latest)"\\n\' > "$d/uv"\n'
+              'cat > "$d/uvx" <<\'UVX\'\n#!/bin/sh\n' + HF_VERSION_OUTPUT.replace("VERSION", "9.9.9") + 'UVX\n'
+              'chmod +x "$d/uv" "$d/uvx"\n')
     scripts = {
         sbin / "git": 'echo "git version 2.34.1"\n',
         sbin / "curl": ('case "$1" in --version) echo "curl 7.81.0 (fake)";; *) cat <<\'EOF\'\n' + latest + "EOF\n;; esac\n"),
         sbin / "nvidia-smi": ('case "$1" in --query-gpu*) echo "NVIDIA A100-SXM4-40GB, 580.95.05, 40960";;\n'
                               '*) echo "| NVIDIA-SMI 580.95.05   Driver Version: 580.95.05   CUDA Version: 13.0 |";; esac\n'),
         colab / "uv": 'echo "uv 0.13.17 (colab)"\n',
-        colab / "uvx": 'echo "version=9.9.9"\n',
-        colab / "hf": 'echo "version=1.33.0"\n',
+        colab / "uvx": HF_VERSION_OUTPUT.replace("VERSION", "9.9.9"),
+        colab / "hf": HF_VERSION_OUTPUT.replace("VERSION", "1.33.0"),
     }
     for p, body in scripts.items():
         stub(p, body)
@@ -178,11 +188,35 @@ def test_all_tools_found_with_a_gpu(tools, capsys):
     assert g["HF_CLI"] == ["uvx", "--from", "huggingface_hub==9.9.9", "hf"] and g["UVX"] == ["uvx"]
     assert os.environ["PATH"].split(os.pathsep)[0] == local_bin            # the latest uv comes first
     assert f"{local_bin}/uv  uv 9.0.0 (fake latest)" in out
-    assert "uv 0.13.17 (colab)  (preinstalled; not used" in out and "version=1.33.0  (preinstalled; not used" in out
+    assert "uv 0.13.17 (colab)  (preinstalled; not used" in out and "huggingface_hub 1.33.0  (preinstalled; not used" in out
+    assert "huggingface_hub 9.9.9  (HF_CLI)" in out and "MISSING" not in out
     for line in ("git version 2.34.1", "curl 7.81.0", "(later)", "driver 580.95.05 | CUDA 13.0", "memory 40.0 GiB", "Tool check passed."):
         assert line in out
     run_block()                                                             # a second run: same PATH, no second fetch
     assert os.environ["PATH"].split(os.pathsep).count(local_bin) == 1
+
+
+def test_the_latest_uv_goes_to_local_bin_even_when_the_runtime_sets_an_install_dir(tools, capsys, monkeypatch):
+    # As on Colab: the installer would prefer these over UV_UNMANAGED_INSTALL and replace the runtime's own uv.
+    colab = Path(os.environ["PATH"].split(os.pathsep)[-1])
+    monkeypatch.setenv("UV_INSTALL_DIR", str(colab))
+    monkeypatch.setenv("CARGO_DIST_FORCE_INSTALL_DIR", str(colab))
+    g = run_block()
+    out = capsys.readouterr().out
+    local_bin = tools.home / ".local" / "bin"
+    assert (local_bin / "uv").is_file() and f"{local_bin}/uv  uv 9.0.0 (fake latest)" in out
+    assert "uv 0.13.17 (colab)" in (colab / "uv").read_text()          # the runtime's own uv is left alone
+    assert "WARNING: this is not the latest uv" not in out
+    assert g["HF_CLI"] == ["uvx", "--from", "huggingface_hub==9.9.9", "hf"]
+
+
+def test_hf_version_is_read_from_its_json_not_from_the_first_line_of_its_plain_output(tools):
+    # The plain output starts with "✓ hf version" (no number); the check must not depend on it.
+    g = run_block()
+    assert g["HF_CLI"][2] == "huggingface_hub==9.9.9"
+    plain = subprocess.run(["uvx", "--from", "huggingface_hub@latest", "hf", "version"],
+                           capture_output=True, text=True, check=False).stdout
+    assert plain.splitlines()[0].endswith("hf version\x1b[0m") and "version: 9.9.9" in plain.splitlines()[1]
 
 
 def test_no_gpu_stops_only_where_a_gpu_is_needed(tools, capsys):
