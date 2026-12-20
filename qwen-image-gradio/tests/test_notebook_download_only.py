@@ -13,9 +13,9 @@ import pytest
 APP = Path(__file__).resolve().parents[1]
 ROOT = APP.parent
 NB = json.loads((ROOT / (ROOT / "LATEST_GRADIO_NOTEBOOK.txt").read_text().strip()).read_text())
-STEP8 = next(c["source"] if isinstance(c["source"], str) else "".join(c["source"])
-             for c in NB["cells"] if c["cell_type"] == "code"
-             and "".join(c["source"]).startswith("#@title 8)"))
+STEP8, STEP9 = (next(c["source"] if isinstance(c["source"], str) else "".join(c["source"])
+                     for c in NB["cells"] if c["cell_type"] == "code"
+                     and "".join(c["source"]).startswith(title)) for title in ("#@title 8)", "#@title 9)"))
 
 
 def sib(path, data):
@@ -131,3 +131,14 @@ def test_a_second_download_only_run_downloads_nothing(colab, capsys):
 def test_full_download_gets_the_colab_disk_files_on_a_download_only_run_too(colab):
     _g, fetched = colab(download_only=True, FULL_DOWNLOAD=True)
     assert len(fetched) == 16 and under(colab.drive, [p for p in fetched if p.startswith(str(colab.drive))]) == VAES
+
+
+@pytest.mark.parametrize(("gpu", "hint"), [(None, "A100 GPU"), ({"name": "A100"}, "DOWNLOAD_ONLY = 'auto'")])
+def test_step_9_stops_a_download_only_run_before_it_needs_the_pipeline(gpu, hint):
+    # Only what steps 0-8 define on a download-only run: no MODEL_DIR, no LORA_DIR, no UV_APP (live run 2026-12-20: a
+    # NameError for MODEL_DIR, because the stop came after the app's settings)
+    g = {"NOTEBOOK_VERIFIED": True, "DOWNLOAD_ONLY": True, "GPU_INFO": gpu}
+    with pytest.raises(SystemExit, match="Download-only run \\(step 1\\): the app is not started") as stop:
+        exec(compile(STEP9, "step 9", "exec"), g)  # noqa: S102 -- the notebook's own text
+    assert hint in str(stop.value)
+
