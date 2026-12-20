@@ -4,7 +4,7 @@ Written 2026-12-20 for colab CLI 0.8.1 and OpenSSH 9.6. Not yet tested on a real
 
 This is the main way to use the app. The launcher `qwen-image-gradio/tools/colab_ssh_launch.py` runs on your own computer. It makes a Colab GPU runtime with the colab CLI, runs the Gradio notebook there, and opens an SSH tunnel. The app is then at `http://localhost:7860` in your browser, on your computer only. When you stop the launcher, it stops the runtime.
 
-The browser way still works as a fallback: open the notebook in Colab and run all the steps. Step 9 then shows the app inside the notebook (`ACCESS = 'frame'`), only for you. Neither way makes a public link. Only `ACCESS = 'share'` in step 9 does that, and you must set it yourself.
+The browser way: open the notebook in Colab and run all the steps. Step 9 then prints an https link (`ACCESS = 'https'`, the default) that opens the app in its own browser tab. That link can be reached from the internet, so the app asks for a user name and password (user `qwen`, and your Colab secret `QWEN_APP_PASSWORD` or a new random password shown with the link). The SSH way makes no link at all: only your own computer reaches the app.
 
 ## Who can reach the app
 
@@ -101,7 +101,7 @@ Exit codes: 0 = the time limit, or `--stop` done; 1 = an error, or the app, the 
 
 - **Drive access at the terminal.** `colab drivemount` needs you at the terminal to approve access. The launcher cannot run unattended.
 - **No Colab secrets.** A runtime made by the colab CLI cannot read Colab secrets such as `HF_TOKEN`. Step 4 waits about 10 s, then downloads without a token (the model and the LoRAs are public). The launcher never passes a token: `colab exec --env` values are written in plain text to the colab CLI history file (`~/.config/colab-cli/history`). How to give a token is an open question.
-- **Runtimes made by the colab CLI only.** A runtime started in the browser has no SSH. In the browser, use `ACCESS = 'frame'` (the default).
+- **Runtimes made by the colab CLI only.** A runtime started in the browser has no SSH. In the browser, use the https link (`ACCESS = 'https'`, the default).
 - **Drive free space.** Step 8 reads your Drive free space through a browser sign-in, which a CLI runtime cannot show. So by default (`--drive-space-check stop`) step 8 stops if it must write to Drive. Run the notebook once in the browser first (it puts the VAE files on Drive), or use `--drive-space-check off` (no free-space check, with a warning).
 - **Version check.** Step 0 cannot read the notebook from a browser page here. The launcher uploads the checked notebook file and sets `QWEN_NOTEBOOK_FILE` to its path, so step 0 compares that file with GitHub. If step 0 stops, the launcher stops and releases the runtime.
 - **Host keys.** Every runtime has a new SSH host key, so the launcher uses the official Colab form: `StrictHostKeyChecking=no` and `UserKnownHostsFile=/dev/null`. The colab CLI sign-in decides which runtime you reach. Nothing is written to `~/.ssh/known_hosts`.

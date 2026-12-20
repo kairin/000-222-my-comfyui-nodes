@@ -2,6 +2,8 @@
 
 Run:  uv run python app.py            (http://127.0.0.1:7860)
 Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_PORT, GRADIO_SERVER_NAME,
+      QWEN_OUTPUT_DIR  (where each image and its .json record are saved; default: outputs/ next to this file)
+      QWEN_APP_PASSWORD, QWEN_APP_USER  (a login for the app; QWEN_SHARE=1 needs the password; user default qwen)
       QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
       QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, a [label] variant of the notebook's model list, is
                             offered next to the standard model in QWEN_MODEL_DIR)
@@ -28,8 +30,8 @@ MODEL_DIR = os.path.expanduser(
     os.environ.get("QWEN_MODEL_DIR") or (_local if os.path.isdir(_local) else "Qwen/Qwen-Image-2.1")
 )
 OFFLOAD = os.environ.get("QWEN_OFFLOAD", "0") == "1"  # low-VRAM GPUs: slower, ~12 GB+
-OUT_DIR = Path(__file__).parent / "outputs"
-OUT_DIR.mkdir(exist_ok=True)
+OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "outputs")   # the notebook: MyDrive/qwen-models/outputs
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 WARN_ACTIVE = 4  # stacking more LoRAs than this often degrades the image
 
 _lock = threading.Lock()  # one generation at a time; pipeline is not thread-safe
@@ -373,9 +375,21 @@ def build():
     return demo
 
 
+def launch_options() -> dict:
+    """The arguments for launch(). A gradio.live link (QWEN_SHARE=1: the notebook's ACCESS = 'https') can be reached from
+    the internet, so it needs QWEN_APP_PASSWORD. The app then asks for QWEN_APP_USER (default qwen) and that password."""
+    share = os.environ.get("QWEN_SHARE", "0") == "1"
+    password = os.environ.get("QWEN_APP_PASSWORD", "")
+    if share and not password:
+        raise SystemExit("QWEN_SHARE=1 needs QWEN_APP_PASSWORD: a gradio.live link can be reached from the internet, "
+                         "so the app must ask for a password.")
+    opts = {"server_name": os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1"),
+            "server_port": int(os.environ.get("GRADIO_SERVER_PORT", "7860")), "share": share}
+    if password:
+        opts["auth"] = (os.environ.get("QWEN_APP_USER") or "qwen", password)
+        opts["auth_message"] = "The user name and password are next to the link in step 9 of the notebook."
+    return opts
+
+
 if __name__ == "__main__":
-    build().queue(max_size=8).launch(
-        server_name=os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1"),
-        server_port=int(os.environ.get("GRADIO_SERVER_PORT", "7860")),
-        share=os.environ.get("QWEN_SHARE", "0") == "1",  # public gradio.live link (Colab)
-    )
+    build().queue(max_size=8).launch(**launch_options())
