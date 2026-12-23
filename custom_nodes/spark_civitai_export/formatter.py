@@ -241,7 +241,10 @@ def trace(nodes, save_id=None, lookup=None, runtime=None):
                 seed = None
                 warnings.append("CLI provider only. Image model and seed unavailable.")
             elif kind == "SparkArkImageGenerate":
-                model = resolve(args.get("endpoint_id"))
+                if resolve(args.get("billing_route")) == "Agent Plan":
+                    model = resolve(args.get("plan_model"))
+                else:
+                    model = resolve(args.get("endpoint_id"))
                 if not isinstance(model, str) or not model.startswith(("dola-seedream-", "seedream-")):
                     model = "BytePlus ModelArk"
                 seed = resolve(args.get("seed")) if resolve(args.get("send_seed")) is True else None

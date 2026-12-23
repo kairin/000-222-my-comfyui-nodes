@@ -12,15 +12,39 @@ import torch
 from PIL import Image, UnidentifiedImageError
 
 ARK_IMAGE_URL = "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations"
+ARK_AGENT_PLAN_IMAGE_URL = (
+    "https://ark.ap-southeast.bytepluses.com/api/plan/v3/images/generations"
+)
+BILLING_ROUTE_PLATFORM = "Platform (Own API Key)"
+BILLING_ROUTE_AGENT_PLAN = "Agent Plan"
+BILLING_ROUTES = [BILLING_ROUTE_PLATFORM, BILLING_ROUTE_AGENT_PLAN]
+AGENT_PLAN_MODELS = [
+    "dola-seedream-5.5",
+    "dola-seedream-5.0-pro",
+    "dola-seedream-5.0-flash",
+]
 MAX_REFERENCE_BYTES = 30_000_000
 
 
-def read_api_key():
-    key = os.environ.get("ARK_API_KEY", "").strip()
+def read_api_key(billing_route=BILLING_ROUTE_PLATFORM):
+    if billing_route == BILLING_ROUTE_AGENT_PLAN:
+        env_var = "AGENT_API_KEY"
+        filename = ".api-token-subscript"
+        missing_msg = (
+            f"Set {env_var} for ComfyUI or put your Agent Plan key in {{path}} with mode 600."
+        )
+    elif billing_route == BILLING_ROUTE_PLATFORM:
+        env_var = "ARK_API_KEY"
+        filename = ".api-token-seedream"
+        missing_msg = f"Set {env_var} for ComfyUI or put your key in {{path}} with mode 600."
+    else:
+        raise ValueError("Unknown billing route.")
+
+    key = os.environ.get(env_var, "").strip()
     if key:
         return key
 
-    path = Path.home() / ".dotfiles/.comfy/.bytedance/.seedream/.api-token-seedream"
+    path = Path.home() / ".dotfiles/.comfy/.bytedance/.seedream" / filename
     try:
         with path.open(encoding="utf-8") as handle:
             info = os.fstat(handle.fileno())
@@ -40,9 +64,7 @@ def read_api_key():
 
     if key:
         return key
-    raise RuntimeError(
-        f"Set ARK_API_KEY for ComfyUI or put your key in {path} with mode 600."
-    )
+    raise RuntimeError(missing_msg.format(path=path))
 
 
 def validate_reference_images(images):
@@ -112,10 +134,10 @@ def ark_error(response, payload, key):
     )
 
 
-def generate_image(body, key):
+def generate_image(body, key, url=ARK_IMAGE_URL):
     try:
         response = requests.post(
-            ARK_IMAGE_URL,
+            url,
             headers={"Authorization": f"Bearer {key}"},
             json=body,
             timeout=(10, 180),
@@ -285,6 +307,20 @@ class ArkImageGenerate:
                 "height": ("INT", {"default": 2048, "min": 240, "max": 11520, "step": 2}),
                 "send_seed": ("BOOLEAN", {"default": False,
                     "tooltip": "Experimental. Direct Seedream 5.5 may ignore or reject seed. No automatic retry."}),
+                "billing_route": (
+                    BILLING_ROUTES,
+                    {
+                        "default": BILLING_ROUTE_PLATFORM,
+                        "tooltip": "Platform uses /api/v3 and .api-token-seedream. Agent Plan uses /api/plan/v3 and .api-token-subscript.",
+                    },
+                ),
+                "plan_model": (
+                    AGENT_PLAN_MODELS,
+                    {
+                        "default": AGENT_PLAN_MODELS[0],
+                        "tooltip": "Model name used when billing_route is Agent Plan.",
+                    },
+                ),
             },
         }
 
@@ -321,16 +357,31 @@ class ArkImageGenerate:
         height=2048,
         send_seed=False,
         variation=None,
+        billing_route=BILLING_ROUTE_PLATFORM,
+        plan_model=AGENT_PLAN_MODELS[0],
     ):
         size = resolve_size(size, size_preset, width, height)
-        if not endpoint_id.strip() or not prompt.strip() or not size:
-            raise ValueError("Enter the Ark endpoint ID, a prompt, and a size.")
+        if billing_route not in BILLING_ROUTES:
+            raise ValueError("Unknown billing route.")
+        if billing_route == BILLING_ROUTE_AGENT_PLAN:
+            if plan_model not in AGENT_PLAN_MODELS:
+                raise ValueError("Unknown Agent Plan model.")
+            if not prompt.strip() or not size:
+                raise ValueError("Enter a prompt and a size.")
+            model_name = plan_model
+            key = read_api_key(BILLING_ROUTE_AGENT_PLAN)
+            url = ARK_AGENT_PLAN_IMAGE_URL
+        else:
+            if not endpoint_id.strip() or not prompt.strip() or not size:
+                raise ValueError("Enter the Ark endpoint ID, a prompt, and a size.")
+            model_name = endpoint_id.strip()
+            key = read_api_key()
+            url = ARK_IMAGE_URL
         dimensions = re.fullmatch(r"([0-9]+)\s*[xX×]\s*([0-9]+)", size)
         if dimensions:
             size = f"{dimensions[1]}x{dimensions[2]}"
-        key = read_api_key()
         body = {
-            "model": endpoint_id.strip(),
+            "model": model_name,
             "prompt": prompt,
             "size": size,
             "response_format": "b64_json",
@@ -368,7 +419,9 @@ class ArkImageGenerate:
             for images in batches:
                 references.extend(encode_references(images))
             body["image"] = references[0] if len(references) == 1 else references
-        return generate_image(body, key)
+        if url == ARK_IMAGE_URL:
+            return generate_image(body, key)
+        return generate_image(body, key, url=url)
 
 
 NODE_CLASS_MAPPINGS = {"SparkArkImageGenerate": ArkImageGenerate}
