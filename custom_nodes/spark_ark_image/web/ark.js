@@ -3,7 +3,7 @@ import { app } from "../../scripts/app.js";
 const wrapped = new WeakSet();
 function bind(node) {
     for (const w of node.widgets ?? []) {
-        if (!["size_preset","width","height","send_seed"].includes(w.name) || wrapped.has(w.callback)) continue;
+        if (!["size_preset","width","height","send_seed","billing_route"].includes(w.name) || wrapped.has(w.callback)) continue;
         const previous = w.callback;
         w.callback = function(...args) {
             const result = previous?.apply(this,args);
@@ -43,6 +43,12 @@ function sync(node, saved) {
     size.label = label === "Linked size" ? "size" : "resolved size";
     width.disabled = height.disabled = label !== "Custom";
     field("seed").label = field("send_seed").value ? "seed · experimental" : "seed · local rerun";
+    const route = field("billing_route"), planModel = field("plan_model"), endpoint = field("endpoint_id");
+    if (route) {
+        const isAgentPlan = String(route.value) === "Agent Plan";
+        if (endpoint) endpoint.disabled = isAgentPlan;
+        if (planModel) planModel.disabled = !isAgentPlan;
+    }
     node.setDirtyCanvas(true,true);
 }
 
