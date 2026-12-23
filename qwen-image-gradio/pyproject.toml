@@ -1,0 +1,45 @@
+[project]
+name = "qwen-image-2-1-gradio"
+version = "0.1.0"
+description = "Local Gradio UI for Qwen-Image-2.1 (text-to-image, editing, LoRAs)"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "torch",
+  "torchvision",
+  "transformers>=5.17",
+  "diffusers",
+  "accelerate",
+  "peft",
+  "safetensors",
+  "sentencepiece",
+  "pillow",
+  "gradio>=5",
+  "ultralytics",   # the YOLO26 tab (AGPL-3.0)
+  "scikit-learn",  # the photo culling tab (grouping)
+  "onnxruntime",   # the face age tab (an ONNX model)
+  "opencv-python<5",   # 5.x dropped the Haar face detector (face age tab); ultralytics allows >=4.6
+  "timm",          # SAM 3 · Ultra (Ultralytics' SAM 3)
+  "clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40",   # SAM 3 · Ultra tokenizer
+  "protobuf",      # the SigLIP tokenizer (culling tab)
+  "onnx",          # YOLO26 export to ONNX (train tab)
+  "onnxslim",
+  "plotly",        # the culling tab's map and heatmap
+  "umap-learn",    # the culling tab's map (t-SNE without it)
+  "pi-heif",       # HEIC photos (culling tab)
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv.sources]
+diffusers = { git = "https://github.com/huggingface/diffusers" }
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
