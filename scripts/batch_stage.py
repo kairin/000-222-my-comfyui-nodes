@@ -441,7 +441,9 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
 
     manifest_path = worker / "state" / "output-manifest.json"
     try:
-        if existing_ledger is None and (manifest_path.exists() or sync_path.exists()):
+        if existing_ledger is None and (
+            manifest_path.exists() or sync_path.exists() or _list_files(run_dir)
+        ):
             raise StageError("Orphan prior-run state files without worker ledger")
         output_manifest = _read_output_manifest(worker / "state")
         has_prior_done = any(
@@ -556,6 +558,20 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
             continue
 
         if _is_complete_outcome(outcome):
+            try:
+                untracked = _list_files(run_dir) - set(output_manifest)
+                if untracked:
+                    output_manifest.update(_hash_rel_files(run_dir, untracked))
+                    _write_json_atomic(manifest_path, output_manifest)
+            except StageError:
+                ledger_jobs[job_key] = {
+                    "state": "held",
+                    "variant": active_variant,
+                    "review_status": "held",
+                    "reason": "output_manifest_failed",
+                }
+                _write_json_atomic(ledger_path, ledger)
+                continue
             ledger_jobs[job_key] = {
                 "state": "done",
                 "variant": active_variant,

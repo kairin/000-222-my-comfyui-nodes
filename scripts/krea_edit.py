@@ -147,12 +147,24 @@ def download_file(
         raise ValueError("Invalid download filename")
     target = Path(target_dir)
     target.mkdir(parents=True, exist_ok=True)
-    dest = target / filename
-    aria2_ctl = target / (filename + ".aria2")
+    base_name = filename
+    dest = target / base_name
+    sidecar = target / (base_name + ".source-url")
+    if dest.exists() and (
+        not sidecar.is_file() or sidecar.read_text(encoding="utf-8") != clean
+    ):
+        # Existing file belongs to another URL or unknown origin: keep it and use a URL-derived name.
+        stem, ext = os.path.splitext(base_name)
+        base_name = f"{stem}-{hashlib.sha256(clean.encode()).hexdigest()[:10]}{ext}"
+        dest = target / base_name
+        sidecar = target / (base_name + ".source-url")
+    aria2_ctl = target / (base_name + ".aria2")
     if (
         dest.is_file()
         and not dest.is_symlink()
         and not aria2_ctl.exists()
+        and sidecar.is_file()
+        and sidecar.read_text(encoding="utf-8") == clean
         and dest.stat().st_size > min_bytes
     ):
         return dest
@@ -168,12 +180,15 @@ def download_file(
         "-k",
         "1M",
         "-o",
-        filename,
+        base_name,
         clean,
         "-d",
         str(target),
     ]
     _run(cmd, run)
+    if not dest.is_file():
+        raise RuntimeError("Downloader finished without producing the target file")
+    sidecar.write_text(clean, encoding="utf-8")
     return dest
 
 

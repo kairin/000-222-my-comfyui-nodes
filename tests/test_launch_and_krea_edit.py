@@ -131,6 +131,7 @@ def test_krea_build_graph_rejects_bad_params():
 def test_krea_download_file_path_safety_and_cache(tmp_path):
     cached = tmp_path / "model.safetensors"
     cached.write_bytes(b"x" * 200)
+    (tmp_path / "model.safetensors.source-url").write_text("https://example.com/m")
     assert (
         krea_edit.download_file(
             "https://example.com/m", tmp_path, "model.safetensors", min_bytes=100
@@ -541,6 +542,7 @@ def test_download_file_does_not_treat_partial_aria2_file_as_cached(tmp_path):
     dest = tmp_path / "model.gguf"
     dest.write_bytes(b"x" * 2_000_000)
     (tmp_path / "model.gguf.aria2").write_bytes(b"ctrl")
+    (tmp_path / "model.gguf.source-url").write_text("https://example.com/m.gguf")
     called = []
 
     def fake_run(cmd, check=True, **kw):
@@ -730,3 +732,114 @@ def test_models_stage_failed_fresh_fetch_preserves_verified_weight(tmp_path):
 
 
 import hashlib
+
+
+def test_download_file_same_basename_different_urls_never_collides(tmp_path):
+    files = {}
+
+    def fake_aria(cmd, check=True, **kw):
+        out_name = cmd[cmd.index("-o") + 1]
+        out_dir = cmd[cmd.index("-d") + 1]
+        url = cmd[cmd.index("-d") - 1]
+        data = f"weights-from-{url}".encode() * 100
+        (Path(out_dir) / out_name).write_bytes(data)
+        files[url] = data
+
+    p1 = krea_edit.download_file(
+        "https://example.com/a/lora.safetensors", tmp_path, min_bytes=100, run=fake_aria
+    )
+    p2 = krea_edit.download_file(
+        "https://example.com/b/lora.safetensors", tmp_path, min_bytes=100, run=fake_aria
+    )
+    assert p1 != p2
+    assert p1.read_bytes() == files["https://example.com/a/lora.safetensors"]
+    assert p2.read_bytes() == files["https://example.com/b/lora.safetensors"]
+    p1b = krea_edit.download_file(
+        "https://example.com/a/lora.safetensors", tmp_path, min_bytes=100, run=fake_aria
+    )
+    assert p1b == p1 and len(files) == 2
+
+
+def test_launch_run_jobs_refuses_existing_drive_pin_without_local_ledger(
+    tmp_path, monkeypatch
+):
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    run = root / "Results" / "run1"
+    run.mkdir(parents=True)
+    (worker / "state").mkdir(parents=True)
+    (run / "run-pins.json").write_text("{}")
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda *a: None
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    with pytest.raises(RuntimeError, match="local worker ledger is missing"):
+        launch.run_jobs(c)
+
+
+def test_crash_after_manifest_before_ledger_never_completes_on_missing_output(
+    tmp_path, monkeypatch
+):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive), reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    jobs = [
+        {"source": "a.png", "seed": 1, "authorized": True},
+        {"source": "b.png", "seed": 2, "authorized": True},
+    ]
+    (root / "jobs.json").write_text(json.dumps(jobs))
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+
+    orig_write = batch_stage._write_json_atomic
+    state = {"crashed": False}
+
+    def flaky_write(path, data):
+        jobs_in = (data.get("jobs") or {}).values() if isinstance(data, dict) else []
+        done_count = sum(
+            1 for v in jobs_in if isinstance(v, dict) and v.get("state") == "done"
+        )
+        if path.name == "ledger.json" and done_count == 2 and not state["crashed"]:
+            state["crashed"] = True
+            raise RuntimeError("power loss before ledger write")
+        return orig_write(path, data)
+
+    def runner(payload, rdir, variant, key):
+        (rdir / f"{key}.png").write_bytes(f"bytes-{key}".encode())
+        (remote_dir / f"{key}.png").write_bytes(f"bytes-{key}".encode())
+        return "complete"
+
+    monkeypatch.setattr(batch_stage, "_write_json_atomic", flaky_write)
+    with pytest.raises(RuntimeError, match="power loss"):
+        batch_stage.run(c, runner=runner)
+    manifest = json.loads((worker / "state" / "output-manifest.json").read_text())
+    assert len(manifest) >= 1
+    monkeypatch.setattr(batch_stage, "_write_json_atomic", orig_write)
+
+    for f in run_dir.glob("*.png"):
+        f.unlink()
+    for f in remote_dir.glob("*.png"):
+        f.unlink()
+    rc = batch_stage.run(c, runner=runner)
+    assert rc != batch_stage.EXIT_OK

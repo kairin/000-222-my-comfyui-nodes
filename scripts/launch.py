@@ -407,6 +407,11 @@ def run_jobs(c):
     }
     if "expanded_digest" in c:
         frozen["expanded_digest"] = c["expanded_digest"]
+    if pin.exists():
+        require(
+            (worker / "state" / "ledger.json").is_file(),
+            "Drive run already has run-pins.json but local worker ledger is missing; restore state or use a new run_name",
+        )
     if not pin.exists():
         with pin.open("x") as f:
             json.dump(frozen, f)
