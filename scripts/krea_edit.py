@@ -449,10 +449,12 @@ def copy_verified(src, dest_dir):
     dst = dest_dir / src.name
     if dst.exists() and _sha256(dst) != src_digest:
         dst = dest_dir / f"{src_digest[:12]}-{src.name}"
-    if dst.exists() and _sha256(dst) != src_digest:
-        raise RuntimeError("Copy destination has conflicting bytes")
-    if not dst.exists():
-        shutil.copyfile(src, dst)
+    try:
+        with src.open("rb") as f_in, dst.open("xb") as f_out:
+            shutil.copyfileobj(f_in, f_out)
+    except FileExistsError:
+        if _sha256(dst) != src_digest:
+            raise RuntimeError("Copy destination has conflicting bytes")
     if _sha256(dst) != src_digest:
         raise RuntimeError("Copy verification failed")
     return dst

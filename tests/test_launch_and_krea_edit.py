@@ -264,3 +264,59 @@ def test_copy_verified_never_overwrites_three_same_name_files(tmp_path):
     assert len(set(outs)) == 3
     contents = sorted(p.read_bytes() for p in outs)
     assert contents == sorted([b"first-content", b"second-content", b"third-content"])
+
+
+def test_batch_stage_refuses_jobs_without_any_persistence_verifier(tmp_path):
+    import batch_stage
+
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c["worker"] = str(tmp_path / "worker")
+    c["root"] = str(tmp_path / "root")
+    called = []
+    code = batch_stage.run(c, runner=lambda *a: called.append(a))
+    assert code == batch_stage.EXIT_FAIL
+    assert called == []
+
+
+def test_batch_stage_empty_run_fails_persistence_and_sets_shutdown_false(tmp_path):
+    import batch_stage
+
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    worker = tmp_path / "worker"
+    root = tmp_path / "root"
+    (worker / "state").mkdir(parents=True)
+    root.mkdir()
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    (root / "jobs.json").write_text("[]")
+    drive = tmp_path / "drive"
+    (drive / "Results" / "run1").mkdir(parents=True)
+    (root / "Results" / "run1").mkdir(parents=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive))
+    code = batch_stage.run(c, runner=lambda *a: "complete")
+    assert code == batch_stage.EXIT_FAIL
+    sync = json.loads((worker / "state" / "sync.json").read_text())
+    assert sync["shutdown_ready"] is False and sync["status"] == "fail"
+
+
+def test_copy_verified_exclusive_create_blocks_race(tmp_path, monkeypatch):
+    src = tmp_path / "src.png"
+    src.write_bytes(b"real-content")
+    dest_dir = tmp_path / "dest"
+    dest_dir.mkdir()
+    target = dest_dir / "src.png"
+    orig_open = Path.open
+    injected = []
+
+    def racing_open(self, mode="r", *args, **kwargs):
+        if self == target and mode == "xb" and not injected:
+            injected.append(True)
+            target.write_bytes(b"concurrent-writer-bytes")
+        return orig_open(self, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", racing_open)
+    with pytest.raises(RuntimeError, match="conflicting bytes"):
+        krea_edit.copy_verified(src, dest_dir)
+    assert target.read_bytes() == b"concurrent-writer-bytes"

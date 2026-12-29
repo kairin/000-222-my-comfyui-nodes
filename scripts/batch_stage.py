@@ -315,6 +315,14 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
     """Execute batch stage with crash-hold ledger and persistence verification."""
     try:
         root, worker = _validate_config(config)
+        if (
+            hooks.get("sync_verifier") is None
+            and config.get("drive_root") is None
+            and not _is_non_empty_str(config.get("results_id"))
+        ):
+            raise StageError(
+                "persistence verification (results_id, drive_root, or sync_verifier) is required before running jobs"
+            )
         _verify_predecessor_state(worker, config)
     except StageError:
         return EXIT_FAIL
@@ -474,7 +482,13 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         _write_json_atomic(ledger_path, ledger)
 
     done_jobs = [k for k, v in ledger_jobs.items() if v.get("state") == "done"]
-    if done_jobs:
+    held_jobs = sorted(
+        k
+        for k, v in ledger_jobs.items()
+        if v.get("state") == "held"
+        or (v.get("state") == "done" and v.get("review_status") != "approved")
+    )
+    if done_jobs or not held_jobs:
         try:
             _verify_persistence(run_dir, config, ledger, sync_verifier, scripts_dir)
         except Exception as exc:  # noqa: BLE001 — fail closed on any verify error
@@ -491,13 +505,6 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
                 },
             )
             return EXIT_FAIL
-
-    held_jobs = sorted(
-        k
-        for k, v in ledger_jobs.items()
-        if v.get("state") == "held"
-        or (v.get("state") == "done" and v.get("review_status") != "approved")
-    )
 
     if held_jobs:
         ledger["status"] = "hold"

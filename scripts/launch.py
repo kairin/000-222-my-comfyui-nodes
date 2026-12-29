@@ -355,9 +355,13 @@ def final_check(c):
     )
     if c.get("results_id"):
         verify(Path(c["root"]) / "Results" / c["run_name"], c["results_id"])
-    print(
-        "Drive verification complete. Review held jobs and results before manually disconnecting."
-    )
+        print(
+            "Drive verification complete. Review held jobs and results before manually disconnecting."
+        )
+    else:
+        print(
+            "Local persistence stub verified. Review held jobs and results before manually disconnecting."
+        )
 
 
 def run_jobs(c):
@@ -365,6 +369,10 @@ def run_jobs(c):
     import character_batch
     from colab_persistence import guard, verify
 
+    require(
+        c.get("results_id") or c.get("drive_root"),
+        "Supply results_id or drive_root before generation",
+    )
     root = Path(c["root"])
     run = root / "Results" / c["run_name"]
     guard(run)
