@@ -37,7 +37,7 @@ def detect(source, prefix):
     }
 
 
-def queue(graph, output, *, on_accepted):
+def queue(graph, output, *, on_accepted=None):
     def call(endpoint, data=None):
         request = urllib.request.Request(
             "http://127.0.0.1:8188/" + endpoint,
@@ -50,7 +50,8 @@ def queue(graph, output, *, on_accepted):
     pid = call("prompt", json.dumps({"prompt": graph}).encode())["prompt_id"]
     if not isinstance(pid, str) or not pid.strip():
         raise ValueError("invalid prompt acknowledgement")
-    on_accepted(pid)
+    if on_accepted is not None:
+        on_accepted(pid)
     deadline = time.monotonic() + 1800
     while time.monotonic() < deadline:
         history = call("history/" + pid)
@@ -372,7 +373,13 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
     save(
         dest / "job.json",
         json.dumps(
-            {"id": key, "original_name": Path(source).name, "seed": seed}
+            {
+                "id": key,
+                "original_name": Path(source).name,
+                "reference_name": Path(reference).name,
+                "reference_sha256": hashlib.sha256(ref).hexdigest(),
+                "seed": seed,
+            }
         ).encode(),
     )
 
@@ -498,7 +505,19 @@ def variations(job, run, submit=queue):
             raise ValueError("edit mask mismatch")
     rows = []
     seen = {}
-    for index, (branch, box) in enumerate(selections(record, approved)):
+    branches = selections(record, approved)
+    if job.get("manual_mask_sha256"):
+        target = next((b for b in record["boxes"] if [b["id"]] == approved), None)
+        if (
+            target is None
+            or hashlib.sha256(
+                asset(path.parent / target["mask"]).read_bytes()
+            ).hexdigest()
+            != job["manual_mask_sha256"]
+        ):
+            raise ValueError("reviewed mask differs")
+        branches = ((name, target) for name in BRANCHES)
+    for index, (branch, box) in enumerate(branches):
         value = (seed + index) % 2**63 if mode == "training" else seed
         row = {
             "branch": branch,
@@ -546,6 +565,12 @@ def variations(job, run, submit=queue):
         save(report, payload)
     elif report.read_bytes() != payload:
         raise ValueError("changed report")
+    if isinstance(job.get("report_file"), Path):
+        receipt_file = job["report_file"]
+        if not receipt_file.exists():
+            save(receipt_file, payload)
+        elif receipt_file.read_bytes() != payload:
+            raise ValueError("changed receipt")
     print(report.name, len(seen), "distinct pixel outputs", flush=True)
     return "complete" if all(row["status"] == "complete" for row in rows) else "review"
 

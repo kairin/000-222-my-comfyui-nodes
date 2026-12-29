@@ -1,0 +1,205 @@
+"""Offline tests for canonical launch/folder_batch/reference_set and krea_edit modules."""
+
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
+import folder_batch
+import krea_edit
+import launch
+import reference_set
+
+HEX_A = "a" * 64
+HEX_B = "b" * 64
+HEX_C = "c" * 64
+
+
+def _img_bytes(color):
+    im = Image.new("RGB", (16, 16), color)
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
+
+
+def test_no_personal_ids_or_fixed_review_pins_in_canonical_scripts():
+    for name in ("launch.py", "folder_batch.py", "reference_set.py", "krea_edit.py"):
+        src = (SCRIPTS / name).read_text()
+        assert "REVIEW_SHA" not in src
+        assert "RING_SHA" not in src
+        assert "1SjCW9UmKgBLw-9Rcffcg1YZuSuCTScx_" not in src
+
+
+def test_launch_config_parameters_and_guards():
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run-01")
+    assert c["results_id"] is None and c["approved"] is False
+    assert c["review_zip"] == "Review/target-review.zip"
+    c2 = launch.config(
+        HEX_A, HEX_B, HEX_C, "run_2", approved=True, results_id="Folder_123-ab"
+    )
+    assert c2["results_id"] == "Folder_123-ab" and c2["approved"] is True
+    with pytest.raises(RuntimeError, match="trusted digests"):
+        launch.config("bad", HEX_B, HEX_C, "run-01")
+    with pytest.raises(RuntimeError, match="simple run name"):
+        launch.config(HEX_A, HEX_B, HEX_C, "../escape")
+    with pytest.raises(RuntimeError, match="review_zip"):
+        launch.config(HEX_A, HEX_B, HEX_C, "ok", review_zip="../outside.zip")
+    with pytest.raises(RuntimeError, match="Drive folder ID"):
+        launch.config(HEX_A, HEX_B, HEX_C, "ok", results_id="bad id with spaces")
+
+
+def test_reference_set_expand_default_and_custom_names(tmp_path):
+    ref = tmp_path / "References"
+    ref.mkdir()
+    (ref / "a.png").write_bytes(b"one")
+    (ref / "b.png").write_bytes(b"two")
+    jobs = [{"source": "Inputs/x.png", "reference_set": "all-five", "authorized": True}]
+    with pytest.raises(ValueError, match="Missing character"):
+        reference_set.expand(tmp_path, jobs)
+    out = reference_set.expand(tmp_path, jobs, names=["a.png", "b.png"])
+    assert len(out) == 2 and out[0]["reference"] == "References/a.png"
+    assert "reference_set" not in out[0]
+
+
+def test_folder_batch_scan_skips_hidden_and_duplicates(tmp_path):
+    folder = tmp_path / "Inputs"
+    (folder / ".hidden").mkdir(parents=True)
+    (folder / "sub").mkdir()
+    (folder / "a.png").write_bytes(_img_bytes((1, 2, 3)))
+    (folder / "sub" / "copy.png").write_bytes(_img_bytes((1, 2, 3)))
+    (folder / "sub" / "other.png").write_bytes(_img_bytes((9, 9, 9)))
+    (folder / ".hidden" / "h.png").write_bytes(_img_bytes((4, 4, 4)))
+    (folder / "notes.txt").write_text("skip")
+    seen = folder_batch.scan(folder)
+    assert len(seen) == 2
+
+
+def test_batch_stage_persistence_requires_results_id_or_drive_root(tmp_path):
+    import batch_stage
+
+    with pytest.raises(batch_stage.StageError, match="results_id is required"):
+        batch_stage._verify_persistence(
+            tmp_path, {"results_id": None}, {}, None, str(SCRIPTS)
+        )
+
+
+# ---------------- krea_edit ----------------
+
+
+def test_krea_build_graph_defaults_and_second_image_and_lora():
+    g = krea_edit.build_graph(seed=42)
+    assert g["55"]["class_type"] == "UnetLoaderGGUF"
+    assert "71" in g and g["53"]["inputs"]["seed"] == 42
+    assert "source_latent_b" not in g["79"]["inputs"]
+
+    g2 = krea_edit.build_graph(
+        second_image="b.png", lora_strength=0, seed=5, width=768, height=768
+    )
+    assert "71" not in g2 and g2["53"]["inputs"]["model"] == ["79", 0]
+    assert g2["79"]["inputs"]["source_latent_b"] == ["92", 0]
+    assert g2["84"]["inputs"]["image_b"] == ["90", 0]
+
+
+def test_krea_build_graph_rejects_bad_params():
+    with pytest.raises(ValueError, match="width"):
+        krea_edit.build_graph(width=True)
+    with pytest.raises(ValueError, match="sampler"):
+        krea_edit.build_graph(sampler_name="not-a-sampler")
+    with pytest.raises(ValueError, match="fit_mode"):
+        krea_edit.build_graph(fit_mode="stretch")
+
+
+def test_krea_download_file_path_safety_and_cache(tmp_path):
+    cached = tmp_path / "model.safetensors"
+    cached.write_bytes(b"x" * 200)
+    assert (
+        krea_edit.download_file(
+            "https://example.com/m", tmp_path, "model.safetensors", min_bytes=100
+        )
+        == cached
+    )
+    with pytest.raises(ValueError, match="Invalid download filename"):
+        krea_edit.download_file(
+            "https://example.com/m",
+            tmp_path,
+            "../evil.safetensors",
+            run=lambda *a, **k: None,
+        )
+
+
+def test_krea_fetch_assets_creates_symlink_and_extra_lora(tmp_path):
+    calls = []
+
+    def fake_run(cmd, check=True, **kw):
+        calls.append(cmd)
+        # simulate aria2c writing -o file into -d dir
+        out_name = cmd[cmd.index("-o") + 1]
+        out_dir = cmd[cmd.index("-d") + 1]
+        (Path(out_dir) / out_name).write_bytes(b"x" * 2_000_000)
+
+    class FakeCompleted:
+        pass
+
+    active = krea_edit.fetch_assets(
+        tmp_path,
+        extra_lora_url="https://huggingface.co/a/b/resolve/main/custom.safetensors",
+        lora_source="url",
+        run=fake_run,
+    )
+    assert active == "custom.safetensors"
+    assert (
+        tmp_path / "models/text_encoders/qwen3vl_4b_fp8_scaled.safetensors"
+    ).is_symlink()
+
+
+def test_krea_submit_and_wait_and_outputs_and_copy(tmp_path):
+    class Resp:
+        def __init__(self, data):
+            self.data = json.dumps(data).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return self.data
+
+    responses = [
+        {"prompt_id": "abc"},
+        {
+            "abc": {
+                "status": {"status_str": "success"},
+                "outputs": {"29": {"images": [{"filename": "out.png"}]}},
+            }
+        },
+    ]
+
+    def fake_opener(req, **kw):
+        return Resp(responses.pop(0))
+
+    entry = krea_edit.submit_and_wait(
+        {"1": {}}, opener=fake_opener, sleep=lambda s: None
+    )
+    out_root = tmp_path / "output"
+    out_root.mkdir()
+    (out_root / "out.png").write_bytes(b"png-bytes")
+    paths = krea_edit.output_paths(entry, tmp_path)
+    assert paths == [out_root / "out.png"]
+    dest = krea_edit.copy_verified(paths[0], tmp_path / "drive-dest")
+    assert dest.read_bytes() == b"png-bytes"
+
+
+def test_krea_output_paths_rejects_traversal(tmp_path):
+    entry = {
+        "outputs": {"29": {"images": [{"filename": "..", "subfolder": "../../etc"}]}}
+    }
+    with pytest.raises(ValueError):
+        krea_edit.output_paths(entry, tmp_path)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-30 Canonical Colab runtime modules
+
+- Merge `character_batch.py` branches so one module keeps `on_accepted` submission receipts and adds `manual_mask_sha256` and `report_file` review gates plus reference metadata in `job.json`.
+- Add the glue runtime modules (`launch.py`, `folder_batch.py`, `batch_stage.py`, `env_stage.py`, `models_stage.py`, `reference_set.py`, `subject_export.py`) as plain source files in `scripts/`, with `results_id` and review pins passed by config instead of hardcoded IDs.
+- Add `scripts/krea_edit.py` with importable Krea 2 Edit setup, asset, graph, and generation helpers, plus offline unit tests and `docs/colab-runtime-modules.md`.
+
 ## 2026-12-29 Generic Drive folders for Qwen Colab notebooks
 
 - Replace `MyDrive/qwen-loras` and `MyDrive/qwen-models` with generic `MyDrive/colab-data/loras` and `MyDrive/colab-data/models` defaults in the downloader and Gradio notebooks. Each user keeps list files and manifests on their own Drive.
