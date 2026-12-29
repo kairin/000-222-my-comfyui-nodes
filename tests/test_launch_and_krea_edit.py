@@ -607,3 +607,126 @@ def test_reused_job_with_no_new_files_resumes_cleanly(tmp_path):
 
     assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
     assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
+
+
+def test_orphan_sync_without_ledger_blocks_reexecution(tmp_path):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive), reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    (root / "jobs.json").write_text(
+        json.dumps([{"source": "a.png", "seed": 1, "authorized": True}])
+    )
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+    calls = []
+
+    def runner(payload, rdir, variant, key):
+        calls.append(key)
+        (rdir / f"{key}.png").write_bytes(b"data")
+        (remote_dir / f"{key}.png").write_bytes(b"data")
+        return "complete"
+
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
+    # delete ledger, manifest, and outputs, leaving sync.json with shutdown_ready True
+    (worker / "state" / "ledger.json").unlink()
+    (worker / "state" / "output-manifest.json").unlink()
+    for f in run_dir.glob("*.png"):
+        f.unlink()
+    for f in remote_dir.glob("*.png"):
+        f.unlink()
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_FAIL
+    assert len(calls) == 1
+
+
+def test_full_snapshot_manifest_catches_missing_result_beside_report(tmp_path):
+    import batch_stage
+
+    state_dir = tmp_path / "worker" / "state"
+    state_dir.mkdir(parents=True)
+    (state_dir / "ledger.json").write_text(
+        json.dumps({"jobs": {"k": {"state": "done"}}})
+    )
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "result.png").write_bytes(b"png")
+    (tmp_path / "run" / "report.json").write_text("{}")
+    manifest = {
+        "result.png": hashlib.sha256(b"png").hexdigest(),
+        "report.json": hashlib.sha256(b"{}").hexdigest(),
+    }
+    (state_dir / "output-manifest.json").write_text(json.dumps(manifest))
+    # delete result.png, report stays -> must fail
+    (tmp_path / "run" / "result.png").unlink()
+    with pytest.raises(batch_stage.StageError):
+        batch_stage._verify_persistence(
+            tmp_path / "run",
+            {
+                "worker": str(tmp_path / "worker"),
+                "results_id": None,
+                "drive_root": str(tmp_path / "stub"),
+            },
+            {"jobs": {"k": {"state": "done"}}},
+            None,
+            str(SCRIPTS),
+        )
+
+
+def test_models_stage_failed_fresh_fetch_preserves_verified_weight(tmp_path):
+    import hashlib as hl
+
+    import models_stage
+
+    worker = tmp_path / "worker"
+    root = tmp_path / "project"
+    state_dir = worker / "state"
+    models_root = worker / "ComfyUI" / "models"
+    for d in (state_dir, models_root, root):
+        d.mkdir(parents=True, exist_ok=True)
+    nonce = "boot-nonce-1"
+    (state_dir / "env.json").write_text(json.dumps({"status": "ok", "nonce": nonce}))
+    data1 = b"existing-verified-weight-bytes"
+    row1 = {
+        "repo": "owner/repo",
+        "revision": "1" * 40,
+        "file": "w1.safetensors",
+        "target": "checkpoints/w1.safetensors",
+        "bytes": len(data1),
+        "sha256": hl.sha256(data1).hexdigest(),
+    }
+    row2 = {
+        "repo": "owner/repo",
+        "revision": "1" * 40,
+        "file": "w2.safetensors",
+        "target": "checkpoints/w2.safetensors",
+        "bytes": 100,
+        "sha256": "b" * 64,
+    }
+    mbytes = json.dumps([row1, row2]).encode()
+    (root / "models.json").write_bytes(mbytes)
+    t1 = models_root / row1["target"]
+    t1.parent.mkdir(parents=True, exist_ok=True)
+    t1.write_bytes(data1)
+    cfg = {
+        "worker": str(worker),
+        "root": str(root),
+        "nonce": nonce,
+        "manifest_sha256": hl.sha256(mbytes).hexdigest(),
+        "scripts_dir": str(SCRIPTS),
+    }
+
+    def bad_fetch(row, stage):
+        raise RuntimeError("simulated network failure")
+
+    rc = models_stage.run(cfg, secret_getter=lambda: "hf_dummy_token", fetch=bad_fetch)
+    assert rc == 20
+    assert t1.is_file() and t1.read_bytes() == data1
+
+
+import hashlib

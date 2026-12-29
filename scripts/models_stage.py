@@ -313,14 +313,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         )
         return 10
 
-    # Force a fresh pull on new nonce by removing existing regular target files
-    for row in rows:
-        target = models_root / row["target"]
-        if _has_symlink(target):
-            return _fail_state(state_dir, models_state_path, nonce, manifest_sha256)
-        if target.is_file():
-            target.unlink()
-
+    # Keep existing verified weights: colab_models.install verifies and skips them and fetches only missing files.
     custom_fetch = hooks.get("fetch")
     active_fetch = (
         custom_fetch if custom_fetch is not None else _make_default_fetch(token)
@@ -340,7 +333,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
                 raise ValueError("Symlink target rejected")
             active_checker(target, row)
     except Exception:  # noqa: BLE001 - fail closed and redact provider errors
-        _cleanup_targets(models_root, rows)
+        # Keep verified existing weights on failed download; failed temp downloads clean themselves.
         return _fail_state(state_dir, models_state_path, nonce, manifest_sha256)
 
     _write_json_atomic(
