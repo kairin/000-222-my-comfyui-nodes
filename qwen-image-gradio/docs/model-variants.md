@@ -1,6 +1,6 @@
 # Model variants: a second model next to the standard model
 
-Every model URL of the Gradio notebook is in one file on your Drive, `MyDrive/qwen-models/model_urls.txt`. The notebook
+Every model URL of the Gradio notebook is in one file on your Drive, `MyDrive/colab-data/models/model_urls.txt`. The notebook
 and the app name no model, so a model that is taken down later is not named in the repository. The list file says how
 to write it; if it is missing, step 7 makes it with instructions only and stops until you add the URLs.
 

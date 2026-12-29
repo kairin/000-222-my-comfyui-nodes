@@ -1,5 +1,5 @@
-"""Step 7: every download URL comes from the list file on Drive (MyDrive/qwen-models/model_urls.txt); the notebook and
-the app name no model, so a model that is taken down later is not named in them. A [name] section in the list is a
+"""Step 7: every download URL comes from the list file on Drive (MyDrive/colab-data/models/model_urls.txt); the notebook
+and the app name no model, so a model that is taken down later is not named in them. A [name] section in the list is a
 model variant. These tests run the notebook's own step 7 text with a folder as Drive (made-up repo names)."""
 import json
 import re
@@ -24,7 +24,7 @@ https://huggingface.co/owner/model-fast/blob/main/model_index.json
 
 @pytest.fixture
 def step7(tmp_path):
-    drive = tmp_path / "qwen-models"
+    drive = tmp_path / "models"
     line = next(x for x in STEP7.splitlines() if x.startswith("DRIVE_MODELS_DIR = "))
     src = STEP7.replace(line, f"DRIVE_MODELS_DIR = {str(drive)!r}")
 

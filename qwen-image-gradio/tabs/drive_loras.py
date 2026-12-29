@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import live_console
 
-REMOTE = "gdrive:qwen-loras"
+REMOTE = os.getenv("QWEN_DRIVE_LORAS_REMOTE", "gdrive:colab-data/loras")
 CACHE = Path.home() / ".cache" / "vision-lab" / "qwen-loras"
 MANIFEST = "lora_manifest.json"
 

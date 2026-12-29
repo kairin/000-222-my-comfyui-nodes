@@ -38,7 +38,7 @@ MODEL_DIR = os.path.expanduser(
     os.environ.get("QWEN_MODEL_DIR") or (_local if os.path.isdir(_local) else "Qwen/Qwen-Image-2.1")
 )
 OFFLOAD = os.environ.get("QWEN_OFFLOAD", "0") == "1"  # low-VRAM GPUs: slower, ~12 GB+
-OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "outputs")   # the notebook: MyDrive/qwen-models/outputs
+OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "outputs")   # the notebook: MyDrive/colab-data/models/outputs
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 WARN_ACTIVE = 4  # stacking more LoRAs than this often degrades the image
 

@@ -29,6 +29,23 @@ class LoraInfo:
     size: int = 0
 
 
+def _glob_files(pattern: str) -> list[str]:
+    """Sorted glob matches without files inside dot-subfolders (such as .cache or .Trash)."""
+    expanded = os.path.expanduser(pattern)
+    base_parts = []
+    for part in expanded.replace(os.sep, "/").split("/"):
+        if any(ch in part for ch in "*?["):
+            break
+        base_parts.append(part)
+    base = "/".join(base_parts)
+    out = []
+    for p in sorted(glob.glob(expanded, recursive=True)):
+        rel_dirs = os.path.relpath(p, base).replace(os.sep, "/").split("/")[:-1]
+        if not any(d.startswith(".") for d in rel_dirs):
+            out.append(p)
+    return out
+
+
 def discover(patterns: list[str] | None = None, manifest: str | None = None) -> dict[str, LoraInfo]:
     """Find LoRA files (recursive). ``QWEN_LORA_GLOBS`` (colon separated) overrides defaults.
 
@@ -45,7 +62,7 @@ def discover(patterns: list[str] | None = None, manifest: str | None = None) -> 
         env = os.environ.get("QWEN_LORA_GLOBS")
         patterns = env.split(":") if env else DEFAULT_PATTERNS
     manifest = manifest or os.environ.get("QWEN_LORA_MANIFEST")
-    files = [p for pat in patterns for p in sorted(glob.glob(os.path.expanduser(pat), recursive=True))]
+    files = [p for pat in patterns for p in _glob_files(pat)]
     if manifest and os.path.exists(manifest):
         import json
         with open(manifest) as fh:

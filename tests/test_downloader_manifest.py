@@ -19,7 +19,7 @@ def manifest_block() -> str:
 
 
 def item(repo, paths, status="ok", records=None):
-    t = {"repo": repo, "url": f"https://huggingface.co/{repo}", "dest": f"/drive/qwen-loras/{repo.split('/')[-1]}",
+    t = {"repo": repo, "url": f"https://huggingface.co/{repo}", "dest": f"/drive/loras/{repo.split('/')[-1]}",
          "status": status, "files": [{"path": p, "sha256": "a" * 64, "size": 1} for p in paths]}
     if records is not None:
         t["records"] = [{"path": p, "status": s} for p, s in records.items()]
