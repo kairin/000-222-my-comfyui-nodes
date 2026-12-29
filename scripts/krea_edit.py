@@ -137,7 +137,7 @@ def model_dirs(workspace="/content/ComfyUI"):
 def download_file(
     url, target_dir, filename=None, min_bytes=1_000_000, run=subprocess.run
 ):
-    """Download a file with aria2c resume unless a large-enough copy already exists."""
+    """Download with aria2c resume. Only files with a verified completion record pass cache checks."""
     if not url or not url.strip():
         return None
     clean = url.strip()
@@ -147,31 +147,43 @@ def download_file(
         raise ValueError("Invalid download filename")
     target = Path(target_dir)
     target.mkdir(parents=True, exist_ok=True)
+
+    def state_for(name):
+        p = target / name
+        done_side = target / (name + ".source-url")
+        part_side = target / (name + ".partial-url")
+        aria = target / (name + ".aria2")
+        cached = (
+            p.is_file()
+            and not p.is_symlink()
+            and not aria.exists()
+            and done_side.is_file()
+            and done_side.read_text(encoding="utf-8") == clean
+            and p.stat().st_size > min_bytes
+        )
+        partial_mine = (
+            part_side.is_file()
+            and part_side.read_text(encoding="utf-8") == clean
+            and aria.is_file()
+        )
+        occupied_by_other = p.exists() and not cached and not partial_mine
+        return cached, partial_mine, occupied_by_other
+
+    cached, _partial_mine, occupied = state_for(filename)
+    if cached:
+        return target / filename
     base_name = filename
+    if occupied:
+        stem, ext = os.path.splitext(filename)
+        base_name = f"{stem}-{hashlib.sha256(clean.encode()).hexdigest()[:10]}{ext}"
+        cached, _partial_mine, _ = state_for(base_name)
+        if cached:
+            return target / base_name
+
     dest = target / base_name
     sidecar = target / (base_name + ".source-url")
-    aria2_pre = target / (filename + ".aria2")
-    partial_same = dest.exists() and not sidecar.is_file() and aria2_pre.is_file()
-    if (
-        dest.exists()
-        and not partial_same
-        and (not sidecar.is_file() or sidecar.read_text(encoding="utf-8") != clean)
-    ):
-        # Existing file belongs to another URL or unknown origin: keep it and use a URL-derived name.
-        stem, ext = os.path.splitext(base_name)
-        base_name = f"{stem}-{hashlib.sha256(clean.encode()).hexdigest()[:10]}{ext}"
-        dest = target / base_name
-        sidecar = target / (base_name + ".source-url")
+    partial_side = target / (base_name + ".partial-url")
     aria2_ctl = target / (base_name + ".aria2")
-    if (
-        dest.is_file()
-        and not dest.is_symlink()
-        and not aria2_ctl.exists()
-        and sidecar.is_file()
-        and sidecar.read_text(encoding="utf-8") == clean
-        and dest.stat().st_size > min_bytes
-    ):
-        return dest
     cmd = [
         "aria2c",
         "--console-log-level=error",
@@ -189,9 +201,7 @@ def download_file(
         "-d",
         str(target),
     ]
-    sidecar.write_text(
-        clean, encoding="utf-8"
-    )  # record URL before transfer so interrupted partials resume
+    partial_side.write_text(clean, encoding="utf-8")
     _run(cmd, run)
     if (
         not dest.is_file()
@@ -203,6 +213,8 @@ def download_file(
             "Downloader did not produce a complete target file of expected minimum size"
         )
     sidecar.write_text(clean, encoding="utf-8")
+    if partial_side.exists():
+        partial_side.unlink()
     return dest
 
 

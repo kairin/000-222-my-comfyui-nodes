@@ -543,12 +543,15 @@ def test_download_file_does_not_treat_partial_aria2_file_as_cached(tmp_path):
     dest = tmp_path / "model.gguf"
     dest.write_bytes(b"x" * 2_000_000)
     (tmp_path / "model.gguf.aria2").write_bytes(b"ctrl")
-    (tmp_path / "model.gguf.source-url").write_text("https://example.com/m.gguf")
+    (tmp_path / "model.gguf.partial-url").write_text("https://example.com/m.gguf")
     called = []
 
     def fake_run(cmd, check=True, **kw):
         called.append(cmd)
-        (tmp_path / "model.gguf.aria2").unlink()  # aria2 removes control file when done
+        out_name = cmd[cmd.index("-o") + 1]
+        (
+            tmp_path / (out_name + ".aria2")
+        ).unlink()  # aria2 removes control file when done
 
     out = krea_edit.download_file(
         "https://example.com/m.gguf",
@@ -557,7 +560,7 @@ def test_download_file_does_not_treat_partial_aria2_file_as_cached(tmp_path):
         min_bytes=1_000_000,
         run=fake_run,
     )
-    assert len(called) == 1 and out == dest
+    assert len(called) == 1 and out == dest  # resumed partial in place
 
 
 def test_verify_persistence_fails_closed_when_worker_ledger_deleted(tmp_path):
@@ -2245,3 +2248,51 @@ def test_stub_layout_consistent_when_nested_is_regular_file():
         (flat / "a.bin").write_bytes(b"bytes")
         # must not raise because flat layout matches
         batch_stage._verify_local_drive_stub(run_local, drive, "run1")
+
+
+def test_preallocated_failed_download_never_passes_cache(tmp_path):
+    big = tmp_path / "m.bin"
+    big.write_bytes(b"x" * 3_000_000)  # large preallocated file, no .aria2
+    runs = []
+
+    def fake_run(cmd, check=True, **kw):
+        runs.append(1)
+        out_name = cmd[cmd.index("-o") + 1]
+        out_dir = cmd[cmd.index("-d") + 1]
+        (Path(out_dir) / out_name).write_bytes(b"f" * 3_000_000)
+
+    out = krea_edit.download_file(
+        "https://example.com/m.bin", tmp_path, min_bytes=1_000_000, run=fake_run
+    )
+    assert len(runs) == 1  # downloader invoked, not served from cache
+    assert (target := Path(out)).is_file() and (
+        target.with_name(target.name + ".source-url")
+    ).is_file()
+
+
+def test_partial_of_url_a_not_resumed_for_url_b(tmp_path):
+    part = tmp_path / "lora.safetensors"
+    part.write_bytes(b"a" * 1_500_000)
+    (tmp_path / "lora.safetensors.aria2").write_bytes(b"ctrl")
+    (tmp_path / "lora.safetensors.partial-url").write_text(
+        "https://example.com/A/lora.safetensors"
+    )
+    seen = []
+
+    def fake_aria(cmd, check=True, **kw):
+        seen.append((cmd[cmd.index("-o") + 1], cmd[cmd.index("-d") - 1]))
+        out_name = cmd[cmd.index("-o") + 1]
+        (tmp_path / out_name).write_bytes(b"b" * 2_000_000)
+        ctl = tmp_path / (out_name + ".aria2")
+        if ctl.exists():
+            ctl.unlink()
+
+    out = krea_edit.download_file(
+        "https://example.com/B/lora.safetensors",
+        tmp_path,
+        min_bytes=1_000_000,
+        run=fake_aria,
+    )
+    assert out != part  # different target file
+    assert part.read_bytes() == b"a" * 1_500_000  # A partial untouched
+    assert seen[0][1] == "https://example.com/B/lora.safetensors"

@@ -1,5 +1,6 @@
 """Build a private batch plan from two nested image folders."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -142,9 +143,8 @@ def plan(c, targets, references, jewellery=False, mode="training", seed=3510):
     def rel(p):
         return str(p.relative_to(root))
 
-    with zipfile.ZipFile(review) if known else __import__(
-        "contextlib"
-    ).nullcontext() as z:
+    z = zipfile.ZipFile(review) if known else contextlib.nullcontext()
+    with z:
         for h, f in src.items():
             dest = analysis / h
             boxes = dest / "boxes.json"
