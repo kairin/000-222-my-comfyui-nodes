@@ -263,7 +263,10 @@ def fetch_assets(
         else:
             raise RuntimeError(f"Refusing to replace non-symlink file at {clip_dst}")
     if not clip_dst.exists():
-        clip_dst.symlink_to(enc)
+        rel_target = os.path.relpath(enc.resolve(), clip_dst.parent)
+        clip_dst.symlink_to(rel_target)
+    if not clip_dst.exists():
+        raise RuntimeError("Encoder symlink target missing after link")
 
     active = default_lora_path.name
     if lora_source == "url" and extra_lora_url and extra_lora_url.strip():

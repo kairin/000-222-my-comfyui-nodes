@@ -1991,3 +1991,103 @@ def test_env_stage_same_nonce_ok_rejects_tampered_staged_file(tmp_path, monkeypa
         cfg, torch_mod=fake_torch, cuda_checker=lambda t: None, runtime_type="gpu"
     )
     assert rc == env_stage.EXIT_FAIL
+
+
+def test_two_job_resume_rejects_removed_manifest_entry_and_output(tmp_path):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive), reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    jobs = [
+        {"source": "a.png", "seed": 1, "authorized": True},
+        {"source": "b.png", "seed": 2, "authorized": True},
+    ]
+    (root / "jobs.json").write_text(json.dumps(jobs))
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+
+    def runner(payload, rdir, variant, key):
+        (rdir / f"{key}.png").write_bytes(f"data-{key}".encode())
+        (remote_dir / f"{key}.png").write_bytes(f"data-{key}".encode())
+        return "complete"
+
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
+    # remove second job's file locally+remotely and remove its manifest entry
+    manifest = json.loads((worker / "state" / "output-manifest.json").read_text())
+    ledger = json.loads((worker / "state" / "ledger.json").read_text())
+    done_entries = [v for v in ledger["jobs"].values() if v.get("state") == "done"]
+    target_rel = done_entries[-1]["output_files"][0]
+    del manifest[target_rel]
+    (worker / "state" / "output-manifest.json").write_text(json.dumps(manifest))
+    (run_dir / target_rel).unlink()
+    (remote_dir / target_rel).unlink()
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_FAIL
+
+
+def test_all_jobs_skipped_never_returns_ok_or_shutdown_ready(tmp_path):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w2", tmp_path / "r2", tmp_path / "d2"
+    for d in (worker / "state", root, drive):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(
+        worker=str(worker),
+        root=str(root),
+        drive_root=str(drive),
+        variants=[],
+        reviewed=True,
+    )  # no enabled variants -> job skipped
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    (root / "jobs.json").write_text(
+        json.dumps(
+            [
+                {
+                    "source": "a.png",
+                    "variation_mode": "training",
+                    "seed": 1,
+                    "authorized": True,
+                }
+            ]
+        )
+    )
+    rc1 = batch_stage.run(c, runner=lambda *a: "complete")
+    rc2 = batch_stage.run(c, runner=lambda *a: "complete")
+    assert rc1 != batch_stage.EXIT_OK and rc2 != batch_stage.EXIT_OK
+    sync = json.loads((worker / "state" / "sync.json").read_text())
+    assert sync["shutdown_ready"] is False
+
+
+def test_fetch_assets_relative_workspace_symlink_valid(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    def fake_aria(cmd, check=True, **kw):
+        out_name = cmd[cmd.index("-o") + 1]
+        out_dir = cmd[cmd.index("-d") + 1]
+        (Path(out_dir) / out_name).write_bytes(b"z" * 2_000_000)
+
+    krea_edit.fetch_assets("relws", run=fake_aria)
+    link = (
+        tmp_path
+        / "relws"
+        / "models"
+        / "text_encoders"
+        / "qwen3vl_4b_fp8_scaled.safetensors"
+    )
+    assert link.is_symlink() and link.exists()
+    assert (
+        link.read_bytes()
+        == (
+            tmp_path / "relws" / "models" / "clip" / "qwen3vl_4b_fp8_scaled.safetensors"
+        ).read_bytes()
+    )

@@ -316,6 +316,25 @@ def _read_output_manifest(state_dir: Path) -> dict[str, str]:
     return dict(raw)
 
 
+def _verify_manifest_covers_done(
+    manifest: dict[str, str], jobs: dict[str, Any]
+) -> None:
+    for key, entry in jobs.items():
+        if isinstance(entry, dict) and entry.get("state") == "done":
+            ofiles = entry.get("output_files")
+            if (
+                not isinstance(ofiles, list)
+                or not ofiles
+                or not all(isinstance(x, str) for x in ofiles)
+            ):
+                raise StageError(f"Done job {key} has no recorded output file list")
+            missing = [rel for rel in ofiles if rel not in manifest]
+            if missing:
+                raise StageError(
+                    f"Manifest missing entries for done job {key}: {missing[:3]}"
+                )
+
+
 def _verify_local_manifest(run_dir: Path, manifest: dict[str, str]) -> None:
     for rel, sha in manifest.items():
         p = run_dir / rel
@@ -352,6 +371,8 @@ def _verify_persistence(
         manifest = _read_output_manifest(state_dir)
         if has_done and (not manifest_file.is_file() or not manifest):
             raise StageError("Output manifest missing or empty for completed jobs")
+        if has_done:
+            _verify_manifest_covers_done(manifest, jobs)
         _verify_local_manifest(run_dir, manifest)
     if callable(sync_verifier):
         sync_verifier(run_dir, config.get("results_id"), ledger)
@@ -458,6 +479,8 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         )
         if has_prior_done and (not manifest_path.is_file() or not output_manifest):
             raise StageError("Prior manifest missing for done jobs")
+        if has_prior_done:
+            _verify_manifest_covers_done(output_manifest, ledger_jobs)
         _verify_local_manifest(run_dir, output_manifest)
     except StageError:
         _write_json_atomic(
@@ -565,10 +588,12 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
 
         if _is_complete_outcome(outcome):
             try:
-                untracked = _list_files(run_dir) - set(output_manifest)
+                all_now = _list_files(run_dir)
+                untracked = all_now - set(output_manifest)
                 if untracked:
                     output_manifest.update(_hash_rel_files(run_dir, untracked))
                     _write_json_atomic(manifest_path, output_manifest)
+                job_files = sorted(untracked or all_now)
             except StageError:
                 ledger_jobs[job_key] = {
                     "state": "held",
@@ -584,6 +609,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
                 "review_status": "approved"
                 if _is_reviewed(job_key, reviewed)
                 else "held",
+                "output_files": job_files,
             }
         else:
             ledger_jobs[job_key] = {
@@ -601,6 +627,22 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         if v.get("state") == "held"
         or (v.get("state") == "done" and v.get("review_status") != "approved")
     )
+    if not done_jobs:
+        ledger["status"] = "fail" if not held_jobs else "hold"
+        _write_json_atomic(ledger_path, ledger)
+        _write_json_atomic(
+            sync_path,
+            {
+                "nonce": config["nonce"],
+                "run_name": config["run_name"],
+                "status": ledger["status"],
+                "shutdown_ready": False,
+                "error": "No jobs completed",
+                "held_jobs": held_jobs,
+            },
+        )
+        return EXIT_FAIL if not held_jobs else EXIT_HOLD
+
     if done_jobs or not held_jobs:
         try:
             _verify_persistence(run_dir, config, ledger, sync_verifier, scripts_dir)
