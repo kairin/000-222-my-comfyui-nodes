@@ -769,6 +769,7 @@ def test_launch_run_jobs_refuses_existing_drive_pin_without_local_ledger(
     run.mkdir(parents=True)
     (worker / "state").mkdir(parents=True)
     (run / "run-pins.json").write_text("{}")
+    (run / "old-output.png").write_bytes(b"prior output without ledger")
     jobs_file = root / "jobs.json"
     jobs_file.write_text("[]")
     c = launch.config(
@@ -843,3 +844,104 @@ def test_crash_after_manifest_before_ledger_never_completes_on_missing_output(
         f.unlink()
     rc = batch_stage.run(c, runner=runner)
     assert rc != batch_stage.EXIT_OK
+
+
+def test_fresh_pin_without_ledger_or_outputs_allows_first_attempt(
+    tmp_path, monkeypatch
+):
+    import batch_stage
+
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    run = root / "Results" / "run1"
+    (run / "Raw").mkdir(parents=True)  # Raw dir from launch.start, no output files yet
+    (worker / "state").mkdir(parents=True)
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    frozen_keys = (
+        "inventory_sha256",
+        "extras_sha256",
+        "manifest_sha256",
+        "jobs_digest",
+        "run_name",
+    )
+    (run / "run-pins.json").write_text(json.dumps({k: c[k] for k in frozen_keys}))
+
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda *a: None
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    monkeypatch.setattr(batch_stage, "run", lambda *a, **kw: 10)
+    assert launch.run_jobs(c) == 10  # reached batch_stage without HOLD pin error
+
+
+def test_tampered_prior_output_during_next_job_fails_and_preserves_manifest_hash(
+    tmp_path,
+):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive), reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    jobs = [
+        {"source": "a.png", "seed": 1, "authorized": True},
+        {"source": "b.png", "seed": 2, "authorized": True},
+    ]
+    (root / "jobs.json").write_text(json.dumps(jobs))
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+    seen_keys = []
+
+    def runner(payload, rdir, variant, key):
+        seen_keys.append(key)
+        if len(seen_keys) == 2:
+            # job 2 tampers job 1's output and mirrors the tamper to the drive stub
+            first = next(p for p in rdir.glob("*.png"))
+            first.write_bytes(b"tampered")
+            (remote_dir / first.name).write_bytes(b"tampered")
+            return "complete"
+        (rdir / f"{key}.png").write_bytes(b"original-1")
+        (remote_dir / f"{key}.png").write_bytes(b"original-1")
+        return "complete"
+
+    rc = batch_stage.run(c, runner=runner)
+    assert rc == batch_stage.EXIT_FAIL
+    sync = json.loads((worker / "state" / "sync.json").read_text())
+    assert sync["shutdown_ready"] is False
+
+
+def test_fetch_assets_replaces_unknown_legacy_encoder_file(tmp_path):
+    old_data = b"OLD-legacy-encoder-bytes" * 100
+    enc_dir = tmp_path / "models" / "clip"
+    enc_dir.mkdir(parents=True)
+    (enc_dir / "qwen3vl_4b_fp8_scaled.safetensors").write_bytes(
+        old_data
+    )  # no .source-url sidecar
+
+    def fake_aria(cmd, check=True, **kw):
+        out_name = cmd[cmd.index("-o") + 1]
+        out_dir = cmd[cmd.index("-d") + 1]
+        (Path(out_dir) / out_name).write_bytes(b"NEW-downloaded-bytes" * 200)
+
+    krea_edit.fetch_assets(tmp_path, run=fake_aria)
+    expected = tmp_path / "models" / "clip" / "qwen3vl_4b_fp8_scaled.safetensors"
+    assert expected.read_bytes() == b"NEW-downloaded-bytes" * 200
+    link = tmp_path / "models" / "text_encoders" / "qwen3vl_4b_fp8_scaled.safetensors"
+    assert link.is_symlink() and link.read_bytes() == expected.read_bytes()

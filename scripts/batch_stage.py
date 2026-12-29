@@ -597,13 +597,6 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
     )
     if done_jobs or not held_jobs:
         try:
-            current_files = _list_files(run_dir)
-            if not current_files and not held_jobs:
-                raise StageError("No output files present in run_dir")
-            if current_files:
-                merged = dict(output_manifest)
-                merged.update(_hash_rel_files(run_dir, current_files))
-                _write_json_atomic(manifest_path, merged)
             _verify_persistence(run_dir, config, ledger, sync_verifier, scripts_dir)
         except Exception as exc:  # noqa: BLE001 — fail closed on any verify error
             ledger["status"] = "fail"

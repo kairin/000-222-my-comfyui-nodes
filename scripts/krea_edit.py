@@ -192,6 +192,23 @@ def download_file(
     return dest
 
 
+def _bind_fixed_name(path, expected_name):
+    """Ensure expected_name points to the freshly verified download bytes (move unrelated stale file aside)."""
+    path = Path(path)
+    target = path.parent / expected_name
+    if path == target:
+        return target
+    if target.exists():
+        backup = path.parent / (expected_name + ".replaced-" + _sha256(target)[:10])
+        if not backup.exists():
+            os.replace(target, backup)
+    os.replace(path, target)
+    sidecar = path.parent / (path.name + ".source-url")
+    if sidecar.is_file():
+        os.replace(sidecar, target.parent / (target.name + ".source-url"))
+    return target
+
+
 def fetch_assets(
     workspace="/content/ComfyUI",
     extra_lora_url="",
@@ -202,17 +219,27 @@ def fetch_assets(
     dirs = model_dirs(workspace)
     for d in dirs.values():
         d.mkdir(parents=True, exist_ok=True)
-    download_file(FIXED_UNET_URL, dirs["unet"], run=run)
-    download_file(TEXT_ENCODER_URL, dirs["clip"], run=run)
-    download_file(VAE_URL, dirs["vae"], run=run)
-    download_file(DEFAULT_LORA_URL, dirs["loras"], run=run)
+    _bind_fixed_name(
+        download_file(FIXED_UNET_URL, dirs["unet"], run=run), UNET_FILENAME
+    )
+    enc = _bind_fixed_name(
+        download_file(TEXT_ENCODER_URL, dirs["clip"], run=run), TEXT_ENCODER_FILENAME
+    )
+    _bind_fixed_name(download_file(VAE_URL, dirs["vae"], run=run), VAE_FILENAME)
+    default_lora_path = download_file(DEFAULT_LORA_URL, dirs["loras"], run=run)
 
-    clip_src = dirs["clip"] / TEXT_ENCODER_FILENAME
     clip_dst = dirs["text_encoders"] / TEXT_ENCODER_FILENAME
-    if clip_src.exists() and not clip_dst.exists():
-        clip_dst.symlink_to(clip_src)
+    if clip_dst.exists() or clip_dst.is_symlink():
+        if clip_dst.is_symlink() and clip_dst.resolve() == enc.resolve():
+            pass
+        elif clip_dst.is_symlink():
+            clip_dst.unlink()
+        else:
+            raise RuntimeError(f"Refusing to replace non-symlink file at {clip_dst}")
+    if not clip_dst.exists():
+        clip_dst.symlink_to(enc)
 
-    active = DEFAULT_LORA_FILENAME
+    active = default_lora_path.name
     if lora_source == "url" and extra_lora_url and extra_lora_url.strip():
         clean = extra_lora_url.strip()
         name = os.path.basename(urllib.parse.urlparse(clean).path)
