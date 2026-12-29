@@ -340,7 +340,16 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
         and hashlib.sha256(src_raw).hexdigest() != job["expected_source_sha256"]
     ):
         raise ValueError("source changed during variations")
-    src, ref = png(src_raw), read(reference)
+    ref_path = (job["assets"] / reference).resolve()
+    if not ref_path.is_relative_to(job["assets"].resolve()) or not ref_path.is_file():
+        raise ValueError("invalid reference path")
+    ref_raw = ref_path.read_bytes()
+    if (
+        job.get("character_sha256")
+        and hashlib.sha256(ref_raw).hexdigest() != job["character_sha256"]
+    ):
+        raise ValueError("reference changed before render")
+    src, ref = png(src_raw), png(ref_raw)
     mask = (
         override
         if override is not None

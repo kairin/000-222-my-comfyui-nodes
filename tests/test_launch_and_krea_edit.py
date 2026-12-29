@@ -1886,3 +1886,108 @@ def test_env_stage_retries_cuda_after_hold_without_restaging(tmp_path, monkeypat
     assert rc2 == env_stage.EXIT_OK and len(prep_calls) == 1  # no second prepare
     st = json.loads((worker / "state" / "env.json").read_text())
     assert st["status"] == "ok" and st["gpu"] == "FakeGPU"
+
+
+def test_process_rejects_tampered_reference_against_character_sha256(tmp_path):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    root.mkdir()
+    src_bytes = _img_bytes((10, 20, 30))
+    good_ref = _img_bytes((40, 50, 60))
+    bad_ref = _img_bytes((200, 10, 10))
+    (root / "s.png").write_bytes(src_bytes)
+    (root / "r.png").write_bytes(bad_ref)
+    called = []
+    job = {
+        "assets": root,
+        "comfy": tmp_path / "comfy",
+        "authorized": True,
+        "seed": 1,
+        "character_sha256": hashlib.sha256(good_ref).hexdigest(),
+    }
+    with pytest.raises(ValueError, match="reference changed before render"):
+        cb.process(
+            "s.png",
+            "r.png",
+            job,
+            tmp_path / "out",
+            submit=lambda g, o: called.append(1) or [],
+        )
+    assert called == []
+
+
+def test_env_stage_same_nonce_ok_rejects_tampered_staged_file(tmp_path, monkeypatch):
+    import types
+
+    import env_stage
+
+    root = tmp_path / "drive"
+    worker = tmp_path / "worker"
+    root.mkdir()
+    (worker / "state").mkdir(parents=True)
+    (root / "Runtime" / "extras").mkdir(parents=True)
+    main_bytes = b"main.py contents"
+    inv = {
+        "files": [
+            {
+                "path": "ComfyUI/main.py",
+                "size": len(main_bytes),
+                "sha256": hashlib.sha256(main_bytes).hexdigest(),
+            }
+        ]
+    }
+    inv_bytes = json.dumps(inv).encode()
+    (root / "inventory.json").write_bytes(inv_bytes)
+    inv_sha = hashlib.sha256(inv_bytes).hexdigest()
+
+    import types as _t
+
+    fake_prepare = _t.ModuleType("colab_prepare")
+    fake_prepare.BundleError = Exception
+
+    def fake_prep(bundle, inv_p, dest, external_models=True):
+        (dest / "ComfyUI").mkdir(parents=True, exist_ok=True)
+        (dest / "ComfyUI" / "main.py").write_bytes(main_bytes)
+        (dest / "SHA256SUMS.json").write_bytes(inv_bytes)
+        return {"copied": ["ComfyUI/main.py"]}
+
+    fake_prepare.prepare = fake_prep
+    fake_preflight = _t.ModuleType("colab_preflight")
+    fake_preflight.verify = lambda e, s: None
+    fake_models = _t.ModuleType("colab_models")
+
+    monkeypatch.setattr(
+        env_stage,
+        "_load_script_module",
+        lambda sd, n: {
+            "colab_prepare": fake_prepare,
+            "colab_preflight": fake_preflight,
+            "colab_models": fake_models,
+        }[n],
+    )
+    fake_torch = types.SimpleNamespace(
+        __version__="2.10",
+        version=types.SimpleNamespace(cuda="13.0"),
+        cuda=types.SimpleNamespace(get_device_name=lambda i: "FakeGPU"),
+    )
+    cfg = {
+        "root": str(root),
+        "worker": str(worker),
+        "nonce": "nonce-1",
+        "inventory_sha256": inv_sha,
+        "extras_sha256": "e" * 64,
+        "scripts_dir": str(SCRIPTS),
+    }
+    assert (
+        env_stage.run(
+            cfg, torch_mod=fake_torch, cuda_checker=lambda t: None, runtime_type="gpu"
+        )
+        == env_stage.EXIT_OK
+    )
+    # tamper staged file and run again with same nonce
+    (worker / "ComfyUI" / "main.py").write_bytes(b"TAMPERED")
+    rc = env_stage.run(
+        cfg, torch_mod=fake_torch, cuda_checker=lambda t: None, runtime_type="gpu"
+    )
+    assert rc == env_stage.EXIT_FAIL

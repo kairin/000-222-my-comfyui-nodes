@@ -199,12 +199,18 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
             and prev.get("inventory_sha256") == inventory_sha256
             and prev.get("extras_sha256") == extras_sha256
         ):
+            try:
+                bundle_files = _verify_existing_stage(worker, sums_path, inventory)
+            except (OSError, ValueError, KeyError, TypeError):
+                _maybe_write_fail(
+                    state_path,
+                    nonce=nonce,
+                    runtime_type=hooks.get("runtime_type"),
+                    inventory_sha256=inventory_sha256,
+                    extras_sha256=extras_sha256,
+                )
+                return EXIT_FAIL
             reused = True
-            prev_files = prev.get("bundle_files")
-            if isinstance(prev_files, list) and prev_files:
-                bundle_files = [str(item) for item in prev_files]
-            else:
-                bundle_files = _bundle_files_from_sums(sums_path)
 
     # 4. Fresh staging via colab_prepare.prepare (before creating worker/state).
     if not reused:
