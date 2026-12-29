@@ -124,12 +124,15 @@ def has_sync_receipts(results_id, run_name, session=None):
                 "mimeType"
             ) != "application/vnd.google-apps.folder" and rx.fullmatch(name):
                 return True
-        hex_dirs = [
-            item
-            for name, item in run_items.items()
-            if item.get("mimeType") == "application/vnd.google-apps.folder"
-            and re.fullmatch(r"[0-9a-f]{64}", name)
-        ][:256]
+        hex_dirs = sorted(
+            (
+                item
+                for name, item in run_items.items()
+                if item.get("mimeType") == "application/vnd.google-apps.folder"
+                and re.fullmatch(r"[0-9a-f]{64}", name)
+            ),
+            key=lambda it: it.get("id", ""),
+        )
         sub_rx = re.compile(r"submission-\d{4}\.json")
         for sub in hex_dirs:
             sub_items = children(sess, sub["id"])

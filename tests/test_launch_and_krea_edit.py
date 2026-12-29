@@ -1495,6 +1495,197 @@ def test_final_check_refuses_when_receipts_missing_even_if_worker_flag_true(
             }
         )
     )
+    (worker / "state" / "ledger.json").write_text('{"jobs": {}}')
     monkeypatch.setattr(launch, "check_server", lambda cfg: None)
-    with pytest.raises(RuntimeError, match="receipts missing from run folder"):
+    with pytest.raises(RuntimeError, match="(?i)receipts missing"):
         launch.final_check(c)
+
+
+def test_final_check_rejects_stale_or_shutdown_false_receipts(tmp_path, monkeypatch):
+    worker = tmp_path / "worker"
+    root = tmp_path / "drive"
+    run_dir = root / "Results" / "run1"
+    run_dir.mkdir(parents=True)
+    (worker / "state").mkdir(parents=True)
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    cur_ledger = json.dumps({"jobs": {"k": {"state": "done"}}}).encode()
+    cur_sync = json.dumps(
+        {
+            "status": "ok",
+            "nonce": c["nonce"],
+            "run_name": "run1",
+            "shutdown_ready": True,
+        }
+    ).encode()
+    (worker / "state" / "ledger.json").write_bytes(cur_ledger)
+    (worker / "state" / "sync.json").write_bytes(cur_sync)
+    # write OLD receipts where sync receipt had shutdown_ready False
+    old_sync = b'{"status":"ok","shutdown_ready":false}'
+    (run_dir / f"ledger-{hashlib.sha256(b'old-ledger').hexdigest()}.json").write_bytes(
+        b"old-ledger"
+    )
+    (run_dir / f"sync-{hashlib.sha256(old_sync).hexdigest()}.json").write_bytes(
+        old_sync
+    )
+
+    monkeypatch.setattr(launch, "check_server", lambda cfg: None)
+    with pytest.raises(
+        RuntimeError, match="Current worker ledger/sync receipts missing"
+    ):
+        launch.final_check(c)
+
+
+def test_variations_passes_pinned_source_sha_to_each_branch(tmp_path):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    run = tmp_path / "run"
+    d = root / "boxes"
+    d.mkdir(parents=True)
+    run.mkdir()
+    src_bytes = _img_bytes((10, 20, 30))
+    src = root / "s.png"
+    src.write_bytes(src_bytes)
+    mask_bytes = _img_bytes((255, 255, 255))
+    (d / "m0.png").write_bytes(mask_bytes)
+    # two-tone mask so variations loop continues
+    im_m = Image.new("L", (16, 16), 0)
+    for y in range(16):
+        for x in range(8, 16):
+            im_m.putpixel((x, y), 255)
+    mb = io.BytesIO()
+    im_m.save(mb, "PNG")
+    (d / "m0.png").write_bytes(mb.getvalue())
+    rec = {
+        "source": "s.png",
+        "sha256": hashlib.sha256(src_bytes).hexdigest(),
+        "source_size": [16, 16],
+        "grid": [16, 16],
+        "largest": 0,
+        "nearest": {},
+        "boxes": [{"id": 0, "mask": "m0.png", "eligible": True}],
+    }
+    (d / "boxes.json").write_text(json.dumps(rec))
+    job = {
+        "variation_mode": "training",
+        "seed": 1,
+        "authorized": True,
+        "assets": root,
+        "boxes": "boxes/boxes.json",
+        "source": "s.png",
+        "reference": "s.png",
+        "approved_ids": [0],
+        "manual_mask_sha256": hashlib.sha256(mb.getvalue()).hexdigest(),
+    }
+    calls = []
+
+    def fake_process(source, reference, j, r, submit, override=None, receipt=None):
+        calls.append(j.get("expected_source_sha256"))
+        if (
+            hashlib.sha256((j["assets"] / source).read_bytes()).hexdigest()
+            != j["expected_source_sha256"]
+        ):
+            raise ValueError("source changed during variations")
+        if len(calls) == 1:
+            src.write_bytes(_img_bytes((99, 99, 99)))
+        out_d = r / f"d{len(calls)}"
+        out_d.mkdir()
+        (out_d / "result.png").write_bytes(src_bytes)
+        if receipt is not None:
+            receipt["id"] = out_d.name
+        return "complete"
+
+    with (
+        patch.object(cb, "process", side_effect=fake_process),
+        pytest.raises(ValueError, match="source changed during variations"),
+    ):
+        cb.variations(job, run)
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
+def test_real_process_rejects_expected_source_sha_mismatch(tmp_path):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    root.mkdir()
+    (root / "s.png").write_bytes(_img_bytes((1, 2, 3)))
+    job = {
+        "assets": root,
+        "authorized": True,
+        "seed": 1,
+        "expected_source_sha256": "0" * 64,
+    }
+    with pytest.raises(ValueError, match="source changed during variations"):
+        cb.process("s.png", "s.png", job, tmp_path / "out")
+
+
+def test_has_sync_receipts_scans_beyond_256_folders():
+    import colab_persistence as cp
+
+    names_hex = [f"{i:064x}" for i in range(270)]
+
+    class Resp:
+        def __init__(self, p):
+            self.p = p
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.p
+
+    def fake_get(self, url, params=None, timeout=None):
+        q = params["q"]
+        if q.startswith("'ROOT'"):
+            return Resp(
+                {
+                    "files": [
+                        {
+                            "id": "RUN1",
+                            "name": "run1",
+                            "mimeType": "application/vnd.google-apps.folder",
+                        }
+                    ]
+                }
+            )
+        if q.startswith("'RUN1'"):
+            return Resp(
+                {
+                    "files": [
+                        {
+                            "id": f"ID{i}",
+                            "name": n,
+                            "mimeType": "application/vnd.google-apps.folder",
+                        }
+                        for i, n in enumerate(names_hex)
+                    ]
+                }
+            )
+        if q.startswith("'ID269'"):
+            return Resp(
+                {
+                    "files": [
+                        {
+                            "id": "S1",
+                            "name": "submission-0001.json",
+                            "mimeType": "application/json",
+                        }
+                    ]
+                }
+            )
+        return Resp({"files": []})
+
+    sess = type("S", (), {"get": fake_get})()
+    assert cp.has_sync_receipts("ROOT", "run1", session=sess) is True

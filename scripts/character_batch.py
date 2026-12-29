@@ -331,6 +331,15 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
             raise ValueError("outside assets")
         return png(path.read_bytes())
 
+    src_path = (job["assets"] / source).resolve()
+    if not src_path.is_relative_to(job["assets"].resolve()) or not src_path.is_file():
+        raise ValueError("invalid source path")
+    if (
+        job.get("expected_source_sha256")
+        and hashlib.sha256(src_path.read_bytes()).hexdigest()
+        != job["expected_source_sha256"]
+    ):
+        raise ValueError("source changed during variations")
     src, ref = read(source), read(reference)
     mask = (
         override
@@ -569,7 +578,11 @@ def variations(job, run, submit=queue):
             region = ImageChops.multiply(region, limit)
         if region.getextrema() != (0, 255):
             continue
-        child = dict(job, seed=value)
+        child = dict(
+            job,
+            seed=value,
+            expected_source_sha256=hashlib.sha256(source_raw).hexdigest(),
+        )
         result = {}
         row["status"] = process(
             job["source"],

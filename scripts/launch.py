@@ -357,18 +357,27 @@ def final_check(c):
         == digest(Path(c.get("jobs_path", Path(c["root"]) / "jobs.json"))),
         "Changed jobs",
     )
-    run_dir = Path(c["root"]) / "Results" / c["run_name"]
-    names_in_run = (
-        {p.name for p in run_dir.iterdir() if p.is_file()}
-        if run_dir.is_dir()
-        else set()
-    )
-    rx_l = re.compile(r"ledger-[0-9a-f]{64}\.json")
-    rx_s = re.compile(r"sync-[0-9a-f]{64}\.json")
+    worker_state = Path(c["worker"]) / "state"
+    ledger_p = worker_state / "ledger.json"
+    sync_p = worker_state / "sync.json"
     require(
-        any(rx_l.fullmatch(n) for n in names_in_run)
-        and any(rx_s.fullmatch(n) for n in names_in_run),
-        "Synced ledger and sync receipts missing from run folder",
+        ledger_p.is_file() and sync_p.is_file(), "Worker ledger or sync file missing"
+    )
+    run_dir = Path(c["root"]) / "Results" / c["run_name"]
+    expected_l_name = f"ledger-{digest(ledger_p)}.json"
+    expected_s_name = f"sync-{digest(sync_p)}.json"
+    l_copy = run_dir / expected_l_name
+    s_copy = run_dir / expected_s_name
+    require(
+        l_copy.is_file() and s_copy.is_file(),
+        "Current worker ledger/sync receipts missing from run folder",
+    )
+    sync_bytes = sync_p.read_bytes()
+    require(
+        s_copy.read_bytes() == sync_bytes
+        and json.loads(sync_bytes).get("shutdown_ready") is True
+        and l_copy.read_bytes() == ledger_p.read_bytes(),
+        "Receipt bytes differ from current worker records or shutdown_ready not true",
     )
     import batch_stage
 
