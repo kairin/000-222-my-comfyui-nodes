@@ -2091,3 +2091,103 @@ def test_fetch_assets_relative_workspace_symlink_valid(tmp_path, monkeypatch):
             tmp_path / "relws" / "models" / "clip" / "qwen3vl_4b_fp8_scaled.safetensors"
         ).read_bytes()
     )
+
+
+def test_prior_done_jobs_in_ledger_do_not_make_skipped_run_exit_ok(tmp_path):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(
+        worker=str(worker),
+        root=str(root),
+        drive_root=str(drive),
+        reviewed=True,
+        variants=["training"],
+    )
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    (root / "jobs.json").write_text(
+        json.dumps(
+            [
+                {
+                    "source": "a.png",
+                    "variation_mode": "training",
+                    "seed": 1,
+                    "authorized": True,
+                }
+            ]
+        )
+    )
+
+    def runner(payload, rdir, variant, key):
+        (rdir / f"{key}.png").write_bytes(b"ok")
+        (remote_dir / f"{key}.png").write_bytes(b"ok")
+        return "complete"
+
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
+    # disable training and resume -> no job executed in current invocation, must NOT report EXIT_OK/shutdown_ready
+    c2 = {**c, "variants": []}
+    rc2 = batch_stage.run(c2, runner=runner)
+    assert rc2 != batch_stage.EXIT_OK
+    sync = json.loads((worker / "state" / "sync.json").read_text())
+    assert sync["shutdown_ready"] is False
+
+
+def test_flat_stub_layout_receives_receipts_without_creating_nested_dir(
+    tmp_path, monkeypatch
+):
+    import batch_stage
+
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    stub_base = tmp_path / "stub-drive"
+    flat_stub = stub_base / "run1"  # flat layout (not Results/run1)
+    run_dir = root / "Results" / "run1"
+    for d in (worker / "state", run_dir, flat_stub):
+        d.mkdir(parents=True, exist_ok=True)
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text(
+        json.dumps([{"source": "a.png", "seed": 1, "authorized": True}])
+    )
+    c = launch.config(
+        HEX_A, HEX_B, HEX_C, "run1", approved=True, root=str(root), worker=str(worker)
+    )
+    c.update(
+        jobs_digest=launch.digest(jobs_file),
+        variants=["training"],
+        reviewed=True,
+        drive_root=str(stub_base),
+    )
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda *a: None
+    fake_cp.has_sync_receipts = lambda *a: False
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+
+    orig_run = batch_stage.run
+
+    def wrapped(cfg, **hooks):
+        hooks["runner"] = lambda job, folder, variant, key: (
+            (run_dir / f"{key}.png").write_bytes(b"pixels"),
+            (flat_stub / f"{key}.png").write_bytes(b"pixels"),
+            "complete",
+        )[2]
+        return orig_run(cfg, **hooks)
+
+    monkeypatch.setattr(batch_stage, "run", wrapped)
+
+    rc = launch.run_jobs(c)
+    assert rc == batch_stage.EXIT_OK
+    assert not (stub_base / "Results").exists()  # no bogus nested dir created
+    assert list(flat_stub.glob("ledger-*.json")) and list(flat_stub.glob("sync-*.json"))

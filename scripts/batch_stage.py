@@ -620,12 +620,17 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
             }
         _write_json_atomic(ledger_path, ledger)
 
-    done_jobs = [k for k, v in ledger_jobs.items() if v.get("state") == "done"]
+    current_keys = {k for k, _payload, _variant in dedup_jobs}
+    done_jobs = [
+        k for k in sorted(current_keys) if ledger_jobs.get(k, {}).get("state") == "done"
+    ]
     held_jobs = sorted(
         k
-        for k, v in ledger_jobs.items()
-        if v.get("state") == "held"
-        or (v.get("state") == "done" and v.get("review_status") != "approved")
+        for k in current_keys
+        if not (
+            ledger_jobs.get(k, {}).get("state") == "done"
+            and ledger_jobs.get(k, {}).get("review_status") == "approved"
+        )
     )
     if not done_jobs:
         ledger["status"] = "fail" if not held_jobs else "hold"

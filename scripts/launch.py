@@ -394,6 +394,16 @@ def final_check(c):
         )
 
 
+def _stub_run_dir(c):
+    """Resolve existing local stub run directory (nested Results/<run> or flat <run>) without creating it."""
+    stub_base = Path(c["drive_root"])
+    nested = stub_base / "Results" / c["run_name"]
+    flat = stub_base / c["run_name"]
+    chosen = nested if nested.is_dir() else flat
+    require(chosen.is_dir(), "Stub run folder missing")
+    return chosen
+
+
 def run_jobs(c):
     import batch_stage
     import character_batch
@@ -458,6 +468,12 @@ def run_jobs(c):
     if not pin.exists():
         with pin.open("x") as f:
             json.dump(frozen, f)
+    if c.get("drive_root") and not c.get("results_id"):
+        sdir = _stub_run_dir(c)
+        spin = sdir / "run-pins.json"
+        if not spin.exists():
+            with spin.open("xb") as f:
+                f.write(pin.read_bytes())
     require(
         json.loads(pin.read_text()) == frozen,
         "Changed jobs or model pins. Use a fresh run",
@@ -513,8 +529,17 @@ def run_jobs(c):
                             f.write(p.read_bytes())
                     require(digest(copy) == digest(p), "Record mismatch")
                     if c.get("drive_root") and not c.get("results_id"):
-                        stub_run = Path(c["drive_root"]) / "Results" / c["run_name"]
-                        stub_run.mkdir(parents=True, exist_ok=True)
+                        stub_base = Path(c["drive_root"])
+                        stub_run = stub_base / "Results" / c["run_name"]
+                        if (
+                            not stub_run.is_dir()
+                            and (stub_base / c["run_name"]).is_dir()
+                        ):
+                            stub_run = stub_base / c["run_name"]
+                        require(
+                            stub_run.is_dir(),
+                            "Stub run folder missing for receipt mirror",
+                        )
                         scopy = stub_run / copy.name
                         if not scopy.exists():
                             with scopy.open("xb") as f:
@@ -535,7 +560,14 @@ def run_jobs(c):
                 digest(final_copy) == digest(sync_path), "Final sync receipt mismatch"
             )
             if c.get("drive_root") and not c.get("results_id"):
-                stub_run = Path(c["drive_root"]) / "Results" / c["run_name"]
+                stub_base = Path(c["drive_root"])
+                stub_run = stub_base / "Results" / c["run_name"]
+                if not stub_run.is_dir() and (stub_base / c["run_name"]).is_dir():
+                    stub_run = stub_base / c["run_name"]
+                require(
+                    stub_run.is_dir(),
+                    "Stub run folder missing for final receipt mirror",
+                )
                 sfc = stub_run / final_copy.name
                 if not sfc.exists():
                     with sfc.open("xb") as f:
