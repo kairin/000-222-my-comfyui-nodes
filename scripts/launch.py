@@ -340,8 +340,6 @@ def materialize(c):
 
 
 def final_check(c):
-    from colab_persistence import verify
-
     check_server(c)
     sync = state(c, "sync")
     require(
@@ -353,25 +351,16 @@ def final_check(c):
         == digest(Path(c.get("jobs_path", Path(c["root"]) / "jobs.json"))),
         "Changed jobs",
     )
+    import batch_stage
+
+    batch_stage._verify_persistence(
+        Path(c["root"]) / "Results" / c["run_name"], c, sync, None, c["scripts_dir"]
+    )
     if c.get("results_id"):
-        verify(Path(c["root"]) / "Results" / c["run_name"], c["results_id"])
         print(
             "Drive verification complete. Review held jobs and results before manually disconnecting."
         )
     else:
-        import batch_stage
-
-        require(
-            c.get("drive_root"),
-            "Supply results_id or drive_root for final persistence verification",
-        )
-        batch_stage._verify_persistence(
-            Path(c["root"]) / "Results" / c["run_name"],
-            c,
-            {"final_check": True},
-            None,
-            c["scripts_dir"],
-        )
         print(
             "Local persistence stub re-verified. Review held jobs and results before manually disconnecting."
         )
@@ -477,10 +466,8 @@ def run_jobs(c):
                             f.write(copy.read_bytes())
                     require(digest(scopy) == digest(copy), "Stub record mismatch")
         batch_stage._verify_persistence(
-            run, c, {"records_verified": True}, None, c["scripts_dir"]
+            run, c, state_for_review(c), None, c["scripts_dir"]
         )
-    if c.get("results_id"):
-        verify(run, c["results_id"])
     return result
 
 

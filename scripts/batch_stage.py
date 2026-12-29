@@ -292,9 +292,16 @@ def _verify_persistence(
     scripts_dir: str,
 ) -> None:
     if config.get("worker"):
-        _verify_local_manifest(
-            run_dir, _read_output_manifest(Path(config["worker"]) / "state")
+        state_dir = Path(config["worker"]) / "state"
+        manifest = _read_output_manifest(state_dir)
+        ledger_jobs = (ledger or {}).get("jobs") or {}
+        has_done = any(
+            isinstance(v, dict) and v.get("state") == "done"
+            for v in ledger_jobs.values()
         )
+        if has_done and not (state_dir / "output-manifest.json").is_file():
+            raise StageError("Output manifest missing for completed jobs")
+        _verify_local_manifest(run_dir, manifest)
     if callable(sync_verifier):
         sync_verifier(run_dir, config.get("results_id"), ledger)
         return

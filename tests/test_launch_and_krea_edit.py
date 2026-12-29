@@ -376,3 +376,20 @@ def test_batch_stage_manifest_catches_missing_done_output(tmp_path):
     assert code2 == batch_stage.EXIT_FAIL
     sync = json.loads((worker / "state" / "sync.json").read_text())
     assert sync["shutdown_ready"] is False
+
+
+def test_missing_manifest_with_done_job_fails_closed(tmp_path):
+    import batch_stage
+
+    with pytest.raises(batch_stage.StageError, match="manifest missing"):
+        batch_stage._verify_persistence(
+            tmp_path / "run",
+            {
+                "worker": str(tmp_path),
+                "results_id": None,
+                "drive_root": str(tmp_path / "drive"),
+            },
+            {"jobs": {"k": {"state": "done"}}},
+            None,
+            str(SCRIPTS),
+        )
