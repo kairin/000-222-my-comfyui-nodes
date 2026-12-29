@@ -99,6 +99,37 @@ def _bundle_files_from_sums(sums_path: Path) -> list[str]:
         return []
 
 
+def _verify_existing_stage(worker: Path, sums_path: Path, inventory: Path) -> list[str]:
+    """Verify previously staged bundle files against inventory before retrying CUDA gate (no re-copy)."""
+    sums = json.loads(sums_path.read_text(encoding="utf-8"))
+    inv = json.loads(inventory.read_text(encoding="utf-8"))
+    if not isinstance(sums, dict) or sums != inv or sums_path.is_symlink():
+        raise ValueError("SHA256SUMS differs from pinned inventory")
+    entries = sums.get("files")
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("Empty staged manifest")
+    out = []
+    for entry in entries:
+        rel_s = entry["path"]
+        rel = Path(rel_s)
+        if rel.is_absolute() or ".." in rel.parts:
+            raise ValueError("Unsafe staged path")
+        target = worker / rel
+        resolved = target.resolve()
+        if (
+            not resolved.is_relative_to(worker.resolve())
+            or target.is_symlink()
+            or not target.is_file()
+        ):
+            raise ValueError("Staged file missing or linked")
+        if "size" in entry and target.stat().st_size != entry["size"]:
+            raise ValueError("Staged size mismatch")
+        if _sha256_file(target) != entry["sha256"]:
+            raise ValueError("Staged hash mismatch")
+        out.append(str(rel_s))
+    return out
+
+
 def run(config: dict[str, Any], **hooks: Any) -> int:
     """Run CPU staging/preflight first, then CUDA gate last."""
     root = Path(config["root"])
@@ -178,11 +209,14 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
     # 4. Fresh staging via colab_prepare.prepare (before creating worker/state).
     if not reused:
         try:
-            prep = colab_prepare.prepare(
-                bundle, inventory, worker, external_models=True
-            )
-            bundle_files = list(prep["copied"])
-        except (colab_prepare.BundleError, OSError, ValueError):
+            if sums_path.is_file() and comfy_main.is_file():
+                bundle_files = _verify_existing_stage(worker, sums_path, inventory)
+            else:
+                prep = colab_prepare.prepare(
+                    bundle, inventory, worker, external_models=True
+                )
+                bundle_files = list(prep["copied"])
+        except (colab_prepare.BundleError, OSError, ValueError, KeyError, TypeError):
             _maybe_write_fail(
                 state_path,
                 nonce=nonce,

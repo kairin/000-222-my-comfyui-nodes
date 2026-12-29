@@ -334,13 +334,13 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
     src_path = (job["assets"] / source).resolve()
     if not src_path.is_relative_to(job["assets"].resolve()) or not src_path.is_file():
         raise ValueError("invalid source path")
+    src_raw = src_path.read_bytes()
     if (
         job.get("expected_source_sha256")
-        and hashlib.sha256(src_path.read_bytes()).hexdigest()
-        != job["expected_source_sha256"]
+        and hashlib.sha256(src_raw).hexdigest() != job["expected_source_sha256"]
     ):
         raise ValueError("source changed during variations")
-    src, ref = read(source), read(reference)
+    src, ref = png(src_raw), read(reference)
     mask = (
         override
         if override is not None
@@ -518,7 +518,7 @@ def variations(job, run, submit=queue):
     ):
         raise ValueError("source mismatch")
     size = tuple(record["source_size"])
-    if Image.open(io.BytesIO(png(source.read_bytes()))).size != size:
+    if Image.open(io.BytesIO(png(source_raw))).size != size:
         raise ValueError("size mismatch")
     approved = job.get("approved_ids")
     if not isinstance(approved, list) or not all(
@@ -530,13 +530,16 @@ def variations(job, run, submit=queue):
         limit = Image.open(asset(job["mask"])).convert("L")
         if limit.size != size:
             raise ValueError("edit mask mismatch")
+    box_raw_masks = {
+        b["id"]: asset(path.parent / b["mask"]).read_bytes()
+        for b in record["boxes"]
+        if b["id"] in approved
+    }
     if job.get("selected_mask_sha256"):
-        sel_box = next((b for b in record["boxes"] if b["id"] in approved), None)
+        sel_ids = [b["id"] for b in record["boxes"] if b["id"] in approved]
         if (
-            sel_box is None
-            or hashlib.sha256(
-                asset(path.parent / sel_box["mask"]).read_bytes()
-            ).hexdigest()
+            len(sel_ids) != 1
+            or hashlib.sha256(box_raw_masks[sel_ids[0]]).hexdigest()
             != job["selected_mask_sha256"]
         ):
             raise ValueError("selected mask differs from plan")
@@ -547,9 +550,7 @@ def variations(job, run, submit=queue):
         target = next((b for b in record["boxes"] if [b["id"]] == approved), None)
         if (
             target is None
-            or hashlib.sha256(
-                asset(path.parent / target["mask"]).read_bytes()
-            ).hexdigest()
+            or hashlib.sha256(box_raw_masks[target["id"]]).hexdigest()
             != job["manual_mask_sha256"]
         ):
             raise ValueError("reviewed mask differs")
@@ -570,7 +571,7 @@ def variations(job, run, submit=queue):
         mask_path = asset(path.parent / box["mask"])
         if mask_path.parent != path.parent:
             raise ValueError("outside review folder")
-        region = Image.open(mask_path).convert("L")
+        region = Image.open(io.BytesIO(box_raw_masks[box["id"]])).convert("L")
         if region.size != tuple(record["grid"]):
             raise ValueError("mask grid mismatch")
         region = region.resize(size, Image.Resampling.NEAREST)

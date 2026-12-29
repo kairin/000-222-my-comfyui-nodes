@@ -1689,3 +1689,200 @@ def test_has_sync_receipts_scans_beyond_256_folders():
 
     sess = type("S", (), {"get": fake_get})()
     assert cp.has_sync_receipts("ROOT", "run1", session=sess) is True
+
+
+def test_process_reads_source_raw_bytes_only_once(tmp_path, monkeypatch):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    root.mkdir(parents=True)
+    src_path = root / "s.png"
+    src_bytes = _img_bytes((10, 20, 30))
+    src_path.write_bytes(src_bytes)
+    (root / "r.png").write_bytes(_img_bytes((40, 50, 60)))
+    (tmp_path / "out").mkdir()
+    (tmp_path / "comfy" / "input").mkdir(parents=True)
+    (tmp_path / "comfy" / "output").mkdir()
+
+    orig_rb = Path.read_bytes
+    src_reads = []
+
+    def counting_rb(self):
+        if self.resolve() == src_path.resolve():
+            src_reads.append(1)
+            # on any second read return different bytes
+            return orig_rb(self) if len(src_reads) == 1 else _img_bytes((255, 0, 0))
+        return orig_rb(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counting_rb)
+    job = {
+        "assets": root,
+        "comfy": tmp_path / "comfy",
+        "authorized": True,
+        "seed": 1,
+        "single_person": True,
+        "expected_source_sha256": hashlib.sha256(src_bytes).hexdigest(),
+    }
+    res = cb.process(
+        "s.png", "r.png", job, tmp_path / "out", submit=lambda g, o: [src_bytes]
+    )
+    assert res in ("complete", "review")
+    assert len(src_reads) == 1  # never reopened for rendering after hash check
+
+
+def test_variations_reads_each_mask_file_once(tmp_path):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    run = tmp_path / "run"
+    d = root / "boxes"
+    d.mkdir(parents=True)
+    run.mkdir()
+    src = root / "s.png"
+    src_bytes = _img_bytes((10, 20, 30))
+    src.write_bytes(src_bytes)
+    im_m = Image.new("L", (16, 16), 0)
+    for y in range(16):
+        for x in range(8, 16):
+            im_m.putpixel((x, y), 255)
+    mb = io.BytesIO()
+    im_m.save(mb, "PNG")
+    mbytes = mb.getvalue()
+    mpath = d / "m0.png"
+    mpath.write_bytes(mbytes)
+    rec = {
+        "source": "s.png",
+        "sha256": hashlib.sha256(src_bytes).hexdigest(),
+        "source_size": [16, 16],
+        "grid": [16, 16],
+        "largest": 0,
+        "nearest": {},
+        "boxes": [{"id": 0, "mask": "m0.png", "eligible": True}],
+    }
+    (d / "boxes.json").write_text(json.dumps(rec))
+    job = {
+        "variation_mode": "training",
+        "seed": 1,
+        "authorized": True,
+        "assets": root,
+        "boxes": "boxes/boxes.json",
+        "source": "s.png",
+        "reference": "s.png",
+        "approved_ids": [0],
+        "manual_mask_sha256": hashlib.sha256(mbytes).hexdigest(),
+    }
+    orig_rb = Path.read_bytes
+    mreads = []
+
+    def spy_rb(self):
+        if self.resolve() == mpath.resolve():
+            mreads.append(1)
+        return orig_rb(self)
+
+    counter = [0]
+
+    def fake_process(source, reference, j, r, submit, override=None, receipt=None):
+        assert override is not None
+        counter[0] += 1
+        dd = r / f"o{counter[0]}"
+        dd.mkdir(exist_ok=True)
+        (dd / "result.png").write_bytes(src_bytes)
+        if receipt is not None:
+            receipt["id"] = dd.name
+        return "complete"
+
+    mreads.clear()
+    with (
+        patch.object(Path, "read_bytes", spy_rb),
+        patch.object(cb, "process", side_effect=fake_process),
+    ):
+        cb.variations(job, run)
+    assert len(mreads) == 1
+
+
+def test_env_stage_retries_cuda_after_hold_without_restaging(tmp_path, monkeypatch):
+    import types
+
+    import env_stage
+
+    root = tmp_path / "drive"
+    worker = tmp_path / "worker"
+    root.mkdir()
+    (worker / "state").mkdir(parents=True)
+    (root / "Runtime" / "extras").mkdir(parents=True)
+
+    # fake inventory manifest matching staged files
+    main_bytes = b"main.py contents"
+    inv = {
+        "files": [
+            {
+                "path": "ComfyUI/main.py",
+                "size": len(main_bytes),
+                "sha256": hashlib.sha256(main_bytes).hexdigest(),
+            }
+        ]
+    }
+    inv_bytes = json.dumps(inv).encode()
+    (root / "inventory.json").write_bytes(inv_bytes)
+    inv_sha = hashlib.sha256(inv_bytes).hexdigest()
+
+    prep_calls = []
+
+    fake_prepare = types.ModuleType("colab_prepare")
+
+    class BundleError(Exception):
+        pass
+
+    fake_prepare.BundleError = BundleError
+
+    def fake_prep(bundle, inv_p, dest, external_models=True):
+        prep_calls.append(1)
+        (dest / "ComfyUI").mkdir(parents=True, exist_ok=True)
+        (dest / "ComfyUI" / "main.py").write_bytes(main_bytes)
+        (dest / "SHA256SUMS.json").write_bytes(json.dumps(inv).encode())
+        return {"copied": ["ComfyUI/main.py"]}
+
+    fake_prepare.prepare = fake_prep
+    fake_preflight = types.ModuleType("colab_preflight")
+    fake_preflight.verify = lambda e, s: None
+    fake_models = types.ModuleType("colab_models")
+
+    def fake_loader(sd, name):
+        return {
+            "colab_prepare": fake_prepare,
+            "colab_preflight": fake_preflight,
+            "colab_models": fake_models,
+        }[name]
+
+    monkeypatch.setattr(env_stage, "_load_script_module", fake_loader)
+
+    cuda_ok = {"ok": False}
+
+    def cuda_checker(tm):
+        if not cuda_ok["ok"]:
+            raise RuntimeError("transient CUDA failure")
+
+    fake_torch = types.SimpleNamespace(
+        __version__="2.10",
+        version=types.SimpleNamespace(cuda="13.0"),
+        cuda=types.SimpleNamespace(get_device_name=lambda i: "FakeGPU"),
+    )
+    cfg = {
+        "root": str(root),
+        "worker": str(worker),
+        "nonce": "nonce-1",
+        "inventory_sha256": inv_sha,
+        "extras_sha256": "e" * 64,
+        "scripts_dir": str(SCRIPTS),
+    }
+    rc1 = env_stage.run(
+        cfg, torch_mod=fake_torch, cuda_checker=cuda_checker, runtime_type="gpu"
+    )
+    assert rc1 == env_stage.EXIT_HOLD and len(prep_calls) == 1
+    cuda_ok["ok"] = True
+    rc2 = env_stage.run(
+        cfg, torch_mod=fake_torch, cuda_checker=cuda_checker, runtime_type="gpu"
+    )
+    assert rc2 == env_stage.EXIT_OK and len(prep_calls) == 1  # no second prepare
+    st = json.loads((worker / "state" / "env.json").read_text())
+    assert st["status"] == "ok" and st["gpu"] == "FakeGPU"
