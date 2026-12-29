@@ -497,9 +497,15 @@ def variations(job, run, submit=queue):
     path = asset(job["boxes"])
     record = json.loads(path.read_text())
     source = asset(job["source"])
+    source_raw = source.read_bytes()
+    if job.get("target_sha256") and (
+        hashlib.sha256(source_raw).hexdigest() != job["target_sha256"]
+        or record["sha256"] != job["target_sha256"]
+    ):
+        raise ValueError("target differs from plan")
     if (
         source.name != record["source"]
-        or hashlib.sha256(source.read_bytes()).hexdigest() != record["sha256"]
+        or hashlib.sha256(source_raw).hexdigest() != record["sha256"]
     ):
         raise ValueError("source mismatch")
     size = tuple(record["source_size"])

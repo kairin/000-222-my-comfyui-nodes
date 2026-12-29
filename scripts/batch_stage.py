@@ -642,7 +642,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
             "nonce": config["nonce"],
             "run_name": config["run_name"],
             "status": "ok",
-            "shutdown_ready": True,
+            "shutdown_ready": False,
             "held_jobs": [],
         },
     )

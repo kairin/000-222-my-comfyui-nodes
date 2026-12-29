@@ -23,6 +23,12 @@ def digest(path):
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
+def _atomic_json(path, data):
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data))
+    os.replace(tmp, path)
+
+
 def config(
     inventory,
     extras,
@@ -351,10 +357,23 @@ def final_check(c):
         == digest(Path(c.get("jobs_path", Path(c["root"]) / "jobs.json"))),
         "Changed jobs",
     )
+    run_dir = Path(c["root"]) / "Results" / c["run_name"]
+    names_in_run = (
+        {p.name for p in run_dir.iterdir() if p.is_file()}
+        if run_dir.is_dir()
+        else set()
+    )
+    rx_l = re.compile(r"ledger-[0-9a-f]{64}\.json")
+    rx_s = re.compile(r"sync-[0-9a-f]{64}\.json")
+    require(
+        any(rx_l.fullmatch(n) for n in names_in_run)
+        and any(rx_s.fullmatch(n) for n in names_in_run),
+        "Synced ledger and sync receipts missing from run folder",
+    )
     import batch_stage
 
     batch_stage._verify_persistence(
-        Path(c["root"]) / "Results" / c["run_name"], c, sync, None, c["scripts_dir"]
+        run_dir, c, state_for_review(c), None, c["scripts_dir"]
     )
     if c.get("results_id"):
         print(
@@ -397,10 +416,16 @@ def run_jobs(c):
     if not (worker / "state" / "ledger.json").is_file():
         from colab_persistence import has_sync_receipts
 
-        prior_local = any(
-            re.fullmatch(r"(?:ledger|sync)-[0-9a-f]{64}\.json", p.name)
-            for p in run.glob("*-*.json")
-        )
+        prior_local = False
+        for _base, _dirs, _files in os.walk(run):
+            for _fn in _files:
+                if re.fullmatch(
+                    r"(?:ledger|sync)-[0-9a-f]{64}\.json", _fn
+                ) or re.fullmatch(r"submission-\d{4}\.json", _fn):
+                    prior_local = True
+                    break
+            if prior_local:
+                break
         prior_api = bool(c.get("results_id")) and has_sync_receipts(
             c["results_id"], c["run_name"]
         )
@@ -462,31 +487,61 @@ def run_jobs(c):
         )
     result = batch_stage.run(c, runner=invoke)
     if result == 0:
-        for name in ("ledger", "sync"):
-            p = worker / "state" / (name + ".json")
-            if p.exists():
-                record = json.loads(p.read_text())
+        sync_path = worker / "state" / "sync.json"
+        try:
+            for name in ("ledger", "sync"):
+                p = worker / "state" / (name + ".json")
+                if p.exists():
+                    record = json.loads(p.read_text())
+                    require(
+                        record["run_name"] == c["run_name"]
+                        and record["nonce"] == c["nonce"],
+                        "Stale run record",
+                    )
+                    copy = run / (name + "-" + digest(p) + ".json")
+                    if not copy.exists():
+                        with copy.open("xb") as f:
+                            f.write(p.read_bytes())
+                    require(digest(copy) == digest(p), "Record mismatch")
+                    if c.get("drive_root") and not c.get("results_id"):
+                        stub_run = Path(c["drive_root"]) / "Results" / c["run_name"]
+                        stub_run.mkdir(parents=True, exist_ok=True)
+                        scopy = stub_run / copy.name
+                        if not scopy.exists():
+                            with scopy.open("xb") as f:
+                                f.write(copy.read_bytes())
+                        require(digest(scopy) == digest(copy), "Stub record mismatch")
+            batch_stage._verify_persistence(
+                run, c, state_for_review(c), None, c["scripts_dir"]
+            )
+            # Only after receipts verify on Drive/stub do we mark shutdown_ready and record the final sync receipt.
+            sync_rec = json.loads(sync_path.read_text())
+            sync_rec["shutdown_ready"] = True
+            _atomic_json(sync_path, sync_rec)
+            final_copy = run / ("sync-" + digest(sync_path) + ".json")
+            if not final_copy.exists():
+                with final_copy.open("xb") as f:
+                    f.write(sync_path.read_bytes())
+            require(
+                digest(final_copy) == digest(sync_path), "Final sync receipt mismatch"
+            )
+            if c.get("drive_root") and not c.get("results_id"):
+                stub_run = Path(c["drive_root"]) / "Results" / c["run_name"]
+                sfc = stub_run / final_copy.name
+                if not sfc.exists():
+                    with sfc.open("xb") as f:
+                        f.write(final_copy.read_bytes())
                 require(
-                    record["run_name"] == c["run_name"]
-                    and record["nonce"] == c["nonce"],
-                    "Stale run record",
+                    digest(sfc) == digest(final_copy), "Final stub receipt mismatch"
                 )
-                copy = run / (name + "-" + digest(p) + ".json")
-                if not copy.exists():
-                    with copy.open("xb") as f:
-                        f.write(p.read_bytes())
-                require(digest(copy) == digest(p), "Record mismatch")
-                if c.get("drive_root") and not c.get("results_id"):
-                    stub_run = Path(c["drive_root"]) / "Results" / c["run_name"]
-                    stub_run.mkdir(parents=True, exist_ok=True)
-                    scopy = stub_run / copy.name
-                    if not scopy.exists():
-                        with scopy.open("xb") as f:
-                            f.write(copy.read_bytes())
-                    require(digest(scopy) == digest(copy), "Stub record mismatch")
-        batch_stage._verify_persistence(
-            run, c, state_for_review(c), None, c["scripts_dir"]
-        )
+            batch_stage._verify_persistence(
+                run, c, state_for_review(c), None, c["scripts_dir"]
+            )
+        except Exception:
+            fail_rec = json.loads(sync_path.read_text()) if sync_path.exists() else {}
+            fail_rec["shutdown_ready"] = False
+            _atomic_json(sync_path, fail_rec)
+            raise
     return result
 
 

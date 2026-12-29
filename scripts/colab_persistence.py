@@ -119,11 +119,27 @@ def has_sync_receipts(results_id, run_name, session=None):
             return False
         run_items = children(sess, run_item["id"])
         rx = re.compile(r"(?:ledger|sync)-[0-9a-f]{64}\.json")
-        return any(
-            rx.fullmatch(name)
-            and item.get("mimeType") != "application/vnd.google-apps.folder"
+        for name, item in run_items.items():
+            if item.get(
+                "mimeType"
+            ) != "application/vnd.google-apps.folder" and rx.fullmatch(name):
+                return True
+        hex_dirs = [
+            item
             for name, item in run_items.items()
-        )
+            if item.get("mimeType") == "application/vnd.google-apps.folder"
+            and re.fullmatch(r"[0-9a-f]{64}", name)
+        ][:256]
+        sub_rx = re.compile(r"submission-\d{4}\.json")
+        for sub in hex_dirs:
+            sub_items = children(sess, sub["id"])
+            if any(
+                sub_rx.fullmatch(n)
+                and it.get("mimeType") != "application/vnd.google-apps.folder"
+                for n, it in sub_items.items()
+            ):
+                return True
+        return False
     finally:
         if own:
             sess.close()

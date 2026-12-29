@@ -1327,3 +1327,174 @@ def test_variations_enforces_selected_mask_sha256_for_auto_choice(tmp_path):
     ):
         cb.variations(job, run)
     proc.assert_not_called()
+
+
+def test_fresh_worker_detects_local_submission_receipts_in_subfolders(
+    tmp_path, monkeypatch
+):
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    run = root / "Results" / "run1"
+    hex_sub = run / ("c" * 64)
+    hex_sub.mkdir(parents=True)
+    (hex_sub / "submission-0001.json").write_text("{}")
+    (worker / "state").mkdir(parents=True)  # no ledger.json
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda *a: None
+    fake_cp.has_sync_receipts = lambda *a: False
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    with pytest.raises(RuntimeError, match="sync receipts exist on Drive"):
+        launch.run_jobs(c)
+
+
+def test_has_sync_receipts_finds_api_submission_receipt_in_hex_subfolder():
+    import colab_persistence as cp
+
+    hexname = "d" * 64
+
+    class Resp:
+        def __init__(self, p):
+            self.p = p
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.p
+
+    def fake_get(self, url, params=None, timeout=None):
+        q = params["q"]
+        if q.startswith("'ROOT'"):
+            return Resp(
+                {
+                    "files": [
+                        {
+                            "id": "RUN1",
+                            "name": "run1",
+                            "mimeType": "application/vnd.google-apps.folder",
+                        }
+                    ]
+                }
+            )
+        if q.startswith("'RUN1'"):
+            return Resp(
+                {
+                    "files": [
+                        {
+                            "id": "SUB1",
+                            "name": hexname,
+                            "mimeType": "application/vnd.google-apps.folder",
+                        }
+                    ]
+                }
+            )
+        return Resp(
+            {
+                "files": [
+                    {
+                        "id": "S1",
+                        "name": "submission-0001.json",
+                        "mimeType": "application/json",
+                    }
+                ]
+            }
+        )
+
+    sess = type("S", (), {"get": fake_get})()
+    assert cp.has_sync_receipts("ROOT", "run1", session=sess) is True
+
+
+def test_variations_rejects_source_and_record_swap_against_plan_target_sha(tmp_path):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    run = tmp_path / "run"
+    d = root / "boxes"
+    d.mkdir(parents=True)
+    run.mkdir()
+    orig_src = _img_bytes((1, 2, 3))
+    new_src = _img_bytes((200, 100, 50))
+    (root / "s.png").write_bytes(new_src)  # replaced target bytes
+    mask_data = _img_bytes((255, 255, 255))
+    (d / "m0.png").write_bytes(mask_data)
+    rec = {
+        "source": "s.png",
+        "sha256": hashlib.sha256(
+            new_src
+        ).hexdigest(),  # attacker also updated record hash
+        "source_size": [16, 16],
+        "grid": [16, 16],
+        "largest": 0,
+        "nearest": {},
+        "boxes": [{"id": 0, "mask": "m0.png", "eligible": True}],
+    }
+    (d / "boxes.json").write_text(json.dumps(rec))
+    job = {
+        "variation_mode": "training",
+        "seed": 1,
+        "authorized": True,
+        "assets": root,
+        "boxes": "boxes/boxes.json",
+        "source": "s.png",
+        "reference": "s.png",
+        "approved_ids": [0],
+        "target_sha256": hashlib.sha256(
+            orig_src
+        ).hexdigest(),  # approved plan hash unchanged
+    }
+    with (
+        patch.object(cb, "process") as proc,
+        pytest.raises(ValueError, match="target differs from plan"),
+    ):
+        cb.variations(job, run)
+    proc.assert_not_called()
+
+
+def test_final_check_refuses_when_receipts_missing_even_if_worker_flag_true(
+    tmp_path, monkeypatch
+):
+    worker = tmp_path / "worker"
+    root = tmp_path / "drive"
+    run_dir = root / "Results" / "run1"
+    run_dir.mkdir(parents=True)
+    (worker / "state").mkdir(parents=True)
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    (worker / "state" / "sync.json").write_text(
+        json.dumps(
+            {
+                "status": "ok",
+                "nonce": c["nonce"],
+                "run_name": "run1",
+                "shutdown_ready": True,
+            }
+        )
+    )
+    monkeypatch.setattr(launch, "check_server", lambda cfg: None)
+    with pytest.raises(RuntimeError, match="receipts missing from run folder"):
+        launch.final_check(c)
