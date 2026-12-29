@@ -325,15 +325,12 @@ def test_copy_verified_exclusive_create_blocks_race(tmp_path, monkeypatch):
 def test_batch_stage_rejects_falsy_verifier_and_empty_drive_root(tmp_path):
     import batch_stage
 
+    def fail_runner(*a):
+        raise AssertionError("runner must not be called")
+
     for extra in ({"drive_root": ""}, {"drive_root": "relative/path"}):
         c = {**launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True), **extra}
-        called = []
-
-        def spy(*a):
-            called.append(a)
-
-        assert batch_stage.run(c, runner=spy) == batch_stage.EXIT_FAIL
-        assert called == []
+        assert batch_stage.run(c, runner=fail_runner) == batch_stage.EXIT_FAIL
 
     # falsy non-callable sync_verifier must not satisfy pre-gate when results_id/drive_root absent
     c2 = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
