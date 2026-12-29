@@ -255,8 +255,9 @@ def _verify_local_drive_stub(run_dir: Path, drive_root: Path, run_name: str) -> 
     if run_dir.is_symlink() or not run_dir.is_dir():
         raise StageError("Local run_dir missing or symlinked")
     remote_dir = drive_root / "Results" / run_name
-    if not remote_dir.exists():
-        remote_dir = drive_root / run_name
+    flat_dir = drive_root / run_name
+    if not remote_dir.is_dir() and flat_dir.is_dir():
+        remote_dir = flat_dir
     if remote_dir.is_symlink() or not remote_dir.is_dir():
         raise StageError("Remote Drive run directory missing or symlinked")
 

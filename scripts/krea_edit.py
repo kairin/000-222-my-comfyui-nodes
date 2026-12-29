@@ -150,8 +150,12 @@ def download_file(
     base_name = filename
     dest = target / base_name
     sidecar = target / (base_name + ".source-url")
-    if dest.exists() and (
-        not sidecar.is_file() or sidecar.read_text(encoding="utf-8") != clean
+    aria2_pre = target / (filename + ".aria2")
+    partial_same = dest.exists() and not sidecar.is_file() and aria2_pre.is_file()
+    if (
+        dest.exists()
+        and not partial_same
+        and (not sidecar.is_file() or sidecar.read_text(encoding="utf-8") != clean)
     ):
         # Existing file belongs to another URL or unknown origin: keep it and use a URL-derived name.
         stem, ext = os.path.splitext(base_name)
@@ -185,6 +189,9 @@ def download_file(
         "-d",
         str(target),
     ]
+    sidecar.write_text(
+        clean, encoding="utf-8"
+    )  # record URL before transfer so interrupted partials resume
     _run(cmd, run)
     if (
         not dest.is_file()

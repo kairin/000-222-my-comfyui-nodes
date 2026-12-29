@@ -2191,3 +2191,57 @@ def test_flat_stub_layout_receives_receipts_without_creating_nested_dir(
     assert rc == batch_stage.EXIT_OK
     assert not (stub_base / "Results").exists()  # no bogus nested dir created
     assert list(flat_stub.glob("ledger-*.json")) and list(flat_stub.glob("sync-*.json"))
+
+
+def test_partial_download_retries_same_filename_and_aria2_state(tmp_path):
+    calls = []
+    filenames_used = []
+
+    def flaky_aria(cmd, check=True, **kw):
+        out_name = cmd[cmd.index("-o") + 1]
+        out_dir = cmd[cmd.index("-d") + 1]
+        filenames_used.append(out_name)
+        calls.append(1)
+        if len(calls) == 1:
+            (Path(out_dir) / out_name).write_bytes(b"p" * 500_000)  # partial data
+            (Path(out_dir) / (out_name + ".aria2")).write_bytes(b"ctrl")
+            raise RuntimeError("interrupted connection")
+        # resume succeeds: write full data and remove aria2 control
+        (Path(out_dir) / out_name).write_bytes(b"f" * 2_000_000)
+        ctl = Path(out_dir) / (out_name + ".aria2")
+        if ctl.exists():
+            ctl.unlink()
+
+    with pytest.raises(RuntimeError, match="interrupted"):
+        krea_edit.download_file(
+            "https://example.com/weights.bin", tmp_path, min_bytes=100, run=flaky_aria
+        )
+    out = krea_edit.download_file(
+        "https://example.com/weights.bin", tmp_path, min_bytes=100, run=flaky_aria
+    )
+    assert out == tmp_path / "weights.bin"
+    assert filenames_used == [
+        "weights.bin",
+        "weights.bin",
+    ]  # resumed same partial, no second filename
+
+
+def test_stub_layout_consistent_when_nested_is_regular_file():
+    # unit check of layout predicate via _verify_local_drive_stub on flat dir when nested path is a regular file
+    import tempfile
+
+    import batch_stage
+
+    with tempfile.TemporaryDirectory() as td:
+        d = Path(td)
+        drive = d / "drive"
+        run_local = d / "local"
+        flat = drive / "run1"
+        run_local.mkdir()
+        flat.mkdir(parents=True)
+        (drive / "Results").mkdir()
+        (drive / "Results" / "run1").write_bytes(b"regular-file-not-dir")
+        (run_local / "a.bin").write_bytes(b"bytes")
+        (flat / "a.bin").write_bytes(b"bytes")
+        # must not raise because flat layout matches
+        batch_stage._verify_local_drive_stub(run_local, drive, "run1")
