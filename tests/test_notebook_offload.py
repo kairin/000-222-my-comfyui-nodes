@@ -125,10 +125,10 @@ def test_step_9_passes_step_1s_decision_to_the_app(offload, monkeypatch, capsys)
     monkeypatch.delenv("QWEN_ACCESS", raising=False)
     head = STEP9.split("os.chdir(APP)")[0]
     g = {"OFFLOAD": offload, "OFFLOAD_WHY": "auto: GPU memory 22.5 GiB", "MODEL_DIR": "/m", "LORA_DIR": "/l",
-         "MANIFEST": "/l/lora_manifest.json", "EXTRA_VAES": {}, "DRIVE_MODELS_DIR": "/d/qwen-models"}
+         "MANIFEST": "/l/lora_manifest.json", "EXTRA_VAES": {}, "DRIVE_MODELS_DIR": "/d/models"}
     exec(compile(head, "step 9 start", "exec"), g)  # noqa: S102
     assert os.environ["QWEN_OFFLOAD"] == ("1" if offload else "0")
-    assert os.environ["QWEN_OUTPUT_DIR"] == "/d/qwen-models/outputs"    # the images are kept on Drive
+    assert os.environ["QWEN_OUTPUT_DIR"] == "/d/models/outputs"    # the images are kept on Drive
     assert f"OFFLOAD = {offload} (from step 1: auto: GPU memory 22.5 GiB)" in capsys.readouterr().out
 
 
@@ -141,5 +141,5 @@ def test_the_texts_point_to_step_1():
     md = [text(c) for c in GRADIO["cells"] if c["cell_type"] == "markdown"]
     assert "in step 9" not in md[0].split("**Runtime:**")[1].split("\n")[0]
     assert any(m.startswith("## 1) ") and "`OFFLOAD = True` (the default)" in m for m in md)
-    assert any(m.startswith("## 9) ") and "`OFFLOAD` comes from step 1" in m and "MyDrive/qwen-models/outputs/" in m for m in md)
+    assert any(m.startswith("## 9) ") and "`OFFLOAD` comes from step 1" in m and "MyDrive/colab-data/models/outputs/" in m for m in md)
     assert "`outputs/`" in md[0].split("**Drive writes:**")[1].split("\n")[0]

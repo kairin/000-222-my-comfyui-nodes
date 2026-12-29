@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-29 Generic Drive folders for Qwen Colab notebooks
+
+- Replace `MyDrive/qwen-loras` and `MyDrive/qwen-models` with generic `MyDrive/colab-data/loras` and `MyDrive/colab-data/models` defaults in the downloader and Gradio notebooks. Each user keeps list files and manifests on their own Drive.
+- Add marker-based folder discovery under `DRIVE_ROOT` and skip dot-folders such as `.cache` when listing LoRA files and extra subfolders.
+
 ## 2026-12-15 Spark prompt model selection
 
 - Select models separately for image description, enhancement and formatting. Refresh the Spark model list without starting generation. Existing Krea nodes keep `krea-qwen27b` by default.

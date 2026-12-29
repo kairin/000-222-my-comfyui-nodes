@@ -126,7 +126,7 @@ print('SSH launcher: your Drive free space cannot be read on this runtime. If st
 # Added by tools/colab_ssh_launch.py after step 7 (not a notebook cell): --drive-space-check off.
 CHECK_DRIVE_SPACE = False
 print('WARNING (SSH launcher): CHECK_DRIVE_SPACE = False. Step 8 does NOT check your Drive free space '
-      '(MIN_FREE_GB is not enforced) before it writes the VAE files to MyDrive/qwen-models/.')
+      '(MIN_FREE_GB is not enforced) before it writes the VAE files to MyDrive/colab-data/models/.')
 """,
 }
 
