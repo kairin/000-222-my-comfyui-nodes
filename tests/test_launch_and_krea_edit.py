@@ -231,12 +231,17 @@ def test_batch_stage_accepts_none_results_id_with_drive_root_or_sync_verifier(tm
     remote_dir.mkdir(parents=True)
     (run_dir / "a.txt").write_bytes(b"hello")
     (remote_dir / "a.txt").write_bytes(b"hello")
+    state_dir = tmp_path / "worker" / "state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    (state_dir / "ledger.json").write_text(json.dumps({"jobs": {}}))
+    (state_dir / "output-manifest.json").write_text("{}")
+    wcfg = {**c, "worker": str(tmp_path / "worker")}
     batch_stage._verify_persistence(
-        run_dir, {**c, "drive_root": str(drive_root)}, {}, None, str(SCRIPTS)
+        run_dir, {**wcfg, "drive_root": str(drive_root)}, {}, None, str(SCRIPTS)
     )
     seen = []
     batch_stage._verify_persistence(
-        run_dir, c, {}, lambda r, rid, led: seen.append(rid), str(SCRIPTS)
+        run_dir, wcfg, {}, lambda r, rid, led: seen.append(rid), str(SCRIPTS)
     )
     assert seen == [None]
 
@@ -381,6 +386,10 @@ def test_batch_stage_manifest_catches_missing_done_output(tmp_path):
 def test_missing_manifest_with_done_job_fails_closed(tmp_path):
     import batch_stage
 
+    (tmp_path / "state").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "state" / "ledger.json").write_text(
+        json.dumps({"jobs": {"k": {"state": "done", "outputs": {"x.png": "a" * 64}}}})
+    )
     with pytest.raises(batch_stage.StageError, match="manifest missing"):
         batch_stage._verify_persistence(
             tmp_path / "run",
@@ -478,6 +487,7 @@ def test_results_id_takes_priority_over_local_stub(tmp_path, monkeypatch):
     state_dir = tmp_path / "worker" / "state"
     state_dir.mkdir(parents=True)
     (state_dir / "output-manifest.json").write_text("{}")
+    (state_dir / "ledger.json").write_text(json.dumps({"jobs": {}}))
     c = {
         "worker": str(tmp_path / "worker"),
         "results_id": "Folder_123",
@@ -544,3 +554,56 @@ def test_download_file_does_not_treat_partial_aria2_file_as_cached(tmp_path):
         run=fake_run,
     )
     assert len(called) == 1 and out == dest
+
+
+def test_verify_persistence_fails_closed_when_worker_ledger_deleted(tmp_path):
+    import batch_stage
+
+    state_dir = tmp_path / "worker" / "state"
+    state_dir.mkdir(parents=True)
+    (state_dir / "sync.json").write_text(
+        json.dumps({"status": "ok", "shutdown_ready": True})
+    )
+    with pytest.raises(batch_stage.StageError, match="ledger.json missing"):
+        batch_stage._verify_persistence(
+            tmp_path / "run",
+            {
+                "worker": str(tmp_path / "worker"),
+                "results_id": None,
+                "drive_root": str(tmp_path / "drive"),
+            },
+            {"status": "ok"},
+            None,
+            str(SCRIPTS),
+        )
+
+
+def test_reused_job_with_no_new_files_resumes_cleanly(tmp_path):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive), reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    jobs = [
+        {"source": "a.png", "seed": 1, "authorized": True},
+        {"source": "b.png", "seed": 1, "authorized": True},
+    ]
+    (root / "jobs.json").write_text(json.dumps(jobs))
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+
+    def runner(payload, rdir, variant, key):
+        shared = run_dir / "shared-result.png"
+        if not shared.exists():
+            shared.write_bytes(b"same-pixels")
+            (remote_dir / "shared-result.png").write_bytes(b"same-pixels")
+        return "complete"
+
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK

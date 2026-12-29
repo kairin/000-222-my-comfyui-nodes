@@ -295,6 +295,8 @@ def _list_files(root: Path) -> set[str]:
 
 
 def _hash_rel_files(root: Path, rels: set[str]) -> dict[str, str]:
+    if not rels:
+        raise StageError("Job produced no output files")
     out = {}
     for rel in sorted(rels):
         p = root / rel
@@ -352,10 +354,12 @@ def _verify_persistence(
 ) -> None:
     if config.get("worker"):
         state_dir = Path(config["worker"]) / "state"
-        on_disk_ledger = (
-            _read_json_file(state_dir / "ledger.json", required=False) or {}
-        )
-        jobs = on_disk_ledger.get("jobs") or (ledger or {}).get("jobs") or {}
+        on_disk_ledger = _read_json_file(state_dir / "ledger.json", required=False)
+        if not isinstance(on_disk_ledger, dict) or not isinstance(
+            on_disk_ledger.get("jobs"), dict
+        ):
+            raise StageError("Worker state ledger.json missing or invalid")
+        jobs = on_disk_ledger["jobs"]
         has_done = any(
             isinstance(v, dict) and v.get("state") == "done" for v in jobs.values()
         )
@@ -569,7 +573,9 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         if _is_complete_outcome(outcome):
             try:
                 new_files = _list_files(run_dir) - before_files
-                job_outputs = _hash_rel_files(run_dir, new_files)
+                job_outputs = _hash_rel_files(
+                    run_dir, new_files or _list_files(run_dir)
+                )
                 output_manifest.update(job_outputs)
                 _write_json_atomic(manifest_path, output_manifest)
             except StageError:
