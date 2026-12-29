@@ -284,43 +284,6 @@ def _verify_local_drive_stub(run_dir: Path, drive_root: Path, run_name: str) -> 
     return verified_count
 
 
-def _verify_persistence(
-    run_dir: Path,
-    config: dict[str, Any],
-    ledger: dict[str, Any],
-    sync_verifier: Callable[[Path, str, dict[str, Any]], Any] | None,
-    scripts_dir: str,
-) -> None:
-    if config.get("worker"):
-        state_dir = Path(config["worker"]) / "state"
-        manifest = _read_output_manifest(state_dir)
-        ledger_jobs = (ledger or {}).get("jobs") or {}
-        has_done = any(
-            isinstance(v, dict) and v.get("state") == "done"
-            for v in ledger_jobs.values()
-        )
-        if has_done and not (state_dir / "output-manifest.json").is_file():
-            raise StageError("Output manifest missing for completed jobs")
-        _verify_local_manifest(run_dir, manifest)
-    if callable(sync_verifier):
-        sync_verifier(run_dir, config.get("results_id"), ledger)
-        return
-    if _is_non_empty_str(config.get("drive_root")):
-        _verify_local_drive_stub(
-            run_dir, Path(config["drive_root"]), config["run_name"]
-        )
-        return
-    sys.dont_write_bytecode = True
-    if scripts_dir not in sys.path:
-        sys.path.insert(0, scripts_dir)
-    if not config.get("results_id"):
-        raise StageError(
-            "results_id is required for Drive API persistence checks (or set drive_root for a local stub)"
-        )
-    colab_persistence = importlib.import_module("colab_persistence")
-    colab_persistence.verify(run_dir, config["results_id"])
-
-
 def _list_files(root: Path) -> set[str]:
     found = set()
     if not root.is_dir():
@@ -362,6 +325,45 @@ def _verify_local_manifest(run_dir: Path, manifest: dict[str, str]) -> None:
             raise StageError(f"Recorded output missing or unsafe: {rel}")
         if _sha256_file(p) != sha:
             raise StageError(f"Recorded output content changed: {rel}")
+
+
+def _verify_persistence(
+    run_dir: Path,
+    config: dict[str, Any],
+    ledger: dict[str, Any],
+    sync_verifier: Callable[[Path, str, dict[str, Any]], Any] | None,
+    scripts_dir: str,
+) -> None:
+    if config.get("worker"):
+        state_dir = Path(config["worker"]) / "state"
+        on_disk_ledger = (
+            _read_json_file(state_dir / "ledger.json", required=False) or {}
+        )
+        jobs = on_disk_ledger.get("jobs") or (ledger or {}).get("jobs") or {}
+        has_done = any(
+            isinstance(v, dict) and v.get("state") == "done" for v in jobs.values()
+        )
+        if has_done and not (state_dir / "output-manifest.json").is_file():
+            raise StageError("Output manifest missing for completed jobs")
+        _verify_local_manifest(run_dir, _read_output_manifest(state_dir))
+    if callable(sync_verifier):
+        sync_verifier(run_dir, config.get("results_id"), ledger)
+        return
+    sys.dont_write_bytecode = True
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    if _is_non_empty_str(config.get("results_id")):
+        colab_persistence = importlib.import_module("colab_persistence")
+        colab_persistence.verify(run_dir, config["results_id"])
+        return
+    if _is_non_empty_str(config.get("drive_root")):
+        _verify_local_drive_stub(
+            run_dir, Path(config["drive_root"]), config["run_name"]
+        )
+        return
+    raise StageError(
+        "results_id is required for Drive API persistence checks (or set drive_root for a local stub)"
+    )
 
 
 def _is_complete_outcome(outcome: Any) -> bool:
@@ -430,6 +432,28 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
                 for k, v in raw_existing_jobs.items()
                 if isinstance(v, dict)
             }
+
+    manifest_path = worker / "state" / "output-manifest.json"
+    try:
+        output_manifest = _read_output_manifest(worker / "state")
+        has_prior_done = any(
+            isinstance(v, dict) and v.get("state") == "done"
+            for v in ledger_jobs.values()
+        )
+        if has_prior_done and not manifest_path.is_file():
+            raise StageError("manifest missing for prior done jobs")
+        _verify_local_manifest(run_dir, output_manifest)
+    except StageError:
+        _write_json_atomic(
+            sync_path,
+            {
+                "nonce": config["nonce"],
+                "run_name": config["run_name"],
+                "status": "fail",
+                "shutdown_ready": False,
+            },
+        )
+        return EXIT_FAIL
 
     skipped_variants: list[dict[str, Any]] = []
     dedup_jobs: list[tuple[str, dict[str, Any], str | None]] = []
@@ -525,12 +549,10 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
             continue
 
         if _is_complete_outcome(outcome):
-            manifest_path = worker / "state" / "output-manifest.json"
             try:
-                manifest = _read_output_manifest(worker / "state")
                 new_files = _list_files(run_dir) - before_files
-                manifest.update(_hash_rel_files(run_dir, new_files))
-                _write_json_atomic(manifest_path, manifest)
+                output_manifest.update(_hash_rel_files(run_dir, new_files))
+                _write_json_atomic(manifest_path, output_manifest)
             except StageError:
                 ledger_jobs[job_key] = {
                     "state": "held",

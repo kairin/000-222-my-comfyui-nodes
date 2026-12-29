@@ -393,3 +393,100 @@ def test_missing_manifest_with_done_job_fails_closed(tmp_path):
             None,
             str(SCRIPTS),
         )
+
+
+def test_verify_persistence_uses_disk_ledger_even_when_caller_passes_sync_dict(
+    tmp_path,
+):
+    import batch_stage
+
+    state_dir = tmp_path / "worker" / "state"
+    state_dir.mkdir(parents=True)
+    (state_dir / "ledger.json").write_text(
+        json.dumps({"jobs": {"k": {"state": "done"}}})
+    )
+    with pytest.raises(batch_stage.StageError, match="manifest missing"):
+        batch_stage._verify_persistence(
+            tmp_path / "run",
+            {
+                "worker": str(tmp_path / "worker"),
+                "results_id": None,
+                "drive_root": str(tmp_path / "drive"),
+            },
+            {"status": "ok", "shutdown_ready": True},
+            None,
+            str(SCRIPTS),
+        )
+
+
+def test_resume_with_deleted_manifest_stops_before_new_job(tmp_path):
+    import batch_stage
+
+    worker = tmp_path / "worker"
+    root = tmp_path / "root"
+    drive = tmp_path / "drive"
+    run_dir = root / "Results" / "run1"
+    remote_dir = drive / "Results" / "run1"
+    for d in (worker / "state", root, run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive))
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    c["reviewed"] = True
+    c["jobs_path"] = str(root / "jobs.json")
+
+    job1 = {"source": "s1.png", "reference": "r1.png", "seed": 1, "authorized": True}
+    (root / "jobs.json").write_text(json.dumps([job1]))
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+    calls = []
+
+    def runner1(payload, rdir, variant, key):
+        calls.append(key)
+        (rdir / f"{key}.png").write_bytes(b"one")
+        (remote_dir / f"{key}.png").write_bytes(b"one")
+        return "complete"
+
+    assert batch_stage.run(c, runner=runner1) == batch_stage.EXIT_OK
+    # lose manifest and job1 output on both local and remote, then add job2
+    (worker / "state" / "output-manifest.json").unlink()
+    for f in run_dir.glob("*.png"):
+        f.unlink()
+    for f in remote_dir.glob("*.png"):
+        f.unlink()
+    jobs2 = [
+        job1,
+        {"source": "s2.png", "reference": "r2.png", "seed": 2, "authorized": True},
+    ]
+    (root / "jobs.json").write_text(json.dumps(jobs2))
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+    code = batch_stage.run(c, runner=runner1)
+    assert code == batch_stage.EXIT_FAIL
+    assert len(calls) == 1  # job2 never ran
+
+
+def test_results_id_takes_priority_over_local_stub(tmp_path, monkeypatch):
+    import batch_stage
+
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    (run_dir / "f.bin").write_bytes(b"data")
+    stub = tmp_path / "stub"
+    (stub / "Results" / "run1").mkdir(parents=True)  # stub missing f.bin on purpose
+    state_dir = tmp_path / "worker" / "state"
+    state_dir.mkdir(parents=True)
+    (state_dir / "output-manifest.json").write_text("{}")
+    c = {
+        "worker": str(tmp_path / "worker"),
+        "results_id": "Folder_123",
+        "drive_root": str(stub),
+        "run_name": "run1",
+    }
+    called = []
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.verify = lambda r, rid: called.append((r, rid))
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    batch_stage._verify_persistence(run_dir, c, {}, None, str(SCRIPTS))
+    assert called == [(run_dir, "Folder_123")]
