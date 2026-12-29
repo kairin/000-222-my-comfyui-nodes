@@ -341,12 +341,19 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
     if "jewellery_reference" in job:
         if job.get("all_visible_men_are_adults") is not True:
             raise ValueError("confirm adult subjects before enabling jewellery")
-        jewel = read(job["jewellery_reference"])
+        jewel_raw_path = (job["assets"] / job["jewellery_reference"]).resolve()
+        if (
+            not jewel_raw_path.is_relative_to(job["assets"].resolve())
+            or not jewel_raw_path.is_file()
+        ):
+            raise ValueError("invalid jewellery reference path")
+        jewel_raw = jewel_raw_path.read_bytes()
         if (
             job.get("jewellery_sha256")
-            and hashlib.sha256(jewel).hexdigest() != job["jewellery_sha256"]
+            and hashlib.sha256(jewel_raw).hexdigest() != job["jewellery_sha256"]
         ):
             raise ValueError("jewellery reference hash mismatch")
+        jewel = png(jewel_raw)
     key = hashlib.sha256(
         json.dumps(
             [
@@ -508,6 +515,16 @@ def variations(job, run, submit=queue):
         limit = Image.open(asset(job["mask"])).convert("L")
         if limit.size != size:
             raise ValueError("edit mask mismatch")
+    if job.get("selected_mask_sha256"):
+        sel_box = next((b for b in record["boxes"] if b["id"] in approved), None)
+        if (
+            sel_box is None
+            or hashlib.sha256(
+                asset(path.parent / sel_box["mask"]).read_bytes()
+            ).hexdigest()
+            != job["selected_mask_sha256"]
+        ):
+            raise ValueError("selected mask differs from plan")
     rows = []
     seen = {}
     branches = selections(record, approved)

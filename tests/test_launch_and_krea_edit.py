@@ -4,6 +4,7 @@ import io
 import json
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from PIL import Image
@@ -784,6 +785,7 @@ def test_launch_run_jobs_rejects_mismatched_drive_pin(tmp_path, monkeypatch):
     fake_cp = type(sys)("colab_persistence")
     fake_cp.guard = lambda p: None
     fake_cp.verify = lambda *a: None
+    fake_cp.has_sync_receipts = lambda *a, **kw: False
     monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
     with pytest.raises(RuntimeError, match="Changed jobs or model pins"):
         launch.run_jobs(c)
@@ -879,6 +881,7 @@ def test_fresh_pin_without_ledger_or_outputs_allows_first_attempt(
     fake_cp = type(sys)("colab_persistence")
     fake_cp.guard = lambda p: None
     fake_cp.verify = lambda *a: None
+    fake_cp.has_sync_receipts = lambda *a, **kw: False
     monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
     monkeypatch.setattr(batch_stage, "run", lambda *a, **kw: 10)
     assert launch.run_jobs(c) == 10  # reached batch_stage without HOLD pin error
@@ -1026,6 +1029,7 @@ def test_launch_run_jobs_with_real_batch_stage_and_plan_files_succeeds(
     fake_cp = type(sys)("colab_persistence")
     fake_cp.guard = lambda p: None
     fake_cp.verify = lambda r, rid: None
+    fake_cp.has_sync_receipts = lambda *a, **kw: False
     monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
 
     orig_runner_hook = batch_stage.run
@@ -1070,6 +1074,7 @@ def test_launch_run_jobs_refuses_prior_drive_receipts_on_fresh_worker(
     fake_cp = type(sys)("colab_persistence")
     fake_cp.guard = lambda p: None
     fake_cp.verify = lambda *a: None
+    fake_cp.has_sync_receipts = lambda *a, **kw: False
     monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
     with pytest.raises(RuntimeError, match="sync receipts exist on Drive"):
         launch.run_jobs(c)
@@ -1150,3 +1155,175 @@ def test_jewellery_plan_pins_ring_digest_and_process_enforces_it(tmp_path, monke
     planned = json.loads(jobs_path.read_text())
     jew_jobs = [j for j in planned if j.get("jewellery_reference")]
     assert jew_jobs and all(j["jewellery_sha256"] == ring_sha for j in jew_jobs)
+    assert planned and all(
+        j.get("selected_mask_sha256")
+        == hashlib.sha256((analysis / "m0.png").read_bytes()).hexdigest()
+        for j in planned
+    )
+
+
+def test_jpeg_ring_raw_sha256_matches_process_verification(tmp_path):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    root.mkdir()
+    src_bytes = _img_bytes((10, 20, 30))
+    ref_bytes = _img_bytes((40, 50, 60))
+    (root / "s.png").write_bytes(src_bytes)
+    (root / "r.png").write_bytes(ref_bytes)
+    # ring saved as JPEG
+    im = Image.new("RGB", (24, 24), (210, 170, 40))
+    jb = io.BytesIO()
+    im.save(jb, "JPEG", quality=88)
+    jbytes = jb.getvalue()
+    (root / "ring.jpg").write_bytes(jbytes)
+    raw_sha = hashlib.sha256(jbytes).hexdigest()
+
+    job = {
+        "assets": root,
+        "comfy": tmp_path / "comfy",
+        "authorized": True,
+        "seed": 3,
+        "jewellery_reference": "ring.jpg",
+        "jewellery_sha256": raw_sha,
+        "all_visible_men_are_adults": True,
+        "single_person": True,
+    }
+    fake_submit = lambda g, o: [src_bytes]
+    (tmp_path / "out").mkdir(exist_ok=True)
+    (tmp_path / "comfy" / "input").mkdir(parents=True, exist_ok=True)
+    res = cb.process("s.png", "r.png", job, tmp_path / "out", submit=fake_submit)
+    assert res in (
+        "complete",
+        "review",
+    )  # did not raise jewellery reference hash mismatch
+
+
+def test_prepare_job_strips_jewellery_sha256_when_disabled():
+    import batch_stage
+
+    payload, _active, _skipped = batch_stage._prepare_job(
+        {
+            "source": "a.png",
+            "jewellery_reference": "r.png",
+            "jewellery_sha256": "a" * 64,
+            "all_visible_men_are_adults": True,
+        },
+        set(),  # jewellery not enabled
+    )
+    assert "jewellery_reference" not in payload and "jewellery_sha256" not in payload
+
+
+def test_launch_guard_checks_server_side_receipts_via_api(tmp_path, monkeypatch):
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    run = root / "Results" / "run1"
+    run.mkdir(parents=True)  # FUSE mount has NO receipt files locally
+    (worker / "state").mkdir(parents=True)
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda *a: None
+    fake_cp.has_sync_receipts = lambda results_id, run_name: (
+        True
+    )  # server-side API sees sync-<sha>.json
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    with pytest.raises(RuntimeError, match="sync receipts exist on Drive"):
+        launch.run_jobs(c)
+
+
+def test_colab_persistence_has_sync_receipts_with_fake_drive_session():
+    import colab_persistence as cp
+
+    class Resp:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    def fake_get(self, url, params=None, timeout=None):
+        q = params.get("q", "")
+        if q.startswith("'ROOT'"):
+            return Resp(
+                {
+                    "files": [
+                        {
+                            "id": "RUNID",
+                            "name": "run1",
+                            "mimeType": "application/vnd.google-apps.folder",
+                        }
+                    ]
+                }
+            )
+        return Resp(
+            {
+                "files": [
+                    {
+                        "id": "F1",
+                        "name": "sync-" + "b" * 64 + ".json",
+                        "mimeType": "application/json",
+                    }
+                ]
+            }
+        )
+
+    sess = type("S", (), {"get": fake_get})()
+    assert cp.has_sync_receipts("ROOT", "run1", session=sess) is True
+    assert cp.has_sync_receipts("ROOT", "other-run", session=sess) is False
+
+
+def test_variations_enforces_selected_mask_sha256_for_auto_choice(tmp_path):
+    import character_batch as cb
+
+    root = tmp_path / "assets"
+    run = tmp_path / "run"
+    d = root / "boxes"
+    d.mkdir(parents=True)
+    run.mkdir()
+    src = root / "s.png"
+    src.write_bytes(_img_bytes((10, 20, 30)))
+    mask_data = _img_bytes((255, 255, 255))  # 16x16 valid PNG bytes
+    (d / "m0.png").write_bytes(mask_data)
+    rec = {
+        "source": "s.png",
+        "sha256": hashlib.sha256(src.read_bytes()).hexdigest(),
+        "source_size": [16, 16],
+        "grid": [16, 16],
+        "largest": 0,
+        "nearest": {},
+        "boxes": [{"id": 0, "mask": "m0.png", "eligible": True}],
+    }
+    (d / "boxes.json").write_text(json.dumps(rec))
+    job = {
+        "variation_mode": "training",
+        "seed": 1,
+        "authorized": True,
+        "assets": root,
+        "boxes": "boxes/boxes.json",
+        "source": "s.png",
+        "reference": "s.png",
+        "approved_ids": [0],
+        "selected_mask_sha256": "0" * 64,
+    }
+    with (
+        patch.object(cb, "process") as proc,
+        pytest.raises(ValueError, match="selected mask differs from plan"),
+    ):
+        cb.variations(job, run)
+    proc.assert_not_called()

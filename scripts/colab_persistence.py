@@ -96,3 +96,34 @@ def _verify_once(run, results_id, session):
     if not count:
         raise RuntimeError("BLOCKED no files verified")
     print("PASS Drive verified files", count, flush=True)
+
+
+def _api_session():
+    import google.auth
+    from google.auth.transport.requests import AuthorizedSession
+
+    credentials, _ = google.auth.default(
+        scopes=["https://www.googleapis.com/auth/drive.metadata.readonly"]
+    )
+    return AuthorizedSession(credentials)
+
+
+def has_sync_receipts(results_id, run_name, session=None):
+    """Check server-side Drive folder for prior ledger/sync receipt files for run_name (outside FUSE cache)."""
+    own = session is None
+    sess = _api_session() if own else session
+    try:
+        parent = children(sess, results_id)
+        run_item = parent.get(run_name)
+        if not run_item:
+            return False
+        run_items = children(sess, run_item["id"])
+        rx = re.compile(r"(?:ledger|sync)-[0-9a-f]{64}\.json")
+        return any(
+            rx.fullmatch(name)
+            and item.get("mimeType") != "application/vnd.google-apps.folder"
+            for name, item in run_items.items()
+        )
+    finally:
+        if own:
+            sess.close()

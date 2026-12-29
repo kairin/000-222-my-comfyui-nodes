@@ -191,6 +191,8 @@ def plan(c, targets, references, jewellery=False, mode="training", seed=3510):
             if selected is None:
                 held.append([rel(f), rec["reason"]])
                 continue
+            sel_box = next((box for box in rec["boxes"] if box["id"] == selected), None)
+            require(sel_box is not None, "Selected box missing from record")
             for rh, ref in refs.items():
                 j = {
                     "source": rel(f),
@@ -199,6 +201,7 @@ def plan(c, targets, references, jewellery=False, mode="training", seed=3510):
                     "character_sha256": rh,
                     "boxes": rel(boxes),
                     "approved_ids": [selected],
+                    "selected_mask_sha256": digest(dest / sel_box["mask"]),
                     "authorized": True,
                     "variation_mode": mode,
                     "seed": seed,

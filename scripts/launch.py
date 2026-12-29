@@ -395,13 +395,17 @@ def run_jobs(c):
             "Reference set changed",
         )
     if not (worker / "state" / "ledger.json").is_file():
-        prior_receipts = [
-            p
+        from colab_persistence import has_sync_receipts
+
+        prior_local = any(
+            re.fullmatch(r"(?:ledger|sync)-[0-9a-f]{64}\.json", p.name)
             for p in run.glob("*-*.json")
-            if re.fullmatch(r"(?:ledger|sync)-[0-9a-f]{64}\.json", p.name)
-        ]
+        )
+        prior_api = bool(c.get("results_id")) and has_sync_receipts(
+            c["results_id"], c["run_name"]
+        )
         require(
-            not prior_receipts,
+            not (prior_local or prior_api),
             "Prior batch sync receipts exist on Drive without local worker ledger; reconcile or use a new run_name",
         )
     pin = run / "run-pins.json"
@@ -435,7 +439,7 @@ def run_jobs(c):
                 digest(root / job["reference"]) == job["character_sha256"],
                 "Character changed",
             )
-        if "jewellery_sha256" in job:
+        if job.get("jewellery_reference") and job.get("jewellery_sha256"):
             require(
                 digest(root / job["jewellery_reference"]) == job["jewellery_sha256"],
                 "Jewellery reference changed",

@@ -190,6 +190,7 @@ def _prepare_job(
     if has_jewellery:
         if "jewellery" not in enabled_variants:
             job.pop("jewellery_reference", None)
+            job.pop("jewellery_sha256", None)
             job.pop("jewellery", None)
             skipped.append("jewellery")
         elif active_variant is None:
