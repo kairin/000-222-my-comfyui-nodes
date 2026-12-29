@@ -342,6 +342,11 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
         if job.get("all_visible_men_are_adults") is not True:
             raise ValueError("confirm adult subjects before enabling jewellery")
         jewel = read(job["jewellery_reference"])
+        if (
+            job.get("jewellery_sha256")
+            and hashlib.sha256(jewel).hexdigest() != job["jewellery_sha256"]
+        ):
+            raise ValueError("jewellery reference hash mismatch")
     key = hashlib.sha256(
         json.dumps(
             [

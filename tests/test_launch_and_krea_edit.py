@@ -1043,3 +1043,110 @@ def test_launch_run_jobs_with_real_batch_stage_and_plan_files_succeeds(
     assert rc == batch_stage.EXIT_OK
     sync = json.loads((worker / "state" / "sync.json").read_text())
     assert sync["shutdown_ready"] is True
+
+
+def test_launch_run_jobs_refuses_prior_drive_receipts_on_fresh_worker(
+    tmp_path, monkeypatch
+):
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    run = root / "Results" / "run1"
+    run.mkdir(parents=True)
+    (worker / "state").mkdir(parents=True)  # no ledger.json in fresh worker
+    (run / ("sync-" + "a" * 64 + ".json")).write_text('{"status": "ok"}')
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda *a: None
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    with pytest.raises(RuntimeError, match="sync receipts exist on Drive"):
+        launch.run_jobs(c)
+
+
+def test_jewellery_plan_pins_ring_digest_and_process_enforces_it(tmp_path, monkeypatch):
+    # 1. process enforces jewellery_sha256 mismatch before running
+    root = tmp_path / "assets"
+    root.mkdir()
+    src = root / "s.png"
+    ref = root / "r.png"
+    ring = root / "ring.png"
+    src.write_bytes(_img_bytes((10, 20, 30)))
+    ref.write_bytes(_img_bytes((50, 60, 70)))
+    ring.write_bytes(_img_bytes((200, 180, 20)))
+    wrong = "0" * 64
+    job = {
+        "assets": root,
+        "comfy": tmp_path / "comfy",
+        "authorized": True,
+        "seed": 1,
+        "jewellery_reference": "ring.png",
+        "jewellery_sha256": wrong,
+        "all_visible_men_are_adults": True,
+    }
+    with pytest.raises(ValueError, match="jewellery reference hash mismatch"):
+        import character_batch
+
+        character_batch.process("s.png", "r.png", job, tmp_path / "out")
+
+    # 2. folder_batch.plan embeds jewellery_sha256 for ring reference (run offline with fake guard & preexisting scan record)
+    mydrive = tmp_path / "MyDrive"
+    rroot = mydrive / "Ideogram"
+    targets = rroot / "Inputs" / "batch1"
+    refs_dir = rroot / "References"
+    targets.mkdir(parents=True)
+    refs_dir.mkdir()
+    (targets / "t.png").write_bytes(_img_bytes((11, 22, 33)))
+    rbytes = _img_bytes((201, 181, 21))
+    (refs_dir / "char.png").write_bytes(_img_bytes((90, 80, 70)))
+    ring_path = refs_dir / "ring.png"
+    ring_path.write_bytes(rbytes)
+    ring_sha = hashlib.sha256(rbytes).hexdigest()
+    # also compute target sha and pre-populate Analysis/<sha>/boxes.json so detect_new is never needed
+    t_bytes = (targets / "t.png").read_bytes()
+    t_sha = hashlib.sha256(t_bytes).hexdigest()
+    c = {
+        "approved": True,
+        "root": str(rroot),
+        "run_name": "run-j",
+        "generate": True,
+        "ring_sha256": ring_sha,
+    }
+    run_dir = rroot / "Results" / "run-j"
+    analysis = run_dir / "Analysis" / t_sha
+    analysis.mkdir(parents=True)
+    # mask image file for box
+    (analysis / "m0.png").write_bytes(_img_bytes((0, 0, 0)))
+    boxes_rec = {
+        "source": "t.png",
+        "sha256": t_sha,
+        "source_size": [16, 16],
+        "grid": [16, 16],
+        "largest": 0,
+        "nearest": {},
+        "boxes": [{"id": 0, "mask": "m0.png", "eligible": True}],
+        "proposed": 0,
+    }
+    (analysis / "boxes.json").write_text(json.dumps(boxes_rec))
+
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    folder_batch.plan(
+        c, "Inputs/batch1", "References", jewellery=True, mode="training", seed=3510
+    )
+    jobs_path = Path(c["jobs_path"])
+    planned = json.loads(jobs_path.read_text())
+    jew_jobs = [j for j in planned if j.get("jewellery_reference")]
+    assert jew_jobs and all(j["jewellery_sha256"] == ring_sha for j in jew_jobs)

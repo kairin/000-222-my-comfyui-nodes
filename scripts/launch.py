@@ -394,6 +394,16 @@ def run_jobs(c):
             == c["expanded_digest"],
             "Reference set changed",
         )
+    if not (worker / "state" / "ledger.json").is_file():
+        prior_receipts = [
+            p
+            for p in run.glob("*-*.json")
+            if re.fullmatch(r"(?:ledger|sync)-[0-9a-f]{64}\.json", p.name)
+        ]
+        require(
+            not prior_receipts,
+            "Prior batch sync receipts exist on Drive without local worker ledger; reconcile or use a new run_name",
+        )
     pin = run / "run-pins.json"
     frozen = {
         k: c[k]
@@ -424,6 +434,11 @@ def run_jobs(c):
             require(
                 digest(root / job["reference"]) == job["character_sha256"],
                 "Character changed",
+            )
+        if "jewellery_sha256" in job:
+            require(
+                digest(root / job["jewellery_reference"]) == job["jewellery_sha256"],
+                "Jewellery reference changed",
             )
         payload = dict(job, assets=root, comfy=worker / "ComfyUI", raw=folder / "Raw")
         if variant in ("comparison", "training"):

@@ -207,7 +207,9 @@ def plan(c, targets, references, jewellery=False, mode="training", seed=3510):
                     j["manual_mask_sha256"] = choice["mask_sha256"]
                 if jewellery:
                     j.update(
-                        jewellery_reference=rel(ring), all_visible_men_are_adults=True
+                        jewellery_reference=rel(ring),
+                        jewellery_sha256=digest(ring),
+                        all_visible_men_are_adults=True,
                     )
                 jobs.append(j)
 
