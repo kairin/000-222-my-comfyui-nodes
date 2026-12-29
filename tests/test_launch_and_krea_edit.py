@@ -29,11 +29,24 @@ def _img_bytes(color):
 
 
 def test_no_personal_ids_or_fixed_review_pins_in_canonical_scripts():
+    import ast
+
+    tree = ast.parse((SCRIPTS / "launch.py").read_text())
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for k, v in zip(node.keys, node.values):
+                if (
+                    isinstance(k, ast.Constant)
+                    and k.value == "results_id"
+                    and isinstance(v, ast.Constant)
+                ):
+                    assert v.value is None, (
+                        "results_id must not have a hardcoded Drive ID default"
+                    )
     for name in ("launch.py", "folder_batch.py", "reference_set.py", "krea_edit.py"):
         src = (SCRIPTS / name).read_text()
         assert "REVIEW_SHA" not in src
         assert "RING_SHA" not in src
-        assert "1SjCW9UmKgBLw-9Rcffcg1YZuSuCTScx_" not in src
 
 
 def test_launch_config_parameters_and_guards():
@@ -203,3 +216,51 @@ def test_krea_output_paths_rejects_traversal(tmp_path):
     }
     with pytest.raises(ValueError):
         krea_edit.output_paths(entry, tmp_path)
+
+
+def test_batch_stage_accepts_none_results_id_with_drive_root_or_sync_verifier(tmp_path):
+    import batch_stage
+
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    # _validate_config must accept results_id=None
+    batch_stage._validate_config(c)
+    run_dir = tmp_path / "worker" / "Results" / "run1"
+    drive_root = tmp_path / "drive"
+    remote_dir = drive_root / "Results" / "run1"
+    run_dir.mkdir(parents=True)
+    remote_dir.mkdir(parents=True)
+    (run_dir / "a.txt").write_bytes(b"hello")
+    (remote_dir / "a.txt").write_bytes(b"hello")
+    batch_stage._verify_persistence(
+        run_dir, {**c, "drive_root": str(drive_root)}, {}, None, str(SCRIPTS)
+    )
+    seen = []
+    batch_stage._verify_persistence(
+        run_dir, c, {}, lambda r, rid, led: seen.append(rid), str(SCRIPTS)
+    )
+    assert seen == [None]
+
+
+def test_archive_completed_refuses_without_results_id_and_keeps_original(tmp_path):
+    src = tmp_path / "Inputs" / "a.png"
+    src.parent.mkdir()
+    src.write_bytes(b"original")
+    c = {"root": str(tmp_path), "run_name": "r1", "results_id": None}
+    with pytest.raises(RuntimeError, match="results_id is required"):
+        folder_batch.archive_completed(c, {"jobs": {}}, verify=lambda *a: None)
+    assert src.read_bytes() == b"original"
+
+
+def test_copy_verified_never_overwrites_three_same_name_files(tmp_path):
+    outs = []
+    for idx, payload in enumerate(
+        (b"first-content", b"second-content", b"third-content")
+    ):
+        d = tmp_path / f"in{idx}"
+        d.mkdir()
+        f = d / "same.png"
+        f.write_bytes(payload)
+        outs.append(krea_edit.copy_verified(f, tmp_path / "dest"))
+    assert len(set(outs)) == 3
+    contents = sorted(p.read_bytes() for p in outs)
+    assert contents == sorted([b"first-content", b"second-content", b"third-content"])

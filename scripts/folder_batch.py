@@ -142,11 +142,9 @@ def plan(c, targets, references, jewellery=False, mode="training", seed=3510):
     def rel(p):
         return str(p.relative_to(root))
 
-    with (
-        zipfile.ZipFile(review)
-        if known
-        else __import__("contextlib").nullcontext() as z
-    ):
+    with zipfile.ZipFile(review) if known else __import__(
+        "contextlib"
+    ).nullcontext() as z:
         for h, f in src.items():
             dest = analysis / h
             boxes = dest / "boxes.json"
@@ -246,7 +244,11 @@ def plan(c, targets, references, jewellery=False, mode="training", seed=3510):
 
 
 def archive_completed(c, ledger, verify):
-    """Only after visual acceptance. Never remove an input on failed Drive sync."""
+    """Only after visual acceptance and Drive API verification. Never remove an input on failed Drive sync."""
+    require(
+        c.get("results_id"),
+        "results_id is required to verify Drive sync before moving originals",
+    )
     import re
     import shutil
     from collections import defaultdict
@@ -314,8 +316,7 @@ def archive_completed(c, ledger, verify):
                     shutil.copyfileobj(f, g)
             pending.append((src, dst, h))
         require(digest(dst) == h, "Missing or conflicting archived original")
-    if c.get("results_id"):
-        verify(run, c["results_id"])
+    verify(run, c["results_id"])
     for src, dst, h in pending:
         require(
             src.resolve() == src

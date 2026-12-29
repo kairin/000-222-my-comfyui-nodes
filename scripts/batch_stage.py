@@ -95,11 +95,12 @@ def _validate_config(config: Any) -> tuple[Path, Path]:
         "inventory_sha256",
         "extras_sha256",
         "manifest_sha256",
-        "results_id",
         "run_name",
     ):
         if not _is_non_empty_str(config[key]):
             raise StageError(f"Invalid config value for {key}")
+    if config["results_id"] is not None and not _is_non_empty_str(config["results_id"]):
+        raise StageError("Invalid config value for results_id")
     if not isinstance(config["approved"], bool):
         raise StageError("config['approved'] must be a bool")
 
@@ -286,7 +287,7 @@ def _verify_persistence(
     scripts_dir: str,
 ) -> None:
     if sync_verifier is not None:
-        sync_verifier(run_dir, config["results_id"], ledger)
+        sync_verifier(run_dir, config.get("results_id"), ledger)
         return
     if config.get("drive_root") is not None:
         _verify_local_drive_stub(

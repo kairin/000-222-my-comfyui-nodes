@@ -441,16 +441,18 @@ def _sha256(path):
 
 
 def copy_verified(src, dest_dir):
-    """Copy a result file to dest_dir and confirm identical SHA-256."""
+    """Copy a result file to dest_dir and confirm identical SHA-256. Never overwrites different bytes."""
     src = Path(src)
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
+    src_digest = _sha256(src)
     dst = dest_dir / src.name
-    if dst.exists() and dst.read_bytes() != src.read_bytes():
-        dst = dest_dir / (
-            hashlib.sha256(src.name.encode()).hexdigest()[:8] + "-" + src.name
-        )
-    shutil.copyfile(src, dst)
-    if _sha256(src) != _sha256(dst):
+    if dst.exists() and _sha256(dst) != src_digest:
+        dst = dest_dir / f"{src_digest[:12]}-{src.name}"
+    if dst.exists() and _sha256(dst) != src_digest:
+        raise RuntimeError("Copy destination has conflicting bytes")
+    if not dst.exists():
+        shutil.copyfile(src, dst)
+    if _sha256(dst) != src_digest:
         raise RuntimeError("Copy verification failed")
     return dst

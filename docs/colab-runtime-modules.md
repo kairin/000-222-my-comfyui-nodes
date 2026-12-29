@@ -16,7 +16,7 @@
 ## Configuration rules
 
 - Call `launch.config(inventory_sha, extras_sha, models_sha, run_name, approved=...)` with the 64-character hex digests of `inventory.json`, runtime `extras`, and `models.json`.
-- `results_id` is a parameter, not a constant in code. Pass your own Drive `Results` folder ID to enable Drive API sync checks. When `results_id` is `None`, set `drive_root` in the config dict for a local folder stub or supply a custom sync verifier.
+- `results_id` is a parameter, not a constant in code (default `None`). Pass your own Drive `Results` folder ID for Drive API sync checks. When `results_id` is `None`, set `drive_root` in the config dict for a local folder stub or supply a custom sync verifier. `folder_batch.archive_completed` refuses to move originals when `results_id` is missing, so unverified files are never deleted.
 - Review overrides (`review_zip`, `review_sha256`, `ring_sha256`) come from `config` arguments or keys in `c`. The defaults do not pin a personal review archive or image.
 - `character_batch.variations` accepts `manual_mask_sha256` (reviewed mask gate) and `report_file` (write-once report receipt path) in a job entry.
 - `lora_urls.txt`, `model_urls.txt`, `lora_manifest.json`, inputs, and results stay on the user's Google Drive. Never commit them to this repository.
