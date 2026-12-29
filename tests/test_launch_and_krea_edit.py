@@ -389,7 +389,7 @@ def test_missing_manifest_with_done_job_fails_closed(tmp_path):
                 "results_id": None,
                 "drive_root": str(tmp_path / "drive"),
             },
-            {"jobs": {"k": {"state": "done"}}},
+            {"jobs": {"k": {"state": "done", "outputs": {"x.png": "a" * 64}}}},
             None,
             str(SCRIPTS),
         )
@@ -403,7 +403,7 @@ def test_verify_persistence_uses_disk_ledger_even_when_caller_passes_sync_dict(
     state_dir = tmp_path / "worker" / "state"
     state_dir.mkdir(parents=True)
     (state_dir / "ledger.json").write_text(
-        json.dumps({"jobs": {"k": {"state": "done"}}})
+        json.dumps({"jobs": {"k": {"state": "done", "outputs": {"x.png": "a" * 64}}}})
     )
     with pytest.raises(batch_stage.StageError, match="manifest missing"):
         batch_stage._verify_persistence(
@@ -490,3 +490,57 @@ def test_results_id_takes_priority_over_local_stub(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
     batch_stage._verify_persistence(run_dir, c, {}, None, str(SCRIPTS))
     assert called == [(run_dir, "Folder_123")]
+
+
+def test_resume_with_replaced_empty_manifest_fails_closed(tmp_path):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive), reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    (root / "jobs.json").write_text(
+        json.dumps([{"source": "a.png", "seed": 1, "authorized": True}])
+    )
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+    calls = []
+
+    def runner(payload, rdir, variant, key):
+        calls.append(key)
+        (rdir / f"{key}.png").write_bytes(b"bytes")
+        (remote_dir / f"{key}.png").write_bytes(b"bytes")
+        return "complete"
+
+    assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
+    (worker / "state" / "output-manifest.json").write_text("{}")
+    for f in run_dir.glob("*.png"):
+        f.unlink()
+    for f in remote_dir.glob("*.png"):
+        f.unlink()
+    code = batch_stage.run(c, runner=runner)
+    assert code == batch_stage.EXIT_FAIL and len(calls) == 1
+
+
+def test_download_file_does_not_treat_partial_aria2_file_as_cached(tmp_path):
+    dest = tmp_path / "model.gguf"
+    dest.write_bytes(b"x" * 2_000_000)
+    (tmp_path / "model.gguf.aria2").write_bytes(b"ctrl")
+    called = []
+
+    def fake_run(cmd, check=True, **kw):
+        called.append(cmd)
+
+    out = krea_edit.download_file(
+        "https://example.com/m.gguf",
+        tmp_path,
+        "model.gguf",
+        min_bytes=1_000_000,
+        run=fake_run,
+    )
+    assert len(called) == 1 and out == dest

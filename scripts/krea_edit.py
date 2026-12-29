@@ -148,7 +148,13 @@ def download_file(
     target = Path(target_dir)
     target.mkdir(parents=True, exist_ok=True)
     dest = target / filename
-    if dest.is_file() and dest.stat().st_size > min_bytes:
+    aria2_ctl = target / (filename + ".aria2")
+    if (
+        dest.is_file()
+        and not dest.is_symlink()
+        and not aria2_ctl.exists()
+        and dest.stat().st_size > min_bytes
+    ):
         return dest
     cmd = [
         "aria2c",

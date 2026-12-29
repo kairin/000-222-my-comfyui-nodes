@@ -313,6 +313,22 @@ def _read_output_manifest(state_dir: Path) -> dict[str, str]:
     return dict(raw)
 
 
+def _verify_done_entries(run_dir: Path, ledger_jobs: dict[str, Any]) -> None:
+    for key, entry in ledger_jobs.items():
+        if not isinstance(entry, dict) or entry.get("state") != "done":
+            continue
+        outputs = entry.get("outputs")
+        if (
+            not isinstance(outputs, dict)
+            or not outputs
+            or not all(
+                isinstance(k, str) and isinstance(v, str) for k, v in outputs.items()
+            )
+        ):
+            raise StageError(f"Completed job {key} has no recorded output hashes")
+        _verify_local_manifest(run_dir, outputs)
+
+
 def _verify_local_manifest(run_dir: Path, manifest: dict[str, str]) -> None:
     for rel, sha in manifest.items():
         p = run_dir / rel
@@ -345,6 +361,7 @@ def _verify_persistence(
         )
         if has_done and not (state_dir / "output-manifest.json").is_file():
             raise StageError("Output manifest missing for completed jobs")
+        _verify_done_entries(run_dir, jobs)
         _verify_local_manifest(run_dir, _read_output_manifest(state_dir))
     if callable(sync_verifier):
         sync_verifier(run_dir, config.get("results_id"), ledger)
@@ -435,6 +452,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
 
     manifest_path = worker / "state" / "output-manifest.json"
     try:
+        _verify_done_entries(run_dir, ledger_jobs)
         output_manifest = _read_output_manifest(worker / "state")
         has_prior_done = any(
             isinstance(v, dict) and v.get("state") == "done"
@@ -551,7 +569,8 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         if _is_complete_outcome(outcome):
             try:
                 new_files = _list_files(run_dir) - before_files
-                output_manifest.update(_hash_rel_files(run_dir, new_files))
+                job_outputs = _hash_rel_files(run_dir, new_files)
+                output_manifest.update(job_outputs)
                 _write_json_atomic(manifest_path, output_manifest)
             except StageError:
                 ledger_jobs[job_key] = {
@@ -568,6 +587,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
                 "review_status": "approved"
                 if _is_reviewed(job_key, reviewed)
                 else "held",
+                "outputs": job_outputs,
             }
         else:
             ledger_jobs[job_key] = {
