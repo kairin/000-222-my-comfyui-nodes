@@ -186,8 +186,15 @@ def download_file(
         str(target),
     ]
     _run(cmd, run)
-    if not dest.is_file():
-        raise RuntimeError("Downloader finished without producing the target file")
+    if (
+        not dest.is_file()
+        or dest.is_symlink()
+        or aria2_ctl.exists()
+        or dest.stat().st_size <= min_bytes
+    ):
+        raise RuntimeError(
+            "Downloader did not produce a complete target file of expected minimum size"
+        )
     sidecar.write_text(clean, encoding="utf-8")
     return dest
 
@@ -199,9 +206,28 @@ def _bind_fixed_name(path, expected_name):
     if path == target:
         return target
     if target.exists():
-        backup = path.parent / (expected_name + ".replaced-" + _sha256(target)[:10])
+        target_sha = _sha256(target)
+        backup = path.parent / (expected_name + ".replaced-" + target_sha[:10])
+        idx = 0
+        while backup.exists():
+            if (
+                backup.is_file()
+                and not backup.is_symlink()
+                and _sha256(backup) == target_sha
+            ):
+                break
+            idx += 1
+            backup = path.parent / (
+                expected_name + f".replaced-{target_sha[:10]}-{idx}"
+            )
         if not backup.exists():
-            os.replace(target, backup)
+            import shutil as _shutil
+
+            _shutil.copyfile(target, backup)
+            if _sha256(backup) != target_sha:
+                raise RuntimeError(
+                    "Backup verification failed before replacing legacy file"
+                )
     os.replace(path, target)
     sidecar = path.parent / (path.name + ".source-url")
     if sidecar.is_file():

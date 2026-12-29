@@ -441,9 +441,14 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
 
     manifest_path = worker / "state" / "output-manifest.json"
     try:
-        if existing_ledger is None and (
-            manifest_path.exists() or sync_path.exists() or _list_files(run_dir)
-        ):
+        prior_sync = (
+            _read_json_file(sync_path, required=False) if sync_path.exists() else None
+        )
+        sync_completed = isinstance(prior_sync, dict) and prior_sync.get("status") in (
+            "ok",
+            "fail",
+        )
+        if existing_ledger is None and (manifest_path.exists() or sync_completed):
             raise StageError("Orphan prior-run state files without worker ledger")
         output_manifest = _read_output_manifest(worker / "state")
         has_prior_done = any(

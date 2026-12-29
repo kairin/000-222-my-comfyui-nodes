@@ -407,13 +407,6 @@ def run_jobs(c):
     }
     if "expanded_digest" in c:
         frozen["expanded_digest"] = c["expanded_digest"]
-    if pin.exists() and not (worker / "state" / "ledger.json").is_file():
-        import batch_stage as _bs
-
-        require(
-            not (_bs._list_files(run) - {"run-pins.json"}),
-            "Drive run has pinned outputs but local worker ledger is missing; restore state or use a new run_name",
-        )
     if not pin.exists():
         with pin.open("x") as f:
             json.dump(frozen, f)

@@ -547,6 +547,7 @@ def test_download_file_does_not_treat_partial_aria2_file_as_cached(tmp_path):
 
     def fake_run(cmd, check=True, **kw):
         called.append(cmd)
+        (tmp_path / "model.gguf.aria2").unlink()  # aria2 removes control file when done
 
     out = krea_edit.download_file(
         "https://example.com/m.gguf",
@@ -760,16 +761,13 @@ def test_download_file_same_basename_different_urls_never_collides(tmp_path):
     assert p1b == p1 and len(files) == 2
 
 
-def test_launch_run_jobs_refuses_existing_drive_pin_without_local_ledger(
-    tmp_path, monkeypatch
-):
+def test_launch_run_jobs_rejects_mismatched_drive_pin(tmp_path, monkeypatch):
     root = tmp_path / "drive-ideogram"
     worker = tmp_path / "worker"
     run = root / "Results" / "run1"
     run.mkdir(parents=True)
     (worker / "state").mkdir(parents=True)
-    (run / "run-pins.json").write_text("{}")
-    (run / "old-output.png").write_bytes(b"prior output without ledger")
+    (run / "run-pins.json").write_text('{"different": true}')
     jobs_file = root / "jobs.json"
     jobs_file.write_text("[]")
     c = launch.config(
@@ -787,7 +785,7 @@ def test_launch_run_jobs_refuses_existing_drive_pin_without_local_ledger(
     fake_cp.guard = lambda p: None
     fake_cp.verify = lambda *a: None
     monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
-    with pytest.raises(RuntimeError, match="local worker ledger is missing"):
+    with pytest.raises(RuntimeError, match="Changed jobs or model pins"):
         launch.run_jobs(c)
 
 
@@ -938,10 +936,110 @@ def test_fetch_assets_replaces_unknown_legacy_encoder_file(tmp_path):
     def fake_aria(cmd, check=True, **kw):
         out_name = cmd[cmd.index("-o") + 1]
         out_dir = cmd[cmd.index("-d") + 1]
-        (Path(out_dir) / out_name).write_bytes(b"NEW-downloaded-bytes" * 200)
+        (Path(out_dir) / out_name).write_bytes(b"NEW-downloaded-bytes" * 100000)
 
     krea_edit.fetch_assets(tmp_path, run=fake_aria)
     expected = tmp_path / "models" / "clip" / "qwen3vl_4b_fp8_scaled.safetensors"
-    assert expected.read_bytes() == b"NEW-downloaded-bytes" * 200
+    assert expected.read_bytes() == b"NEW-downloaded-bytes" * 100000
     link = tmp_path / "models" / "text_encoders" / "qwen3vl_4b_fp8_scaled.safetensors"
     assert link.is_symlink() and link.read_bytes() == expected.read_bytes()
+
+
+def test_undersized_download_rejected_and_legacy_kept(tmp_path):
+    enc_dir = tmp_path / "clip"
+    enc_dir.mkdir()
+    legacy = enc_dir / "qwen3vl_4b_fp8_scaled.safetensors"
+    legacy.write_bytes(b"LEGACY-INTACT")
+
+    def tiny_aria(cmd, check=True, **kw):
+        out_name = cmd[cmd.index("-o") + 1]
+        out_dir = cmd[cmd.index("-d") + 1]
+        (Path(out_dir) / out_name).write_bytes(b"abc")  # 3 bytes, below min_bytes
+
+    with pytest.raises(RuntimeError, match="complete target file"):
+        krea_edit.download_file(
+            krea_edit.TEXT_ENCODER_URL, enc_dir, min_bytes=1_000_000, run=tiny_aria
+        )
+    assert legacy.read_bytes() == b"LEGACY-INTACT"
+
+
+def test_backup_path_collision_does_not_overwrite_unrelated_backup(tmp_path):
+    enc_dir = tmp_path / "clip"
+    enc_dir.mkdir()
+    target = enc_dir / "expected.safetensors"
+    target.write_bytes(b"legacy-good-bytes")
+    fresh = enc_dir / "expected-other.safetensors"
+    fresh.write_bytes(b"new-bytes")
+    # occupy backup path with corrupt bytes
+    bpath = (
+        enc_dir
+        / f"expected.safetensors.replaced-{hashlib.sha256(b'legacy-good-bytes').hexdigest()[:10]}"
+    )
+    bpath.write_bytes(b"corrupt-backup")
+
+    out = krea_edit._bind_fixed_name(fresh, "expected.safetensors")
+    assert out == target and target.read_bytes() == b"new-bytes"
+    assert bpath.read_bytes() == b"corrupt-backup"  # original backup untouched
+    # another backup exists with legacy-good-bytes
+    backups = list(enc_dir.glob("expected.safetensors.replaced-*"))
+    assert any(p.read_bytes() == b"legacy-good-bytes" for p in backups)
+
+
+def test_launch_run_jobs_with_real_batch_stage_and_plan_files_succeeds(
+    tmp_path, monkeypatch
+):
+    import batch_stage
+
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    run = root / "Results" / "run1"
+    run.mkdir(parents=True)
+    (worker / "state").mkdir(parents=True)
+    # pre-generation files from launch/folder_batch.plan already present in run dir, no ledger yet
+    (run / "plan-abc.json").write_text("[]")
+    (run / "held-abc.json").write_text("[]")
+    (run / "Analysis").mkdir()
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": None})
+        )
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text(
+        json.dumps([{"source": "a.png", "seed": 1, "authorized": True}])
+    )
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c.update(jobs_digest=launch.digest(jobs_file), variants=["training"], reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda r, rid: None
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+
+    orig_runner_hook = batch_stage.run
+
+    def batch_with_local_runner(cfg, **hooks):
+        hooks["runner"] = lambda job, folder, variant, key: (
+            (run / f"{key}.png").write_bytes(b"job-output"),
+            "complete",
+        )[1]
+        return orig_runner_hook(cfg, **hooks)
+
+    monkeypatch.setattr(batch_stage, "run", batch_with_local_runner)
+    # launch.run_jobs calls batch_stage.run imported inside run_jobs -> patch sys.modules attribute works
+    rc = launch.run_jobs(c)
+    assert rc == batch_stage.EXIT_OK
+    sync = json.loads((worker / "state" / "sync.json").read_text())
+    assert sync["shutdown_ready"] is True
