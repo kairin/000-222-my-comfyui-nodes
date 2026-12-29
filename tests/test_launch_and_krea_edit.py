@@ -320,3 +320,62 @@ def test_copy_verified_exclusive_create_blocks_race(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="conflicting bytes"):
         krea_edit.copy_verified(src, dest_dir)
     assert target.read_bytes() == b"concurrent-writer-bytes"
+
+
+def test_batch_stage_rejects_falsy_verifier_and_empty_drive_root(tmp_path):
+    import batch_stage
+
+    for extra in ({"drive_root": ""}, {"drive_root": "relative/path"}):
+        c = {**launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True), **extra}
+        called = []
+
+        def spy(*a):
+            called.append(a)
+
+        assert batch_stage.run(c, runner=spy) == batch_stage.EXIT_FAIL
+        assert called == []
+
+    # falsy non-callable sync_verifier must not satisfy pre-gate when results_id/drive_root absent
+    c2 = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    assert (
+        batch_stage.run(c2, sync_verifier=False, runner=lambda *a: None)
+        == batch_stage.EXIT_FAIL
+    )
+
+
+def test_batch_stage_manifest_catches_missing_done_output(tmp_path):
+    import batch_stage
+
+    worker = tmp_path / "worker"
+    root = tmp_path / "root"
+    drive = tmp_path / "drive"
+    run_dir = root / "Results" / "run1"
+    remote_dir = drive / "Results" / "run1"
+    for d in (worker / "state", root, run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive))
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    job = {"source": "s.png", "reference": "r.png", "seed": 1, "authorized": True}
+    (root / "jobs.json").write_text(json.dumps([job]))
+    c["jobs_path"] = str(root / "jobs.json")
+    c["jobs_digest"] = launch.digest(root / "jobs.json")
+    c["reviewed"] = True
+
+    def runner(payload, rdir, variant, key):
+        (rdir / f"{key}.png").write_bytes(b"output-bytes")
+        (remote_dir / f"{key}.png").write_bytes(b"output-bytes")
+        return "complete"
+
+    code1 = batch_stage.run(c, runner=runner)
+    assert code1 == batch_stage.EXIT_OK, "first run should pass with mirrored output"
+    produced = next(iter(run_dir.glob("*.png")))
+    produced.unlink()
+    (remote_dir / produced.name).unlink()
+    code2 = batch_stage.run(c, runner=runner)
+    assert code2 == batch_stage.EXIT_FAIL
+    sync = json.loads((worker / "state" / "sync.json").read_text())
+    assert sync["shutdown_ready"] is False

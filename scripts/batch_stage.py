@@ -101,6 +101,11 @@ def _validate_config(config: Any) -> tuple[Path, Path]:
             raise StageError(f"Invalid config value for {key}")
     if config["results_id"] is not None and not _is_non_empty_str(config["results_id"]):
         raise StageError("Invalid config value for results_id")
+    if config.get("drive_root") is not None and (
+        not _is_non_empty_str(config["drive_root"])
+        or not Path(config["drive_root"]).is_absolute()
+    ):
+        raise StageError("Invalid config value for drive_root")
     if not isinstance(config["approved"], bool):
         raise StageError("config['approved'] must be a bool")
 
@@ -286,10 +291,14 @@ def _verify_persistence(
     sync_verifier: Callable[[Path, str, dict[str, Any]], Any] | None,
     scripts_dir: str,
 ) -> None:
-    if sync_verifier is not None:
+    if config.get("worker"):
+        _verify_local_manifest(
+            run_dir, _read_output_manifest(Path(config["worker"]) / "state")
+        )
+    if callable(sync_verifier):
         sync_verifier(run_dir, config.get("results_id"), ledger)
         return
-    if config.get("drive_root") is not None:
+    if _is_non_empty_str(config.get("drive_root")):
         _verify_local_drive_stub(
             run_dir, Path(config["drive_root"]), config["run_name"]
         )
@@ -305,6 +314,49 @@ def _verify_persistence(
     colab_persistence.verify(run_dir, config["results_id"])
 
 
+def _list_files(root: Path) -> set[str]:
+    found = set()
+    if not root.is_dir():
+        return found
+    for base, dirs, files in os.walk(root, followlinks=False):
+        for name in files:
+            found.add(str((Path(base) / name).relative_to(root)))
+    return found
+
+
+def _hash_rel_files(root: Path, rels: set[str]) -> dict[str, str]:
+    out = {}
+    for rel in sorted(rels):
+        p = root / rel
+        if p.is_symlink() or not p.is_file():
+            raise StageError(f"Output file missing or linked: {rel}")
+        out[rel] = _sha256_file(p)
+    return out
+
+
+def _read_output_manifest(state_dir: Path) -> dict[str, str]:
+    raw = _read_json_file(state_dir / "output-manifest.json", required=False) or {}
+    if not isinstance(raw, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in raw.items()
+    ):
+        raise StageError("Invalid output manifest")
+    return dict(raw)
+
+
+def _verify_local_manifest(run_dir: Path, manifest: dict[str, str]) -> None:
+    for rel, sha in manifest.items():
+        p = run_dir / rel
+        if (
+            Path(rel).is_absolute()
+            or ".." in Path(rel).parts
+            or p.is_symlink()
+            or not p.is_file()
+        ):
+            raise StageError(f"Recorded output missing or unsafe: {rel}")
+        if _sha256_file(p) != sha:
+            raise StageError(f"Recorded output content changed: {rel}")
+
+
 def _is_complete_outcome(outcome: Any) -> bool:
     if outcome is True or outcome == "complete":
         return True
@@ -316,8 +368,8 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
     try:
         root, worker = _validate_config(config)
         if (
-            hooks.get("sync_verifier") is None
-            and config.get("drive_root") is None
+            not callable(hooks.get("sync_verifier"))
+            and not _is_non_empty_str(config.get("drive_root"))
             and not _is_non_empty_str(config.get("results_id"))
         ):
             raise StageError(
@@ -452,6 +504,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         }
         _write_json_atomic(ledger_path, ledger)
 
+        before_files = _list_files(run_dir)
         try:
             outcome = active_runner(payload, run_dir, active_variant, job_key)
         except Exception:  # noqa: BLE001 — any runner failure must hold the job
@@ -465,6 +518,21 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
             continue
 
         if _is_complete_outcome(outcome):
+            manifest_path = worker / "state" / "output-manifest.json"
+            try:
+                manifest = _read_output_manifest(worker / "state")
+                new_files = _list_files(run_dir) - before_files
+                manifest.update(_hash_rel_files(run_dir, new_files))
+                _write_json_atomic(manifest_path, manifest)
+            except StageError:
+                ledger_jobs[job_key] = {
+                    "state": "held",
+                    "variant": active_variant,
+                    "review_status": "held",
+                    "reason": "output_manifest_failed",
+                }
+                _write_json_atomic(ledger_path, ledger)
+                continue
             ledger_jobs[job_key] = {
                 "state": "done",
                 "variant": active_variant,

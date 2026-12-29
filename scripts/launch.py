@@ -359,8 +359,21 @@ def final_check(c):
             "Drive verification complete. Review held jobs and results before manually disconnecting."
         )
     else:
+        import batch_stage
+
+        require(
+            c.get("drive_root"),
+            "Supply results_id or drive_root for final persistence verification",
+        )
+        batch_stage._verify_persistence(
+            Path(c["root"]) / "Results" / c["run_name"],
+            c,
+            {"final_check": True},
+            None,
+            c["scripts_dir"],
+        )
         print(
-            "Local persistence stub verified. Review held jobs and results before manually disconnecting."
+            "Local persistence stub re-verified. Review held jobs and results before manually disconnecting."
         )
 
 
@@ -370,8 +383,9 @@ def run_jobs(c):
     from colab_persistence import guard, verify
 
     require(
-        c.get("results_id") or c.get("drive_root"),
-        "Supply results_id or drive_root before generation",
+        (isinstance(c.get("results_id"), str) and bool(c["results_id"]))
+        or (isinstance(c.get("drive_root"), str) and bool(c["drive_root"])),
+        "Supply a non-empty results_id or drive_root before generation",
     )
     root = Path(c["root"])
     run = root / "Results" / c["run_name"]
@@ -439,19 +453,32 @@ def run_jobs(c):
             "Previous ledger belongs to another session",
         )
     result = batch_stage.run(c, runner=invoke)
-    for name in ("ledger", "sync"):
-        p = worker / "state" / (name + ".json")
-        if p.exists():
-            record = json.loads(p.read_text())
-            require(
-                record["run_name"] == c["run_name"] and record["nonce"] == c["nonce"],
-                "Stale run record",
-            )
-            copy = run / (name + "-" + digest(p) + ".json")
-            if not copy.exists():
-                with copy.open("xb") as f:
-                    f.write(p.read_bytes())
-            require(digest(copy) == digest(p), "Record mismatch")
+    if result == 0:
+        for name in ("ledger", "sync"):
+            p = worker / "state" / (name + ".json")
+            if p.exists():
+                record = json.loads(p.read_text())
+                require(
+                    record["run_name"] == c["run_name"]
+                    and record["nonce"] == c["nonce"],
+                    "Stale run record",
+                )
+                copy = run / (name + "-" + digest(p) + ".json")
+                if not copy.exists():
+                    with copy.open("xb") as f:
+                        f.write(p.read_bytes())
+                require(digest(copy) == digest(p), "Record mismatch")
+                if c.get("drive_root") and not c.get("results_id"):
+                    stub_run = Path(c["drive_root"]) / "Results" / c["run_name"]
+                    stub_run.mkdir(parents=True, exist_ok=True)
+                    scopy = stub_run / copy.name
+                    if not scopy.exists():
+                        with scopy.open("xb") as f:
+                            f.write(copy.read_bytes())
+                    require(digest(scopy) == digest(copy), "Stub record mismatch")
+        batch_stage._verify_persistence(
+            run, c, {"records_verified": True}, None, c["scripts_dir"]
+        )
     if c.get("results_id"):
         verify(run, c["results_id"])
     return result
