@@ -96,3 +96,53 @@ def _verify_once(run, results_id, session):
     if not count:
         raise RuntimeError("BLOCKED no files verified")
     print("PASS Drive verified files", count, flush=True)
+
+
+def _api_session():
+    import google.auth
+    from google.auth.transport.requests import AuthorizedSession
+
+    credentials, _ = google.auth.default(
+        scopes=["https://www.googleapis.com/auth/drive.metadata.readonly"]
+    )
+    return AuthorizedSession(credentials)
+
+
+def has_sync_receipts(results_id, run_name, session=None):
+    """Check server-side Drive folder for prior ledger/sync receipt files for run_name (outside FUSE cache)."""
+    own = session is None
+    sess = _api_session() if own else session
+    try:
+        parent = children(sess, results_id)
+        run_item = parent.get(run_name)
+        if not run_item:
+            return False
+        run_items = children(sess, run_item["id"])
+        rx = re.compile(r"(?:ledger|sync)-[0-9a-f]{64}\.json")
+        for name, item in run_items.items():
+            if item.get(
+                "mimeType"
+            ) != "application/vnd.google-apps.folder" and rx.fullmatch(name):
+                return True
+        hex_dirs = sorted(
+            (
+                item
+                for name, item in run_items.items()
+                if item.get("mimeType") == "application/vnd.google-apps.folder"
+                and re.fullmatch(r"[0-9a-f]{64}", name)
+            ),
+            key=lambda it: it.get("id", ""),
+        )
+        sub_rx = re.compile(r"submission-\d{4}\.json")
+        for sub in hex_dirs:
+            sub_items = children(sess, sub["id"])
+            if any(
+                sub_rx.fullmatch(n)
+                and it.get("mimeType") != "application/vnd.google-apps.folder"
+                for n, it in sub_items.items()
+            ):
+                return True
+        return False
+    finally:
+        if own:
+            sess.close()

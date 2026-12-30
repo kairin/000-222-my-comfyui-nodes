@@ -37,7 +37,7 @@ def detect(source, prefix):
     }
 
 
-def queue(graph, output, *, on_accepted):
+def queue(graph, output, *, on_accepted=None):
     def call(endpoint, data=None):
         request = urllib.request.Request(
             "http://127.0.0.1:8188/" + endpoint,
@@ -50,7 +50,8 @@ def queue(graph, output, *, on_accepted):
     pid = call("prompt", json.dumps({"prompt": graph}).encode())["prompt_id"]
     if not isinstance(pid, str) or not pid.strip():
         raise ValueError("invalid prompt acknowledgement")
-    on_accepted(pid)
+    if on_accepted is not None:
+        on_accepted(pid)
     deadline = time.monotonic() + 1800
     while time.monotonic() < deadline:
         history = call("history/" + pid)
@@ -330,7 +331,25 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
             raise ValueError("outside assets")
         return png(path.read_bytes())
 
-    src, ref = read(source), read(reference)
+    src_path = (job["assets"] / source).resolve()
+    if not src_path.is_relative_to(job["assets"].resolve()) or not src_path.is_file():
+        raise ValueError("invalid source path")
+    src_raw = src_path.read_bytes()
+    if (
+        job.get("expected_source_sha256")
+        and hashlib.sha256(src_raw).hexdigest() != job["expected_source_sha256"]
+    ):
+        raise ValueError("source changed during variations")
+    ref_path = (job["assets"] / reference).resolve()
+    if not ref_path.is_relative_to(job["assets"].resolve()) or not ref_path.is_file():
+        raise ValueError("invalid reference path")
+    ref_raw = ref_path.read_bytes()
+    if (
+        job.get("character_sha256")
+        and hashlib.sha256(ref_raw).hexdigest() != job["character_sha256"]
+    ):
+        raise ValueError("reference changed before render")
+    src, ref = png(src_raw), png(ref_raw)
     mask = (
         override
         if override is not None
@@ -340,7 +359,19 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
     if "jewellery_reference" in job:
         if job.get("all_visible_men_are_adults") is not True:
             raise ValueError("confirm adult subjects before enabling jewellery")
-        jewel = read(job["jewellery_reference"])
+        jewel_raw_path = (job["assets"] / job["jewellery_reference"]).resolve()
+        if (
+            not jewel_raw_path.is_relative_to(job["assets"].resolve())
+            or not jewel_raw_path.is_file()
+        ):
+            raise ValueError("invalid jewellery reference path")
+        jewel_raw = jewel_raw_path.read_bytes()
+        if (
+            job.get("jewellery_sha256")
+            and hashlib.sha256(jewel_raw).hexdigest() != job["jewellery_sha256"]
+        ):
+            raise ValueError("jewellery reference hash mismatch")
+        jewel = png(jewel_raw)
     key = hashlib.sha256(
         json.dumps(
             [
@@ -372,7 +403,13 @@ def process(source, reference, job, run, submit=queue, *, override=None, receipt
     save(
         dest / "job.json",
         json.dumps(
-            {"id": key, "original_name": Path(source).name, "seed": seed}
+            {
+                "id": key,
+                "original_name": Path(source).name,
+                "reference_name": Path(reference).name,
+                "reference_sha256": hashlib.sha256(ref).hexdigest(),
+                "seed": seed,
+            }
         ).encode(),
     )
 
@@ -478,13 +515,19 @@ def variations(job, run, submit=queue):
     path = asset(job["boxes"])
     record = json.loads(path.read_text())
     source = asset(job["source"])
+    source_raw = source.read_bytes()
+    if job.get("target_sha256") and (
+        hashlib.sha256(source_raw).hexdigest() != job["target_sha256"]
+        or record["sha256"] != job["target_sha256"]
+    ):
+        raise ValueError("target differs from plan")
     if (
         source.name != record["source"]
-        or hashlib.sha256(source.read_bytes()).hexdigest() != record["sha256"]
+        or hashlib.sha256(source_raw).hexdigest() != record["sha256"]
     ):
         raise ValueError("source mismatch")
     size = tuple(record["source_size"])
-    if Image.open(io.BytesIO(png(source.read_bytes()))).size != size:
+    if Image.open(io.BytesIO(png(source_raw))).size != size:
         raise ValueError("size mismatch")
     approved = job.get("approved_ids")
     if not isinstance(approved, list) or not all(
@@ -496,9 +539,32 @@ def variations(job, run, submit=queue):
         limit = Image.open(asset(job["mask"])).convert("L")
         if limit.size != size:
             raise ValueError("edit mask mismatch")
+    box_raw_masks = {
+        b["id"]: asset(path.parent / b["mask"]).read_bytes()
+        for b in record["boxes"]
+        if b["id"] in approved
+    }
+    if job.get("selected_mask_sha256"):
+        sel_ids = [b["id"] for b in record["boxes"] if b["id"] in approved]
+        if (
+            len(sel_ids) != 1
+            or hashlib.sha256(box_raw_masks[sel_ids[0]]).hexdigest()
+            != job["selected_mask_sha256"]
+        ):
+            raise ValueError("selected mask differs from plan")
     rows = []
     seen = {}
-    for index, (branch, box) in enumerate(selections(record, approved)):
+    branches = selections(record, approved)
+    if job.get("manual_mask_sha256"):
+        target = next((b for b in record["boxes"] if [b["id"]] == approved), None)
+        if (
+            target is None
+            or hashlib.sha256(box_raw_masks[target["id"]]).hexdigest()
+            != job["manual_mask_sha256"]
+        ):
+            raise ValueError("reviewed mask differs")
+        branches = ((name, target) for name in BRANCHES)
+    for index, (branch, box) in enumerate(branches):
         value = (seed + index) % 2**63 if mode == "training" else seed
         row = {
             "branch": branch,
@@ -514,7 +580,7 @@ def variations(job, run, submit=queue):
         mask_path = asset(path.parent / box["mask"])
         if mask_path.parent != path.parent:
             raise ValueError("outside review folder")
-        region = Image.open(mask_path).convert("L")
+        region = Image.open(io.BytesIO(box_raw_masks[box["id"]])).convert("L")
         if region.size != tuple(record["grid"]):
             raise ValueError("mask grid mismatch")
         region = region.resize(size, Image.Resampling.NEAREST)
@@ -522,7 +588,11 @@ def variations(job, run, submit=queue):
             region = ImageChops.multiply(region, limit)
         if region.getextrema() != (0, 255):
             continue
-        child = dict(job, seed=value)
+        child = dict(
+            job,
+            seed=value,
+            expected_source_sha256=hashlib.sha256(source_raw).hexdigest(),
+        )
         result = {}
         row["status"] = process(
             job["source"],
@@ -546,6 +616,12 @@ def variations(job, run, submit=queue):
         save(report, payload)
     elif report.read_bytes() != payload:
         raise ValueError("changed report")
+    if isinstance(job.get("report_file"), Path):
+        receipt_file = job["report_file"]
+        if not receipt_file.exists():
+            save(receipt_file, payload)
+        elif receipt_file.read_bytes() != payload:
+            raise ValueError("changed receipt")
     print(report.name, len(seen), "distinct pixel outputs", flush=True)
     return "complete" if all(row["status"] == "complete" for row in rows) else "review"
 
