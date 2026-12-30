@@ -1,5 +1,11 @@
 # Changelog
 
+## Vision Lab release launchers
+
+- Add full GPU and CPU layout preview notebooks with stable release selection and an older-version warning.
+- Verify the full launcher against main and the selected app against its release manifest.
+- Document [Drive folders, log recovery and rollback](docs/vision-lab.md). Keep the original #166 release unchanged.
+
 ## 2026-12-31 Consolidated Colab stage pipeline, DBOS workflows, and offline fixes
 
 - Add `scripts/colab_stage_pipeline.py`, `scripts/build_consolidated_colab.py`, and `notebooks/consolidated_comfy_colab.ipynb` with stage order, approval invalidation, ROI transforms, Kandinsky checks, and GNM guards.
