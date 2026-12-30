@@ -92,6 +92,10 @@ The patched `llama.cpp` Ideogram route (`LlamaCppIdeogramEncode` and `patches/ll
 See the [Ideogram llama.cpp guide](docs/ideogram-llama.md) for protocol, patch, and test details.
 Future Dynamo adoption (`R11` in the [distributed encoding spec](specs/010-distributed-encoding/spec.md)) requires covering every Spark role with reproducible efficiency and reliability gains.
 
+## Colab workflow
+
+The [Kandinsky Colab integration plan](docs/kandinsky-colab-integration.md) records the consolidated notebook design, the r5090 smoke test, and the Google Drive migration sequence.
+
 ## Sources and licenses
 
 See [UPSTREAMS.tsv](UPSTREAMS.tsv) for the original projects and revisions.
