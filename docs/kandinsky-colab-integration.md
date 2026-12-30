@@ -28,7 +28,7 @@ The earlier architecture review covered VM scratch and server-verified publicati
 - Local graph tests cover 1×, 2×, and 4×, invalid settings, and composition. The 2× r5090 GPU test passed.
 - A clean Colab runtime must resolve the pinned nodes and both model aliases, then complete a synthetic 2× run.
 - A Drive test must confirm server-side size and SHA-256, then show that retrying a failed copy preserves source images and completed runs.
-- The consolidated notebook, clean Colab runtime test and verified Drive transfer are pending.
+- The consolidated notebook is available. The clean Colab runtime test and verified Drive transfer are pending.
 
 ## Requirements for the consolidated notebook
 
