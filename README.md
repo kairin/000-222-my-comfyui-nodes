@@ -98,6 +98,11 @@ The [Kandinsky Colab integration plan](docs/kandinsky-colab-integration.md) reco
 Use `notebooks/consolidated_comfy_colab.ipynb` as the single Colab entry point.
 Regenerate the notebook with `scripts/build_consolidated_colab.py`.
 
+Start with [Colab setup and Drive storage](docs/colab.md). The notebooks write under `MyDrive/ComfyUI/`. Vision Lab saves uploads and image-stage history to `Photos/`. Read [existing library migration](docs/colab.md#existing-libraries) before switching an older installation.
+
+- [Known failures, current limitations and checks](docs/colab.md#known-failures)
+- [Runtime modules and character batch](docs/colab-runtime-modules.md)
+
 ## Durable operator workflows
 
 Run repeatable operator tasks through `scripts/dbos_workflows.py`.

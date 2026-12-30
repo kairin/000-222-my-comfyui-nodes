@@ -1,6 +1,6 @@
 # Kandinsky ImageSR 2.0 in the consolidated Colab notebook
 
-Use one notebook in this repository. Main selects and orders workflow stages, shows the planned route and each stage’s ComfyUI prompt, and requires approval before execution. The Super Resolution tab supplies the Kandinsky settings. Use the [character batch notebook generator](../../000-111-google-colab/tools/build_character_batch.py) as the local reference for the thin notebook, pinned imports, and execution controls.
+The proposed combined notebook puts stage order, prompt review and execution approval in Main. Super Resolution supplies the Kandinsky settings. For the released notebooks, current Drive paths, known failures and cutover checks, see [Colab and Drive](colab.md).
 
 ## Verified on r5090
 
@@ -12,48 +12,23 @@ A verified Astra architecture review approved the native graph stage, explicit p
 
 ## Colab implementation
 
-1. Start from the existing generator. Add a Super Resolution tab and wire its settings into the stage prompt that Main previews and runs. Keep the preview and save nodes in the notebook caller. Use Kandinsky after optional editing for final output. Keep the original crop as the GNM baseline for a side-by-side comparison.
+1. Use the local character-batch generator if available. Otherwise adapt the [Ideogram generator](https://github.com/kairin/000-111-google-colab/blob/main/tools/build_ideogram.py) and [notebook version checks](../scripts/notebook_version.py). Add a Super Resolution tab and wire its settings into the stage prompt that Main previews and runs. Keep the preview and save nodes in the notebook caller. Use Kandinsky after optional editing for final output. Keep the original crop as the GNM baseline for a side-by-side comparison.
 2. Pin the custom node to [upstream revision 9babb2e](https://github.com/NidAll/ComfyUI-Kandinsky-ImageSR2/tree/9babb2e8287bc2fefd7b975825925318fba1414f). The r5090 loader also searches `upscale_models`. Place the checkpoint under `diffusion_models` on Colab so the pinned upstream loader can find it. Put the selected VAE under `vae`. Resolve both names through ComfyUI before queuing. Record and verify model digests against the private manifest.
-3. Check available VM and Drive space before staging. Copy inputs and model files to VM storage for processing. Save previews and scratch files on the VM. Copy approved outputs and the run manifest to a unique Drive run folder.
+3. Check available VM and Drive space before staging. Copy inputs and model files to VM storage for processing. Keep transient previews and scratch files on the VM. Save uploads and completed stages to [private photo history](colab.md#photo-history). Separately copy selected outputs and the run manifest to a unique publication folder.
 4. Verify the Drive file size and SHA-256 through the Drive API. Record completion after verification succeeds. Keep source images and VM outputs available if verification fails. On retry, verify existing files before copying again and reject mismatches.
 
 ## Google Drive layout
 
-| Location | Purpose | Tradeoff |
-| --- | --- | --- |
-| `colab-data/models` and `colab-data/loras` | Reuse the Qwen model library and private manifests | Each run still needs to record which asset revisions and hashes it used |
-| `Ideogram/Inputs` and `Ideogram/References` | Keep existing source and reference collections | Explicit paths are needed when inputs come from a different collection |
-| `Ideogram/Results/<run>` and `Ideogram/Runs/<run>` | Keep approved outputs and run records traceable | Adds a copy and verification step |
-| Colab VM disk | Stage active models, previews, and intermediate results | Files can disappear when the runtime ends |
+Follow the [canonical folder map](colab.md#folder-map) and [copy and verification steps](colab.md#existing-libraries). This supersedes the earlier proposal to put the ComfyUI tree under a top-level `colab-data/`. The current parent is `MyDrive/ComfyUI/`. The previous layout was a plan only. No migration is part of the notebook release.
 
-Reuse the [existing Drive verifier](../scripts/colab_persistence.py) with its configured Ideogram results root. A run manifest should record the input and output checksums, model and VAE identities, node revision, and stage settings. Keep private paths, manifests, and credentials out of the public notebook.
+The earlier architecture review covered VM scratch and server-verified publication. The new requirement adds durable, private history before approval. Reuse the [Vision Lab history writer](../qwen-image-gradio/tabs/photo_history.py) format for each completed graph stage. Account for extra Drive usage and retention of rejected versions. Review the combined workflow before rollout. The [character batch verifier](../scripts/colab_persistence.py) is restricted to its Results directories. The photo store still needs its own remote verification against the expected manifest.
 
 ## Acceptance checks
 
 - Local graph tests cover 1×, 2×, and 4×, invalid settings, and composition. The 2× r5090 GPU test passed.
 - A clean Colab runtime must resolve the pinned nodes and both model aliases, then complete a synthetic 2× run.
 - A Drive test must confirm server-side size and SHA-256, then show that retrying a failed copy preserves source images and completed runs.
-- The notebook integration, Colab runtime test, and verified Drive transfer are pending. After reauthorization, rclone confirmed the existing folder names below.
-
-## Google Drive migration plan
-
-The Drive listing after reauthorization confirmed four existing folders at the My Drive root. The proposed layout groups them under one parent and preserves their current names and internal trees.
-
-| Existing Drive path | Proposed Drive path | Consumer to verify |
-| --- | --- | --- |
-| `qwen-loras/` | `colab-data/qwen-loras/` | Qwen downloader and Gradio use marker discovery. The local Gradio Drive reader should use the discovered folder or an explicit remote override. |
-| `qwen-models/` | `colab-data/qwen-models/` | Qwen Gradio discovers the model URL list under its default Drive root. |
-| `Ideogram/` | `colab-data/Ideogram/` | Character batch, Ideogram launcher, local rclone preparation, and the Drive verification guard must agree on the root. |
-| `ComfyUI/` | `colab-data/ComfyUI/` | Colab setup notebooks and manual launch commands may address this full runtime tree directly. Verify the active launcher's source, model, custom-node, input, and output paths. |
-
-The Qwen baseline is six model URLs and one variant, 19 LoRA URLs, and 30 manifest entries whose filenames and sizes match Drive. The Ideogram tree includes `Inputs/`, `References/`, `Masks/`, `Results/`, `Review/`, `Runtime/`, `Archive/`, and lowercase `models/`. Preserve that casing. Keep the ComfyUI runtime tree together during this cleanup. Assess shared model deduplication separately after validating all consumers.
-
-1. Inventory source folder IDs, relative paths, sizes, and available checksums. Record configured folder IDs and check for destination collisions and active jobs. The Qwen manifest size matches give a baseline. Compare the bytes or SHA-256 during transfer verification.
-2. Prepare readers and writers together. Keep existing roots usable during the transition. Set the local Gradio reader’s `QWEN_DRIVE_LORAS_REMOTE` to the selected `qwen-loras` path because its default ends in `colab-data/loras`. Update Ideogram’s generator, launcher, staging, and persistence guard together. The guard currently validates a fixed results parent.
-3. When authorized, copy and verify each tree in order, starting with the Qwen pair, then Ideogram, then ComfyUI. Preserve the sources during validation. Record destination folder IDs for any API calls that need them. Verify Qwen discovery and a model load, the Ideogram results guard with a scratch result, and the ComfyUI launcher with a representative preview.
-4. Switch each tree’s readers and writers together after verification. Use one explicit write root per run. If a check fails, restore the recorded configuration and reconcile any outputs written during testing. Decide separately when to retire the old trees.
-
-This is a proposed layout. No Drive items have been moved.
+- The consolidated notebook is available. The clean Colab runtime test and verified Drive transfer are pending.
 
 ## Requirements for the consolidated notebook
 
@@ -63,7 +38,7 @@ This is a proposed layout. No Drive items have been moved.
 - ComfyUI handles image processing. Existing nodes and graph builders should be reused where their inputs and outputs fit. New custom nodes are justified by a specific missing capability.
 - Keep public notebook defaults generic. Existing private model and LoRA URLs, source images, credentials, and per-run settings stay in user-controlled storage. A reviewed run can persist selected outputs and a manifest to Drive.
 
-## Astra-reviewed execution design
+## Execution design and storage update
 
 Run one isolated ComfyUI process per notebook session. Submit a separate graph for each approved stage so that Main can pause between tools and the user can choose which result to carry forward. A missing optional tool should leave the other stages usable.
 
@@ -71,14 +46,14 @@ Main and the tool tabs share one versioned JSON configuration. Main chooses the 
 
 Record the stage ID, inputs, output paths and dimensions, settings, seed where applicable, runtime and model revisions, and verification status. Store image, mask, landmarks, and ROI references separately. Record which image and coordinate system each mask and ROI belongs to. After a crop, resize, or outpaint, require a tested spatial transform or regenerate the affected mask or landmarks. Editing an earlier stage invalidates downstream approvals. Resume only when settings and input identities match and the saved output verifies.
 
-Keep the source image immutable. Feed approved outputs to later stages and keep temporary previews on the VM. Publish only selected outputs and the run manifest. Record Drive completion after verifying file size and SHA-256 through the API.
+Keep the source image immutable. Save every completed stage, including rejected alternatives, to private history. Feed only approved outputs to later stages and keep temporary previews on the VM. Publish only selected outputs and the run manifest. Record Drive completion after verifying file size and SHA-256 through the API.
 
 ## Implementation sequence
 
 | Work | How it fits | Completion check |
 | --- | --- | --- |
-| Notebook scaffold | Put the generator and one notebook in `000-222-my-comfyui-nodes`. Adapt the `000-111` thin generator and Qwen version checks. Keep the existing `000-111` notebook usable during development. | Deterministic regeneration, notebook validation, and a clear failure when a pinned file fails verification. |
-| Main, approval, and Drive settings | Add ordered stage settings, stage records, and one configurable path resolver. Reuse the Qwen private inventory format and existing Drive verifier. | Test repeat and reorder, rejection, invalidated approvals, resume, missing inputs, old and proposed roots, duplicate markers, and redacted logs. |
+| Notebook scaffold | Put the generator and one notebook in `000-222-my-comfyui-nodes`. Use the generator pattern and Qwen version checks. Keep the existing `000-111` notebook usable during development. | Deterministic regeneration, notebook validation, and a clear failure when a pinned file fails verification. |
+| Main, approval, and Drive settings | Add ordered stage settings, stage records, and one configurable path resolver. Reuse the Qwen private inventory format and existing Drive verifier. | Test repeat and reorder, rejection with retained history, invalidated approvals, resume, missing inputs, old and current roots, duplicate markers and redacted logs. |
 | Kandinsky first | Connect the existing graph builder to the Super Resolution tab. Check the running node schemas, install the pinned runtime dependencies, and resolve model aliases before queueing. | In clean Colab, upscale the 96 × 64 fixture to 192 × 128, preserve the input checksum, and verify the approved output and manifest on Drive. |
 | Portrait and editing | Reuse SAM3 and the subject helpers for extraction. Verify the face-landmark and ROI backend. Adapt Ideogram and Krea graph builders and use ComfyUI’s inpaint and outpaint nodes where they fit. | Test missing and multiple faces, mask alignment and polarity, crop and canvas offsets, and each editing tool independently. |
 | GNM reconstruction | Establish the exact GNM source, model, node interface, and dependency compatibility. Compare an original crop and a Kandinsky-upscaled version using matched reconstruction settings and corresponding ROIs. | Run both branches in the same runtime and show labeled outputs. Keep GNM disabled if compatibility remains unverified. |

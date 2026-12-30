@@ -93,7 +93,7 @@ It uses one ComfyUI process per session and submits one prompt per approved stag
 #@title Parameters (Papermill overrides these defaults)
 run_name = "run-01"
 phase = "check"
-drive_root_path = "/content/drive/MyDrive/colab-data"
+drive_root_path = "/content/drive/MyDrive/ComfyUI/Ideogram"
 stage_order = ["super_resolution"]
 sr_scale = 2
 sr_creativity = 2
@@ -103,7 +103,7 @@ enable_gnm = False
 approved = False
 module_source_dir = ""
 approval_policy = "interactive"
-drive_layout_hint = ""
+drive_layout_hint = "unified"
 results_id = ""
 inventory_sha256 = ""
 extras_sha256 = ""
@@ -569,10 +569,14 @@ def _try_persist_held_on_drive(run_dir, raw_bytes):
                 and not (drive_mount / "MyDrive").is_symlink()
             ):
                 drive_anchor = drive_mount / "MyDrive"
+                layout_parent = {
+                    "unified": drive_anchor / "ComfyUI",
+                    "colab-data": drive_anchor / "colab-data",
+                }.get(drive_layout_hint, drive_anchor)
                 candidate = (
                     Path(run_dir)
                     if run_dir is not None
-                    else drive_anchor / "Ideogram" / "Results" / run_name
+                    else layout_parent / "Ideogram" / "Results" / run_name
                 )
 
         if drive_anchor is None or candidate is None:

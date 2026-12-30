@@ -71,3 +71,27 @@ class Checks(unittest.TestCase):
             (root / "packages/a.py").write_bytes(b"y")
             with self.assertRaises(ValueError):
                 pre.verify(root, digest)
+
+    def test_drive_paths_and_guard(self):
+        from scripts import launch
+
+        config = launch.config("a" * 64, "b" * 64, "c" * 64, "run_1")
+        self.assertEqual(Path(config["root"]), Path("/content/drive/MyDrive/ComfyUI/Ideogram"))
+        self.assertEqual(Path(config["root"]) / "Results", persist.RESULTS)
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            new = base / "ComfyUI" / "Ideogram" / "Results"
+            old = base / "Ideogram" / "Results"
+            for parent in (new, old):
+                parent.mkdir(parents=True)
+            with (
+                patch.object(persist, "RESULTS", new),
+                patch.object(persist, "LEGACY_RESULTS", old),
+                patch.object(persist.os.path, "ismount", return_value=True),
+            ):
+                persist.guard(new / "run_1")
+                persist.guard(old / "existing-run")
+                (new / "redirect").symlink_to(base)
+                for invalid in (base / "run", new / "redirect", new / "nested" / "run", new / ".."):
+                    with self.assertRaises((RuntimeError, ValueError)):
+                        persist.guard(invalid)

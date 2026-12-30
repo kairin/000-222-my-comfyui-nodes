@@ -971,16 +971,13 @@ def _install_fake_colab(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _setup_execute_fixture(tmp_path: Path, run_name: str = "run-exec"):
     drive_mount = tmp_path / "drive"
-    colab_data = drive_mount / "MyDrive" / "colab-data"
-    ideogram = colab_data / "Ideogram"
+    comfy_root = drive_mount / "MyDrive" / "ComfyUI"
+    ideogram = comfy_root / "Ideogram"
     for rel in (
-        "qwen-loras",
-        "qwen-models",
-        "ComfyUI",
         "Ideogram/Inputs",
         f"Ideogram/Results/{run_name}/Raw",
     ):
-        (colab_data / rel).mkdir(parents=True, exist_ok=True)
+        (comfy_root / rel).mkdir(parents=True, exist_ok=True)
     worker = tmp_path / "worker"
     (worker / "ComfyUI" / "input").mkdir(parents=True, exist_ok=True)
     src_path = ideogram / "Inputs" / "portrait.png"
@@ -2119,11 +2116,10 @@ def test_fresh_drive_without_results_dir_writes_held_state_to_drive_not_work(
     _install_fake_colab(monkeypatch)
     run_name = f"run-fresh-{failure_point}"
     drive_mount = tmp_path / "fresh_drive"
-    colab_data = drive_mount / "MyDrive" / "colab-data"
-    ideogram = colab_data / "Ideogram"
+    comfy_root = drive_mount / "MyDrive" / "ComfyUI"
+    ideogram = comfy_root / "Ideogram"
     # Fresh Drive layout: Ideogram/Results does NOT exist yet.
-    for rel in ("qwen-loras", "qwen-models", "ComfyUI", "Ideogram/Inputs"):
-        (colab_data / rel).mkdir(parents=True, exist_ok=True)
+    (ideogram / "Inputs").mkdir(parents=True)
     assert not (ideogram / "Results").exists()
 
     worker = tmp_path / "worker"

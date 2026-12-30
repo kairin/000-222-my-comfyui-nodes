@@ -211,7 +211,7 @@ if not shutil.which('hf'):
     raise RuntimeError("BLOCKED install the official hf CLI in the runtime")
 print('PASS Drive, ComfyUI files and hf CLI present')
 """
-    kernel += f"install('/content/drive/MyDrive/Ideogram','/content/worker/ComfyUI','{digest}')\n"
+    kernel += f"install('/content/drive/MyDrive/ComfyUI/Ideogram','/content/worker/ComfyUI','{digest}')\n"
     with tempfile.TemporaryDirectory() as tmp:
         script = Path(tmp) / "weights.py"
         script.write_text(kernel)

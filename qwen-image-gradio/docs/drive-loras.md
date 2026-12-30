@@ -1,6 +1,6 @@
 # Google Drive LoRAs on a local Vision Lab server
 
-The server uses the signed-in user's read-only rclone remote `gdrive:colab-data/loras` (override with `QWEN_DRIVE_LORAS_REMOTE`).
+The server uses the signed-in user's read-only rclone remote `gdrive:ComfyUI/colab-data/loras` (override with `QWEN_DRIVE_LORAS_REMOTE`).
 Set `QWEN_DRIVE_LORAS=1` on the first launch. A saved catalog enables Drive on
 later launches. Set `QWEN_DRIVE_LORAS=0` to return to local discovery.
 Explicit `QWEN_LORA_GLOBS` or `QWEN_LORA_MANIFEST` settings take precedence,

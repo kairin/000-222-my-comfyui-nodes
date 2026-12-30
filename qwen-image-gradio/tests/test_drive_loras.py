@@ -20,7 +20,7 @@ def catalog(tmp_path, monkeypatch):
     }
 
     def read_manifest(args, **kwargs):
-        assert args[2] == "gdrive:colab-data/loras/lora_manifest.json"
+        assert args[2] == "gdrive:ComfyUI/colab-data/loras/lora_manifest.json"
         return subprocess.CompletedProcess(args, 0, stdout=json.dumps([entry]).encode())
 
     monkeypatch.setattr(drive.subprocess, "run", read_manifest)
@@ -65,7 +65,7 @@ def test_invalid_catalog_keeps_last_good_and_colab_wins(catalog, monkeypatch):
     assert drive.discover()[0] == rows
     monkeypatch.setenv("QWEN_DRIVE_LORAS", "1")
     monkeypatch.setenv(
-        "QWEN_LORA_GLOBS", "/content/drive/MyDrive/colab-data/loras/**/*.safetensors"
+        "QWEN_LORA_GLOBS", "/content/drive/MyDrive/ComfyUI/colab-data/loras/**/*.safetensors"
     )
     assert not drive.enabled()
 
