@@ -1,6 +1,8 @@
 # Kandinsky ImageSR 2.0 in the consolidated Colab notebook
 
-The proposed combined notebook puts stage order, prompt review and execution approval in Main. Super Resolution supplies the Kandinsky settings. For the released notebooks, current Drive paths, known failures and cutover checks, see [Colab and Drive](colab.md).
+The [consolidated notebook](../notebooks/consolidated_comfy_colab.ipynb) supports an interactive `launch` session and a prepared `execute` batch. See [Colab setup](colab.md#setup) for the runtime, Secrets and approval steps. Interactive results stay on the VM. The Drive publication steps below apply to prepared batches.
+
+The interactive launcher starts a pinned ComfyUI server and checks the loader, upscaler and available model names before offering Kandinsky. A local CPU startup check confirmed node registration with the pinned extension. Hosted GPU inference and Drive publication still need a live check. GNM remains disabled by default.
 
 ## Verified on r5090
 

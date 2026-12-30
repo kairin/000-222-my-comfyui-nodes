@@ -40,7 +40,7 @@ def step1_head(**settings) -> dict:
         line = re.search(rf"^{name} = .*$", head, re.MULTILINE)
         assert line, name
         head = head.replace(line.group(0), f"{name} = {value!r}")
-    g: dict = {}
+    g: dict = {"NOTEBOOK_VERIFIED": True}
     exec(compile(head, "step 1 settings", "exec"), g)  # noqa: S102 -- the notebook's own text
     return g
 
@@ -125,7 +125,7 @@ def test_step_9_passes_step_1s_decision_to_the_app(offload, monkeypatch, capsys)
         monkeypatch.setenv(name, "")
     monkeypatch.delenv("QWEN_ACCESS", raising=False)
     head = STEP9.split("os.chdir(APP)")[0]
-    g = {"OFFLOAD": offload, "OFFLOAD_WHY": "auto: GPU memory 22.5 GiB", "MODEL_DIR": "/m", "LORA_DIR": "/l",
+    g = {"NOTEBOOK_VERIFIED": True, "OFFLOAD": offload, "OFFLOAD_WHY": "auto: GPU memory 22.5 GiB", "MODEL_DIR": "/m", "LORA_DIR": "/l",
          "MANIFEST": "/l/lora_manifest.json", "EXTRA_VAES": {}, "DRIVE_MODELS_DIR": "/d/ComfyUI/colab-data/models", "COMFYUI_ROOT": "/d/ComfyUI"}
     exec(compile(head, "step 9 start", "exec"), g)  # noqa: S102
     assert os.environ["QWEN_OFFLOAD"] == ("1" if offload else "0")

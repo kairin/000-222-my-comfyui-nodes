@@ -307,7 +307,7 @@ class Box:
 
 def notebook_steps(tmp: Path) -> list[str]:
     """The exec words of a run: the notebook's code cells up to step 8, the launcher cell after step 7, then step 9."""
-    plan = cl.make_plan(NB, tmp, "main", "stop")
+    plan = cl.make_plan(NB, tmp, "release-v-*", "stop")
     return [f"exec:{c.step or c.path.stem}" for c in plan.cells] + ["exec:9"]
 
 
@@ -686,7 +686,7 @@ def test_a_busy_default_local_port_is_replaced_by_a_free_one(monkeypatch):
 
 
 def test_plan_runs_every_code_cell_up_to_step_9_in_order(tmp_path):
-    plan = cl.make_plan(NB, tmp_path, "main", "stop")
+    plan = cl.make_plan(NB, tmp_path, "release-v-*", "stop")
     titles = [c.source.splitlines()[0] for c in plan.cells if not c.label.startswith("launcher")]
     expected = []
     for c in NB["cells"]:
@@ -705,12 +705,13 @@ def test_plan_runs_every_code_cell_up_to_step_9_in_order(tmp_path):
 
 
 def test_ref_sets_only_the_github_ref_line(tmp_path):
-    main = cl.make_plan(NB, tmp_path, "main", "stop")
-    other = cl.make_plan(NB, tmp_path, "20261220-abc", "stop")
+    main = cl.make_plan(NB, tmp_path, "release-v-*", "stop")
+    other = cl.make_plan(NB, tmp_path, "a" * 40, "stop")
     changed = [(a.source, b.source) for a, b in zip(main.cells, other.cells) if a.source != b.source]
     assert len(changed) == 1
     old, new = changed[0]
-    assert old.replace("GITHUB_REF = 'main'", "GITHUB_REF = '20261220-abc'", 1) == new
+    setting = next(line for line in old.splitlines() if line.startswith("GITHUB_REF ="))
+    assert old.replace(setting, "GITHUB_REF = " + repr("a" * 40), 1) == new
 
 
 def test_settings_cell_checks_the_uploaded_file(tmp_path, monkeypatch, capsys):

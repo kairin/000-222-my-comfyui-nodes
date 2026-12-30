@@ -32,7 +32,7 @@ def step7(tmp_path):
         if text is not None:
             drive.mkdir(parents=True, exist_ok=True)
             (drive / "model_urls.txt").write_text(text)
-        g = {"APP": str(APP)}
+        g = {"NOTEBOOK_VERIFIED": True, "APP": str(APP)}
         exec(compile(src, "step 7", "exec"), g)  # noqa: S102 -- the notebook's own text
         return g
 

@@ -15,7 +15,8 @@ import nbformat
 from nbformat.v4 import new_code_cell, new_markdown_cell, new_notebook
 
 MODULE_REPO = "kairin/000-222-my-comfyui-nodes"
-MODULE_REF = "main"
+SPARK_FILE = "node_library/geometry/spark_downscale_1536.py"
+REQUIREMENTS_FILE = "scripts/colab-session-requirements.txt"
 PINNED_KANDINSKY_NODE_REV = "9babb2e8287bc2fefd7b975825925318fba1414f"
 PINNED_MODULES = (
     "batch_stage.py",
@@ -25,6 +26,7 @@ PINNED_MODULES = (
     "colab_persistence.py",
     "colab_preflight.py",
     "colab_prepare.py",
+    "colab_session.py",
     "colab_stage_pipeline.py",
     "env_stage.py",
     "folder_batch.py",
@@ -54,6 +56,11 @@ def compute_module_sha256(scripts_dir: Path | None = None) -> dict[str, str]:
 def build_notebook(scripts_dir: Path | None = None) -> nbformat.NotebookNode:
     """Build and validate the consolidated ComfyUI Colab notebook."""
     module_sha256 = compute_module_sha256(scripts_dir)
+    root = (scripts_dir or Path(__file__).resolve().parent).parent
+    assets = {
+        name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+        for name in (SPARK_FILE, REQUIREMENTS_FILE)
+    }
     cells = []
 
     def add(cell: nbformat.NotebookNode, cid: str) -> None:
@@ -73,26 +80,40 @@ def build_notebook(scripts_dir: Path | None = None) -> nbformat.NotebookNode:
     md(
         "title",
         """
-# Consolidated ComfyUI workflow on Colab
+# ComfyUI on Colab
 
-This thin notebook loads and verifies shared Python modules from `000-222-my-comfyui-nodes`.
-It uses one ComfyUI process per session and submits one prompt per approved stage.
+**First launch** · Choose `launch` below, tick `approved`, then select **Runtime → Run all**.
+Leave `release_channel` on `release-v-*` to follow the highest numbered stable GitHub release.
+You can also enter an exact published tag. For the unmerged review branch only, select `preview`.
+A standard CPU runtime works for the canvas, Spark downscaling and canvas padding.
+The server uses VM storage and Colab’s private port link. Download results before disconnecting.
 
-- Default `phase = "check"` checks parameters, verifies module SHA-256 digests, and tests the Kandinsky 2x graph without Drive or GPU work.
-- In `modules-verify`, set `module_source_dir` to load local scripts offline. Leave `module_source_dir` empty to download pinned files from GitHub.
-- `phase = "execute"` requires a Colab GPU runtime, `approved = True`, trusted preparation digests, `source_image_path`, and `source_sha256`.
-- Public defaults stay generic. Keep private model lists, source images, and credentials on your own Google Drive.
-- The Super Resolution stage pins Kandinsky ImageSR 2.0 to upstream commit `9babb2e8287bc2fefd7b975825925318fba1414f`.
-- GNM head reconstruction stays disabled by default (`enable_gnm = False`) until compatibility checks pass.
+**Super Resolution** · Select a GPU before starting, allow notebook access to `HF_TOKEN` in Colab Secrets,
+and tick `load_kandinsky`. Review the two files (about 8.3 GB) and type `DOWNLOAD` when prompted.
+Choose **Kandinsky** in the image tool form to run a 2× test. GPU time can incur charges.
+Always finish with **Runtime → Disconnect and delete runtime**.
+
+**Review first** · Step 2 downloads the runtime files from the verified GitHub commit
+and checks every SHA-256 before importing code. The default `check` mode builds a sample graph
+without starting ComfyUI, reading secrets or downloading models. It needs GitHub access unless
+you set `module_source_dir` to the matching checkout’s `scripts` folder.
+
+**Prepared batch** · `execute` requires an approved Drive batch with private manifests, a source digest and a Results folder ID.
+It does not install dependencies. Never put credentials in a notebook cell.
+Vision Lab uses its own notebook with `HF_TOKEN` and `QWEN_APP_PASSWORD`.
 """,
     )
 
     code(
         "parameters",
         """
-#@title Parameters (Papermill overrides these defaults)
+#@title 1 · Main { display-mode: "form" }
+phase = "check" #@param ["check", "launch", "execute"]
+release_channel = "release-v-*" #@param ["release-v-*", "preview"] {allow-input: true}
+approved = False #@param {type:"boolean"}
+load_kandinsky = False #@param {type:"boolean"}
+#@markdown **Prepared batch only** · Expand the code for private parameters or use Papermill.
 run_name = "run-01"
-phase = "check"
 drive_root_path = "/content/drive/MyDrive/ComfyUI/Ideogram"
 stage_order = ["super_resolution"]
 sr_scale = 2
@@ -100,7 +121,6 @@ sr_creativity = 2
 sr_model_name = "kandinsky_imagesr2_bf16.safetensors"
 sr_vae_name = "z_image_vae.safetensors"
 enable_gnm = False
-approved = False
 module_source_dir = ""
 approval_policy = "interactive"
 drive_layout_hint = "unified"
@@ -131,6 +151,11 @@ import tempfile
 import time
 from pathlib import Path
 
+VERIFIED_SESSION = None
+RELEASE_VERIFIED = None
+if not isinstance(release_channel, str):
+    raise SystemExit("Choose a release or preview for release_channel.")
+
 VALID_TOOLS = (
     "face_landmarks",
     "subject_extract",
@@ -145,8 +170,10 @@ VALID_TOOLS = (
 PARAM_ERRORS = []
 if not isinstance(run_name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", run_name):
     PARAM_ERRORS.append("run_name must use only letters, digits, hyphens, or underscores")
-if phase not in ("check", "execute"):
-    PARAM_ERRORS.append("phase must be check or execute")
+if phase not in ("check", "launch", "execute"):
+    PARAM_ERRORS.append("phase must be check, launch or execute")
+if not isinstance(load_kandinsky, bool):
+    PARAM_ERRORS.append("load_kandinsky must be a boolean")
 if not isinstance(drive_root_path, str) or not drive_root_path.strip():
     PARAM_ERRORS.append("drive_root_path must be a non-empty path")
 if approval_policy not in ("interactive", "preapproved"):
@@ -193,6 +220,11 @@ try:
 except ModuleNotFoundError:
     ON_REMOTE = False
 
+if phase == "launch":
+    if not ON_REMOTE:
+        PARAM_ERRORS.append("launch requires a hosted Google Colab notebook")
+    if approved is not True:
+        PARAM_ERRORS.append("review runtime use and tick approved before launch")
 if phase == "execute":
     if not ON_REMOTE:
         PARAM_ERRORS.append("execute phase requires a Colab runtime")
@@ -228,45 +260,129 @@ def log_event(stage, status, **extra):
 
 
 log_event("params", "ok", stages=STAGE_LIST)
-print("parameters ok | phase:", phase, "| stages:", STAGE_LIST)
+print("Mode:", phase)
 """,
     )
 
+    code(
+        "release-check",
+        """#@title Verify the notebook and pin the session { display-mode: "form" }
+import ast
+
+VERIFIED_SESSION = None
+RELEASE_VERIFIED = None
+MODULE_REPO = "REPO_PLACEHOLDER"
+NOTEBOOK_PATH = "notebooks/consolidated_comfy_colab.ipynb"
+RELEASE_RESOLVER_CODE
+
+def notebook_text(notebook):
+    # Colab changes the source when a form is edited. Compare all code except
+    # literal parameter values. Ignore execution counts, outputs and cell IDs.
+    cells = []
+    for cell in notebook["cells"]:
+        text = "".join(cell["source"]).replace("\\r\\n", "\\n").rstrip()
+        if cell["cell_type"] == "code" and text.startswith(("#@title 1 · Main", "#@title 5 · Image tools")):
+            tree = ast.parse(text)
+            for stmt in tree.body:
+                if not isinstance(stmt, ast.Assign):
+                    break
+                ast.literal_eval(stmt.value)
+                stmt.value = ast.Constant(None)
+            text = ast.dump(tree)
+        cells.append((cell["cell_type"], text))
+    return cells
+
+def open_notebook():
+    try:
+        from google.colab import _message
+        return _message.blocking_request("get_ipynb", timeout_sec=30)["ipynb"]
+    except Exception:
+        if not os.environ.get("COMFY_NOTEBOOK_FILE"):
+            raise SystemExit("Cannot read the open notebook. Reopen it in Colab and run all cells.") from None
+        return json.loads(Path(os.environ["COMFY_NOTEBOOK_FILE"]).read_text())
+
+def check_release():
+    try:
+        version, head = resolve_release(MODULE_REPO, release_channel)
+    except ValueError as error:
+        raise SystemExit(f"STOP: {error}") from None
+    except Exception as error:
+        raise SystemExit(f"Cannot resolve GitHub {release_channel} ({type(error).__name__}). Retry the check.") from None
+    link = f"https://colab.research.google.com/github/{MODULE_REPO}/blob/{head}/{NOTEBOOK_PATH}"
+    try:
+        with urllib.request.urlopen(
+            f"https://raw.githubusercontent.com/{MODULE_REPO}/{head}/{NOTEBOOK_PATH}", timeout=30
+        ) as response:
+            latest = json.load(response)
+        matches = notebook_text(open_notebook()) == notebook_text(latest)
+    except Exception as error:
+        raise SystemExit(f"Cannot verify GitHub {version} ({type(error).__name__}). Retry or reopen {link}") from None
+    if not matches:
+        raise SystemExit(f"STOP: This notebook differs from {version} at {head[:12]}. Open the matching copy: {link}")
+    print(f"Verified notebook against {version} at {head}")
+    print(f"Review the runtime: https://github.com/{MODULE_REPO}/tree/{head}/scripts")
+    return version, head
+
+if phase == "check" and module_source_dir:
+    print("Offline check of local files only. No release has been verified.")
+    RELEASE_NAME, MODULE_REF = "offline", None
+else:
+    if release_channel == "preview":
+        print("PREVIEW · Checking the unmerged review branch.")
+    RELEASE_NAME, MODULE_REF = check_release()
+RELEASE_VERIFIED = (phase, release_channel, module_source_dir, MODULE_REF)
+""".replace("REPO_PLACEHOLDER", MODULE_REPO).replace(
+            "RELEASE_RESOLVER_CODE",
+            (root / "scripts/colab_release.py").read_text(encoding="utf-8"),
+        ),
+    )
+
     pins_block = (
-        f"MODULE_REPO = {MODULE_REPO!r}\n"
-        f"MODULE_REF = {MODULE_REF!r}\n"
+        '#@title 2 · Fetch and verify the pinned runtime { display-mode: "form" }\n'
         f"PINNED_KANDINSKY_NODE_REV = {PINNED_KANDINSKY_NODE_REV!r}\n"
         f"MODULE_SHA256 = {json.dumps(module_sha256, indent=2, sort_keys=True)}\n"
+        f"SPARK_FILE = {SPARK_FILE!r}\n"
+        f"REQUIREMENTS_FILE = {REQUIREMENTS_FILE!r}\n"
+        f"ASSET_SHA256 = {json.dumps(assets, indent=2, sort_keys=True)}\n"
     )
 
     code(
         "modules-verify",
         pins_block
         + """
-import urllib.request
+VERIFIED_SESSION = None
+if not globals().get("RELEASE_VERIFIED") or RELEASE_VERIFIED != (phase, release_channel, module_source_dir, MODULE_REF):
+    raise SystemExit("Run the notebook version check before loading the runtime.")
 
-MODULES_DIR = Path(tempfile.mkdtemp(prefix="comfy-mods-"))
-for fname, expected in MODULE_SHA256.items():
+def verified_file(path, expected):
     if module_source_dir:
-        src_file = Path(module_source_dir) / fname
+        folder = Path(module_source_dir)
+        src_file = folder / path.removeprefix("scripts/") if path.startswith("scripts/") else folder.parent / path
         if not src_file.is_file():
-            raise SystemExit(f"Missing pinned module in module_source_dir: {fname}")
+            raise SystemExit(f"Missing pinned module or asset: {src_file}")
         payload = src_file.read_bytes()
     else:
-        url = (
-            f"https://raw.githubusercontent.com/{MODULE_REPO}/"
-            f"{MODULE_REF}/scripts/{fname}"
-        )
-        with urllib.request.urlopen(url, timeout=60) as resp:
-            payload = resp.read()
+        url = f"https://raw.githubusercontent.com/{MODULE_REPO}/{MODULE_REF}/{path}"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                payload = response.read()
+        except OSError as error:
+            raise SystemExit(
+                f"Cannot download {path} at {MODULE_REF[:12]} ({error}). "
+                "Check GitHub access and rerun step 2, or set module_source_dir."
+            ) from None
     got = hashlib.sha256(payload).hexdigest()
     if got != expected:
-        raise SystemExit(
-            f"Module SHA-256 mismatch for {fname}: expected {expected}, got {got}"
-        )
-    out_file = MODULES_DIR / fname
-    with out_file.open("xb") as fh:
-        fh.write(payload)
+        raise SystemExit(f"Module SHA-256 mismatch for {path}: expected {expected}, got {got}")
+    return payload
+
+# Only put the new directory on Python's import path after every file verifies.
+print("Reading runtime files from", module_source_dir or f"{MODULE_REPO}@{MODULE_REF}")
+MODULES_DIR = Path(tempfile.mkdtemp(prefix="comfy-mods-"))
+for fname, expected in MODULE_SHA256.items():
+    (MODULES_DIR / fname).write_bytes(verified_file("scripts/" + fname, expected))
+SPARK_SOURCE = verified_file(SPARK_FILE, ASSET_SHA256[SPARK_FILE]).decode("utf-8")
+REQUIREMENTS = verified_file(REQUIREMENTS_FILE, ASSET_SHA256[REQUIREMENTS_FILE]).decode("utf-8")
 
 for mod_name in sorted(fname[:-3] for fname in MODULE_SHA256):
     sys.modules.pop(mod_name, None)
@@ -285,17 +401,20 @@ colab_preflight = LOADED_MODULES["colab_preflight"]
 character_batch = LOADED_MODULES["character_batch"]
 krea_edit = LOADED_MODULES["krea_edit"]
 launch = LOADED_MODULES["launch"]
+colab_session = LOADED_MODULES["colab_session"]
 
 _REDACT_FN = colab_stage_pipeline.redact_event_log
-log_event("modules", "verified", count=len(MODULE_SHA256))
-print(f"Verified {len(MODULE_SHA256)} pinned modules")
+log_event("modules", "verified", count=len(MODULE_SHA256), commit=MODULE_REF, release=RELEASE_NAME)
+VERIFIED_SESSION = (phase, release_channel)
+print(f"Verified {len(MODULE_SHA256)} modules, Spark downscaler and dependency list")
 """,
     )
 
     code(
         "offline-plan-smoke",
         """
-if phase == "check":
+#@title 3 · Validate the plan { display-mode: "form" }
+if phase != "execute":
     fixture_path = WORK / source_image_name
     if not fixture_path.exists():
         try:
@@ -354,7 +473,7 @@ if not enable_gnm:
 else:
     gnm_status = "requested"
 
-if phase == "check":
+if phase != "execute":
     synthetic_object_info = {
         "LoadImage": {},
         "SaveImage": {},
@@ -409,7 +528,7 @@ if phase == "check":
         config_sha256=sample_manifest["config_sha256"],
     )
     print(
-        "offline smoke ok | stages:",
+        "sample graph ok | stages:",
         [s["stage_id"] for s in run_cfg["stages"]],
         "| aliases:",
         resolved_aliases["model_name"],
@@ -436,19 +555,94 @@ else:
 """,
     )
 
+    code(
+        "launch-session",
+        """
+#@title 4 · Start or reconnect to ComfyUI { display-mode: "form" }
+if phase == "launch":
+    if not ON_REMOTE or approved is not True:
+        raise SystemExit("Select a Colab runtime and approve the launch first.")
+    from google.colab import output
+    comfy_session = colab_session.open_session(
+        globals().get("comfy_session"),
+        parent="/content",
+        spark_source=SPARK_SOURCE,
+        requirements=REQUIREMENTS,
+        with_models=load_kandinsky,
+    )
+    print("ComfyUI ready ·", len(comfy_session["info"]), "nodes")
+    print("Tools · Downscale, Pad canvas" + (", Kandinsky" if load_kandinsky else ""))
+    print("Results folder:", comfy_session["root"] / "ComfyUI/output")
+    try:
+        output.serve_kernel_port_as_window(8188, anchor_text="Open ComfyUI")
+    except Exception:
+        print("The port link is unavailable. Use the image tool below.")
+""",
+    )
+
+    md(
+        "tools-md",
+        """
+## Image tools
+
+Upload a photo through the Colab **Files** sidebar and paste its VM path below.
+Leave the path blank for the 96 × 64 test image. Choose a tool, then run just this cell.
+Downscale fits the long side within 1536 pixels. Pad canvas adds 64 pixels on each edge
+for outpainting. Kandinsky uses the scale and creativity settings below.
+The preview becomes part of the cell output. Clear outputs before sharing your notebook.
+""",
+    )
+
+    code(
+        "session-tools",
+        """
+#@title 5 · Image tools and Super Resolution { display-mode: "form" }
+tool = "Choose a tool" #@param ["Choose a tool","Downscale","Pad canvas","Kandinsky","Stop server"]
+image_path = "" #@param {type:"string"}
+scale = 2 #@param [1,2,4] {type:"raw"}
+creativity = 2 #@param {type:"slider", min:0, max:8, step:1}
+download_result = True #@param {type:"boolean"}
+
+if phase == "launch" and tool != "Choose a tool":
+    if not globals().get("comfy_session"):
+        raise SystemExit("Start the session in step 4 first.")
+    if tool == "Stop server":
+        colab_session.stop(comfy_session["process"])
+        comfy_session = None
+        print("Server stopped. Disconnect and delete the runtime to end billing.")
+    elif approved is True and input(f"Run {tool} once? Type RUN to confirm: ").strip() == "RUN":
+        from google.colab import files
+        from IPython.display import display
+        from PIL import Image
+        result_path = colab_session.run_tool(
+            comfy_session, tool, image_path.strip(), scale=int(scale), creativity=creativity
+        )
+        print("Saved in the VM:", result_path)
+        with Image.open(result_path) as preview:
+            preview.thumbnail((1024, 1024))
+            display(preview.copy())
+        if download_result:
+            files.download(str(result_path))
+    else:
+        print("No prompt submitted.")
+""",
+    )
+
     md(
         "execute-setup-md",
         """
-## Execute phase: mount Drive, check space, and start ComfyUI
+## Advanced · Prepared Drive batch
 
 This cell runs only when `phase == "execute"` and `approved == True`.
-It skips all Drive and GPU operations during offline `check` runs.
+Skip the remaining cells for ordinary interactive sessions. Use a fresh VM for a prepared batch.
+Set `approval_policy = "preapproved"` only for a reviewed plan. Headless interactive plans pause before submission.
 """,
     )
 
     code(
         "execute-setup",
         """
+#@title Batch setup { display-mode: "form" }
 EXECUTION_STATE = "not_started"
 COMPLETED_REQUIRED_STAGES = []
 HELD_REASON = ""
@@ -663,8 +857,8 @@ def write_held_state(
     )
 
 
-if phase == "check":
-    print("check phase: skipped Drive mount, disk check, and ComfyUI startup")
+if phase != "execute":
+    print("Batch mode off. Skipped prepared batch setup.")
 else:
     run_dir = None
     first_required = REQUIRED_STAGE_IDS[0] if REQUIRED_STAGE_IDS else None
@@ -722,6 +916,9 @@ else:
             results_id=results_id,
             output_dir=(configured_output_dir or None),
         )
+        runtime_cfg["required_stages"] = [
+            s for s in run_cfg["stages"] if not s["optional"]
+        ]
         try:
             launch.stage(runtime_cfg, "env")
             launch.stage(runtime_cfg, "models")
@@ -825,6 +1022,7 @@ The loop records `held-state.json` and stops at unapproved review checkpoints un
     code(
         "execute-run",
         """
+#@title Batch execution { display-mode: "form" }
 def resolve_comfy_output_dir(cfg_runtime):
     return launch.resolve_output_dir(cfg_runtime)
 
@@ -877,8 +1075,8 @@ def stage_comfy_input(src_path, expected_sha256, input_dir, label):
     return dest.name
 
 
-if phase == "check":
-    print("check phase: skipped ComfyUI stage execution")
+if phase != "execute":
+    print("Batch mode off. Skipped ComfyUI stage execution")
 else:
     run_dir = None
     active_stage_id = REQUIRED_STAGE_IDS[0] if REQUIRED_STAGE_IDS else None
@@ -1102,8 +1300,9 @@ Keep source files and VM outputs intact if execution is held or Drive verificati
     code(
         "execute-verify",
         """
-if phase == "check":
-    print("check phase: skipped Drive transfer and API verification")
+#@title Verify batch delivery { display-mode: "form" }
+if phase != "execute":
+    print("Batch mode off. Skipped Drive transfer and API verification")
 else:
     incomplete_required = [
         s["stage_id"]
@@ -1162,9 +1361,32 @@ else:
     tmp_manifest = manifest_path.with_name(manifest_path.name + ".tmp")
     tmp_manifest.write_bytes(manifest_bytes)
     os.replace(tmp_manifest, manifest_path)
+    if os.environ.get("COLAB_RELEASE_TAG"):
+        from google.colab import auth
+        auth.authenticate_user()
     colab_persistence.verify(run_dir, results_id)
     log_event("drive_verify", "verified", outputs=len(approved_outputs))
     print("PASS Drive API verification for", run_name)
+""",
+    )
+
+    md(
+        "changelog",
+        """
+## Changelog
+
+### Unreleased
+
+- Select the newest stable `release-v-*` version or enter an exact published tag. Preview uses the review branch only when you choose it.
+- Check the open notebook and fetch all runtime files from one commit. Verify the hashes before importing any modules.
+- Start ComfyUI on a fresh VM and use Downscale, Pad canvas or Kandinsky. Only Kandinsky needs a GPU and `HF_TOKEN` in this mode.
+
+### Earlier changes
+
+- [Storage update](https://github.com/kairin/000-222-my-comfyui-nodes/pull/171) moved the prepared batch defaults under `MyDrive/ComfyUI`.
+- [Initial notebook](https://github.com/kairin/000-222-my-comfyui-nodes/pull/170) added ordered stages, approval checks and Kandinsky Super Resolution.
+
+[Repository changelog](https://github.com/kairin/000-222-my-comfyui-nodes/blob/main/CHANGELOG.md)
 """,
     )
 
@@ -1175,6 +1397,25 @@ else:
         "name": "python3",
     }
     nb.metadata["language_info"] = {"name": "python"}
+    # A failed check must also stop a later cell run by hand in the same kernel.
+    for cell in cells:
+        if cell.id in {
+            "launch-session",
+            "session-tools",
+            "execute-setup",
+            "execute-run",
+            "execute-verify",
+        }:
+            # Keep Colab form assignments together at the top of the tool cell.
+            header, body = cell.source.split(
+                "\n\n" if cell.id == "session-tools" else "\n", 1
+            )
+            cell.source = (
+                header + "\n"
+                'if globals().get("VERIFIED_SESSION") != (phase, release_channel):\n'
+                '    raise SystemExit("Run all cells to verify the notebook and runtime first.")\n'
+                + body
+            )
     for cell in cells:
         if cell.cell_type == "code":
             ast.parse(cell.source)

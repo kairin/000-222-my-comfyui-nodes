@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run python
 """Version of the LoRA downloader notebook, computed from what is shipped: a hash of every cell's type and text, in order.
 
-Outputs, outputs metadata and cell ids are ignored. The notebook's last cell computes the same value at run time,
+Outputs, outputs metadata and cell ids are ignored. The last code cell computes the same value at run time,
 so a run log shows exactly which shipped version produced it. No number to bump: any edit changes the hash.
 
 The notebook file is named after its version: qwen-lora-downloader_<date>-<time>_<hash>.ipynb. Only one such file
@@ -27,6 +27,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 NOTEBOOKS = {
     "downloader": {
@@ -124,6 +125,22 @@ def refresh_app_hashes(nb, line):
     return changed
 
 
+def sync_release_check(nb, root):
+    """Keep the readable release resolver identical in all three notebooks."""
+    start = "# --- start release selector ---\n"
+    end = "# --- end release selector ---"
+    template = Path(root, "scripts", "colab_release.py").read_text(encoding="utf-8")
+    step = next(c for c in nb["cells"] if "".join(c["source"]).startswith("#@title 0)"))
+    src = "".join(step["source"])
+    if src.count(start) != 1 or src.count(end) != 1:
+        sys.exit("Expected one release selector in step 0")
+    updated = src.split(start)[0] + start + template + end + src.split(end)[1]
+    if updated != src:
+        step["source"] = updated.splitlines(True)
+        return True
+    return False
+
+
 if __name__ == "__main__":
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     which = (
@@ -140,21 +157,18 @@ if __name__ == "__main__":
     path = current_notebook(root, PREFIX)
     with open(path) as fh:
         nb = json.load(fh)
+    changed = sync_release_check(nb, root)
     if APP_FILES:
-        line = app_hashes(root, APP_FILES)
-        if "--release" in sys.argv:
-            if refresh_app_hashes(nb, line):
-                with open(path, "w") as fh:
-                    json.dump(nb, fh, indent=1, ensure_ascii=False)
-                    fh.write("\n")
-        else:
-            probe = json.loads(json.dumps(nb))
-            if refresh_app_hashes(probe, line):
-                print(
-                    "WARNING: app files changed since the hashes in the notebook were written; run with --release",
-                    file=sys.stderr,
-                )
-            nb = probe
+        changed |= refresh_app_hashes(nb, app_hashes(root, APP_FILES))
+    if changed and "--release" in sys.argv:
+        with open(path, "w") as fh:
+            json.dump(nb, fh, indent=1, ensure_ascii=False)
+            fh.write("\n")
+    elif changed:
+        print(
+            "WARNING: release selector or app hashes changed. Run with --release.",
+            file=sys.stderr,
+        )
     v = notebook_version(nb)
     if "--release" not in sys.argv:
         print(v)

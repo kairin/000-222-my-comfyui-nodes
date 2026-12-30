@@ -63,7 +63,7 @@ def settings(nb: dict, **replace) -> dict:
     for old, new in replace.items():
         assert head.count(old) == 1
         head = head.replace(old, new)
-    g: dict = {}
+    g: dict = {"NOTEBOOK_VERIFIED": True}
     exec(compile(head, "settings", "exec"), g)  # noqa: S102 -- the notebook's own text
     return g
 
@@ -287,7 +287,7 @@ def fake_uv(tmp_path, monkeypatch):
         for k, v in env.items():
             monkeypatch.setenv(k, v)
         log.write_text("")
-        g = {"APP": str(app), "GPU_INFO": gpu, "UVX": ["uvx"]}
+        g = {"NOTEBOOK_VERIFIED": True, "APP": str(app), "GPU_INFO": gpu, "UVX": ["uvx"]}
         try:
             exec(compile(cell(GRADIO, "#@title 6)"), "step 6", "exec"), g)  # noqa: S102 -- the notebook's own text
         finally:
@@ -335,4 +335,4 @@ def test_step6_stops_when_uv_cannot_resolve(fake_uv):
 
 def test_step6_needs_step_1():
     with pytest.raises(SystemExit, match=r"run step 1 first"):
-        exec(compile(cell(GRADIO, "#@title 6)"), "step 6", "exec"), {"APP": "/nowhere"})  # noqa: S102
+        exec(compile(cell(GRADIO, "#@title 6)"), "step 6", "exec"), {"NOTEBOOK_VERIFIED": True, "APP": "/nowhere"})  # noqa: S102

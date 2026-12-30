@@ -204,6 +204,22 @@ def request(route):
         return json.load(f)
 
 
+def _runtime_graphs(c):
+    """Derive dependencies from the approved route, retaining batch defaults."""
+    if "required_stages" in c:
+        from colab_stage_pipeline import build_stage_prompt
+
+        require(c["required_stages"], "Choose at least one required stage")
+        return [
+            build_stage_prompt(stage, "source.png") for stage in c["required_stages"]
+        ]
+
+    from character_batch import detect
+    from character_graph import build
+
+    return [detect("a", "b"), build("a", "b", "c", "edit", 1, "test")]
+
+
 def check_server(c):
     proc = json.loads((Path(c["worker"]) / "state/server.json").read_text())
     require(
@@ -216,14 +232,9 @@ def check_server(c):
         "Output directory mismatch",
     )
     require(not any(request("queue").values()), "Queue busy")
-    from character_batch import detect
-    from character_graph import build
-
-    needed = {
-        n["class_type"]
-        for g in (detect("a", "b"), build("a", "b", "c", "edit", 1, "test"))
-        for n in g.values()
-    } | {"CropMask", "ImageCrop", "ImageToMask"}
+    needed = {n["class_type"] for g in _runtime_graphs(c) for n in g.values()}
+    if "required_stages" not in c:
+        needed.update({"CropMask", "ImageCrop", "ImageToMask"})
     missing = needed - set(request("object_info"))
     require(not missing, "Missing nodes " + str(sorted(missing)))
     print("PASS local server, queue and nodes")
@@ -655,8 +666,6 @@ def review(c):
 
 def verify_runtime(c):
     import colab_preflight
-    from character_batch import detect
-    from character_graph import build
     from colab_models import check
 
     worker = Path(c["worker"])
@@ -678,18 +687,24 @@ def verify_runtime(c):
     for row in json.loads(model_file.read_text()):
         check(worker / "ComfyUI/models" / row["target"], row)
         targets.add(row["target"])
-    g = build("a", "b", "c", "edit", 1, "test")
-    expected = [
-        (("checkpoints",), detect("a", "b")["4"]["inputs"]["ckpt_name"]),
-        (("unet", "diffusion_models"), g["1"]["inputs"]["unet_name"]),
-        (("clip", "text_encoders"), g["2"]["inputs"]["clip_name"]),
-        (("vae",), g["3"]["inputs"]["vae_name"]),
-    ]
-    for groups, name in expected:
-        require(
-            any(group + "/" + name in targets for group in groups),
-            "Missing verified loader file " + name,
-        )
+    loaders = {
+        "CheckpointLoaderSimple": ("ckpt_name", ("checkpoints",)),
+        "UNETLoader": ("unet_name", ("unet", "diffusion_models")),
+        "UnetLoaderGGUF": ("unet_name", ("unet", "diffusion_models")),
+        "CLIPLoader": ("clip_name", ("clip", "text_encoders")),
+        "VAELoader": ("vae_name", ("vae",)),
+        "LoraLoaderModelOnly": ("lora_name", ("loras",)),
+        "KandinskyImageSR2Loader": ("model_name", ("diffusion_models",)),
+    }
+    for graph in _runtime_graphs(c):
+        for node in graph.values():
+            if node["class_type"] in loaders:
+                field, groups = loaders[node["class_type"]]
+                name = node["inputs"][field]
+                require(
+                    any(group + "/" + name in targets for group in groups),
+                    "Missing verified loader file " + name,
+                )
 
 
 def accept(c, keys):

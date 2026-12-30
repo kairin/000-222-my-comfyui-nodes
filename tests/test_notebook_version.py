@@ -53,3 +53,16 @@ def test_version_covers_the_app_hashes():
 def test_refresh_exits_unless_exactly_one_line(cells):
     with pytest.raises(SystemExit):
         nv.refresh_app_hashes(nb(*cells) if cells else nb("print(1)\n"), "APP_SHA256 = {}\n")
+
+
+def test_vision_lab_release_matches_all_shipped_files():
+    """A merge can leave a valid notebook version with obsolete app hashes."""
+    cfg = nv.NOTEBOOKS["gradio"]
+    files = cfg["app_files"] + nv.tracked_files(ROOT, cfg["app_dirs"])
+    with open(os.path.join(ROOT, cfg["pointer"])) as handle:
+        name = handle.read().strip()
+    with open(os.path.join(ROOT, name)) as handle:
+        app = json.load(handle)
+    assert not nv.refresh_app_hashes(app, nv.app_hashes(ROOT, files)), (
+        "Regenerate the Vision Lab notebook with notebook_version.py --notebook gradio --release"
+    )

@@ -6,10 +6,51 @@ Use **My Drive → ComfyUI** for everything this repository persists from Colab.
 
 ## Setup
 
+### Select a version
+
+All three notebooks default to `release-v-*`. The selector checks [published GitHub Releases](https://github.com/kairin/000-222-my-comfyui-nodes/releases) and takes the highest numeric version matching `release-v-X.Y.Z`. For example, `release-v-1.0.010` is newer than `release-v-1.0.009`. Drafts, prereleases, bare Git tags and unrelated releases are excluded. Enter an exact published release tag to repeat a version. Record the printed commit SHA alongside results.
+
+Use `release_channel` in ComfyUI or `GITHUB_REF` in step 0 of Vision Lab and the LoRA downloader. To test an unpublished version, select `preview` explicitly. This selects the review branch. If no matching stable release exists, the default stops before downloading models or mounting Drive. The notebook never silently switches to a branch.
+
+At startup the selector resolves the tag or preview branch to one commit. The notebook compares its open copy with the selected version, ignoring cell outputs. A stale copy stops and shows the link to the matching notebook. Reopen that copy and reapply your settings. Keep existing GitHub release tags immutable. Pinning the repository identifies the notebook and shipped files. It does not freeze public model catalogs, Colab images or packages resolved by Vision Lab at runtime.
+
+### ComfyUI on a fresh runtime
+
+1. In [Colab](https://colab.research.google.com/), choose **File → Upload notebook** and select [consolidated_comfy_colab.ipynb](../notebooks/consolidated_comfy_colab.ipynb) from the chosen version. The default `check` mode tests a sample graph without starting a server or reading secrets.
+2. Pick CPU for Downscale and Pad canvas. For Kandinsky pick a CUDA GPU, turn on **Notebook access** for `HF_TOKEN` in the Secrets sidebar and select `load_kandinsky`. Never put a token in the notebook.
+3. In **Main** set `phase` to `launch`, tick `approved` and choose **Runtime → Run all**. Review the model revisions, sizes and hashes before typing `DOWNLOAD` for Kandinsky. Allow about 8.3 GB for weights plus the server and scratch space. The notebook uses Colab's Git, uv and PyTorch and installs the pinned server dependencies in the VM.
+4. Use **Open ComfyUI** in step 4 or the image tool in step 5. To try a tool, leave the input blank for the sample or upload a file in the sidebar and enter its VM path. Choose one operation, run just step 5 and type `RUN`. The server listens on loopback. Launch mode does not mount Drive.
+5. Download the results you want to keep. Clear previews before sharing a copy. To end GPU charges, choose **Runtime → Disconnect and delete runtime**. Use `execute` only with the prepared batch files and approvals described below.
+
+### How ComfyUI checks for updates
+
+ComfyUI allows changes to the form values. For a headless run, set `COMFY_NOTEBOOK_FILE` to the uploaded notebook if Colab cannot return the open document.
+
+Step 2 uses the selected commit for all 18 modules, the Spark downscaler and the dependency list. It checks every SHA-256 before importing the modules. Publishing a new version during setup cannot mix files. A release tag identifies the code selected for publication. It does not certify a successful GPU run.
+
+For an offline graph check, choose `check` and set `module_source_dir` to the matching checkout's `scripts` folder. Keep the adjacent `node_library` directory. This verifies local bytes only. Both `launch` and `execute` require online version verification even with local files.
+
+### Maintaining a release
+
+Update the repository changelog and the final Markdown changelog in each affected notebook. The ComfyUI changelog lives in the generator. The other two are part of the versioned notebooks. Run these commands to refresh the common release selector, notebook hashes and filenames before publishing a new version.
+
+```sh
+uv run --no-project --with nbformat python scripts/build_consolidated_colab.py
+uv run --no-project python scripts/notebook_version.py --notebook gradio --release
+uv run --no-project python scripts/notebook_version.py --notebook downloader --release
+```
+
+These commands prepare local files. Publishing a stable GitHub Release at a reviewed commit is a separate action. A release must contain all three notebooks, both pointer files and the matching scripts and app files.
+
+### Vision Lab and Drive
+
+Use an L4 or A100 with the default CPU offload for Vision Lab. In the Colab Secrets sidebar, grant this notebook access to **HF_TOKEN** for model downloads and **QWEN_APP_PASSWORD** for app login. The temporary Gradio link in step 9 is reachable from the internet. Keep it private, sign in as `qwen` and stop the cell before deleting the runtime.
+
 1. Check the filenames in [LATEST_NOTEBOOK.txt](../LATEST_NOTEBOOK.txt) for the LoRA downloader and [LATEST_GRADIO_NOTEBOOK.txt](../LATEST_GRADIO_NOTEBOOK.txt) for Vision Lab. Open the corresponding notebook from the same Git revision. Run step 0 before mounting Drive. Keep the version and app file checks enabled.
 2. In step 2, mount Drive and check the reported libraries. For an existing installation, [prepare the new paths](#existing-libraries) before downloading anything. Both notebooks look for the LoRA list or manifest and the app also looks for the model list or `vae/`. A marked default wins. A single matching alternative folder under `colab-data/` is supported. Several alternatives without a marked default stop the run. Put the intended markers in the default folder and retry.
-3. Keep URL lists private. Use the downloader to populate the LoRA library. Use the Gradio notebook to load the model list, check space and launch the app in step 9. Check the **Drive history on** notice before uploading. Anyone using this notebook's app writes to its owner's Drive. Limit access accordingly.
-4. For the separate character batch, use [the runtime modules](colab-runtime-modules.md) and supply the Drive folder ID of **this** `Ideogram/Results` folder. The verification guard requires a real mount, a direct run directory and an unlinked parent. Never supply a test stub for a live run.
+3. If the new library has no model list or LoRAs, Vision Lab can read an existing folder directly under My Drive. Enter the folder name alone when asked in step 2, for example `qwen-models` and then `qwen-loras`. Press Enter to skip either prompt. These selections last one session. The model folder must contain `model_urls.txt`. The LoRA folder needs `lora_manifest.json` or `lora_urls.txt` and downloaded weights to use. Logs, new downloads and outputs use the new locations. Keep URL lists private.
+4. Use the downloader to populate the LoRA library if needed. Use the Gradio notebook to load the model list, check space and launch the app in step 9. Check the **Drive history on** notice before uploading. Anyone using this notebook's app writes to its owner's Drive. Limit access accordingly.
+5. For the separate character batch, use [the runtime modules](colab-runtime-modules.md) and supply the Drive folder ID of **this** `Ideogram/Results` folder. The verification guard requires a real mount, a direct run directory and an unlinked parent. Never supply a test stub for a live run.
 
 ### Folder map
 

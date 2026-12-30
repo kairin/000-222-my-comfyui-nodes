@@ -71,7 +71,7 @@ def colab(tmp_path, monkeypatch):
         for name, value in settings.items():
             old = next(line for line in src.splitlines() if line.startswith(f"{name} = "))
             src = src.replace(old, f"{name} = {value!r}")
-        g = {"ml": ml, "os": os, "json": json, "TARGETS": ml.read_sections(LIST)[0],
+        g = {"NOTEBOOK_VERIFIED": True, "ml": ml, "os": os, "json": json, "TARGETS": ml.read_sections(LIST)[0],
                  "VARIANTS": ml.read_sections(LIST)[1], "DRIVE_MODELS_DIR": str(drive),
                  "LOCAL_MODELS_DIR": str(local), "DRIVE_COMPONENTS": ("vae",), "MAX_GB": 80, "ALLOW_BIG": False,
                  "drive_room": lambda need: (True, f"Drive: room for {need} B"), "DOWNLOAD_ONLY": download_only,

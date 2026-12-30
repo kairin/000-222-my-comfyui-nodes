@@ -18,8 +18,8 @@ POINTERS = {"gradio": "LATEST_GRADIO_NOTEBOOK.txt", "downloader": "LATEST_NOTEBO
 OPEN = "<details><summary>Details</summary>"
 CLOSE = "</details>"
 TITLE = re.compile(r'#@title (.+?) \{ display-mode: "form" \}$')
-GUARD = ("if globals().get('NOTEBOOK_VERIFIED', True) is False: raise SystemExit('STOP: step 0 found that this notebook "
-         "is not the GitHub version. Reload it from GitHub.')   # (no step 0 in the notebook = no check)")
+GUARD = ("if globals().get('NOTEBOOK_VERIFIED') is not True: raise SystemExit('STOP: step 0 found that this notebook "
+         "is not the GitHub version. Reload it from GitHub.')")
 
 
 def released(kind: str) -> dict:

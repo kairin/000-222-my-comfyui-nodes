@@ -80,7 +80,7 @@ def test_the_block_is_the_same_in_both_notebooks_and_starts_step_0():
         # the per-notebook settings sit outside the block, before it; the version check comes after it
         assert f"RUN_LOG_FILE = '/content/{LOCAL_NAME[which]}'" in before
         assert f"RUN_LOG_COPY = '/content/drive/MyDrive/{DRIVE_DIR[which]}/run-{{start}}.log'" in before
-        assert after.index(END) < after.index("GITHUB_REF = 'main'") < after.index("raise SystemExit(")
+        assert after.index(END) < after.index("GITHUB_REF = 'release-v-*'") < after.index("raise SystemExit(")
         # the very top of step 0: its #@title line, the two settings, the block; then step 0's own lines
         assert [line.split(" = ")[0] for line in before.splitlines()[1:]] == ["RUN_LOG_FILE", "RUN_LOG_COPY"]
         assert after.split(END)[1].startswith("# Run this first, before mounting Drive.")
@@ -152,7 +152,9 @@ class Colab:
 
     @property
     def step0(self):
-        return self.patch(step0(self.nb))
+        # Step 0's release check has separate browser and CLI tests. Exercise the
+        # real logging block here with a verified release and no network.
+        return self.patch(step0(self.nb).split("GITHUB_REF = 'release-v-*'")[0] + "NOTEBOOK_VERIFIED = True")
 
     @property
     def mount(self):
@@ -185,7 +187,7 @@ def ipython():
 def test_a_session_logs_every_cell_and_every_error_and_copies_to_drive(tmp_path, ipython, which):
     c = Colab(tmp_path, which)
     guard = c.mount.splitlines()[1]
-    assert guard.startswith("if globals().get('NOTEBOOK_VERIFIED', True) is False: raise SystemExit(")
+    assert guard.startswith("if globals().get('NOTEBOOK_VERIFIED') is not True: raise SystemExit(")
     r = c.kernel(
         c.step0,
         c.mount,

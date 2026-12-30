@@ -84,15 +84,26 @@ def check(path, row):
             raise ValueError("BLOCKED model SHA-256 mismatch")
 
 
-def download(row, stage):
-    from google.colab import userdata
+def read_hf_secret():
+    """Read only the requested Colab secret, without importing it into os.environ."""
+    try:
+        from google.colab import userdata
 
+        value = userdata.get("HF_TOKEN")
+    except Exception:  # noqa: BLE001 - hide Colab credential errors
+        value = None
+    if not isinstance(value, str) or not value.strip():
+        raise RuntimeError(
+            "Allow Notebook access to HF_TOKEN in Colab Secrets and retry."
+        )
+    return value.strip()
+
+
+def download(row, stage):
     executable = shutil.which("hf")
     if not executable:
         raise FileNotFoundError("hf CLI unavailable")
-    token = userdata.get("HF_TOKEN")
-    if not token:
-        raise ValueError("missing credential")
+    token = read_hf_secret()
     subprocess.run(
         [
             executable,

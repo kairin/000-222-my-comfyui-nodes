@@ -10,6 +10,7 @@ import importlib.util
 import io
 import json
 import re
+import subprocess
 import sys
 import types
 import urllib.request
@@ -87,9 +88,16 @@ class Run:
         name, _ = released(kind)
         served = {POINTERS[kind]: name.encode(), name: json.dumps(github).encode()}
 
+        tag = "release-v-1.0.001"
+        sha = "a" * 40
         def urlopen(url, timeout=None):
+            if url.startswith("https://api.github.com/"):
+                items = [{"tag_name": tag, "draft": False, "prerelease": False, "published_at": "test"}]
+                return io.BytesIO(json.dumps(items).encode())
+            assert "/" + sha + "/" in url
             return io.BytesIO(served[urllib.request.unquote(url.rsplit("/", 1)[1])])
 
+        monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: f"{sha}\trefs/tags/{tag}\n")
         message = types.ModuleType("google.colab._message")
 
         def blocking_request(kind_, timeout_sec=None):
@@ -129,6 +137,8 @@ def test_browser_copy_same_as_github_passes(kind, monkeypatch):
     nb = released(kind)[1]
     g = Run(monkeypatch, kind, browser=nb, github=nb)()
     assert g["NOTEBOOK_VERIFIED"] is True
+    assert g["GITHUB_REF"] == "a" * 40
+    assert g["RELEASE_NAME"] == "release-v-1.0.001"
 
 
 @pytest.mark.parametrize("kind", list(POINTERS))
@@ -154,9 +164,33 @@ def test_without_a_browser_the_uploaded_file_is_checked(kind, monkeypatch, tmp_p
 
 
 @pytest.mark.parametrize("kind", list(POINTERS))
-def test_without_a_browser_or_a_file_it_warns_and_carries_on(kind, monkeypatch):
+def test_without_a_browser_or_a_file_it_stops_before_drive(kind, monkeypatch):
     monkeypatch.delenv("QWEN_NOTEBOOK_FILE", raising=False)
     nb = released(kind)[1]
     run = Run(monkeypatch, kind, browser=None, github=nb)
-    assert run()["NOTEBOOK_VERIFIED"] is True
+    with pytest.raises(SystemExit, match="STOP"):
+        run()
     assert "COULD NOT CHECK THE VERSION" in run.banners[0]
+
+
+@pytest.mark.parametrize("kind", list(POINTERS))
+def test_empty_release_list_stops_before_reading_a_pointer(kind, monkeypatch):
+    nb = released(kind)[1]
+    run = Run(monkeypatch, kind, browser=nb, github=nb)
+    calls = []
+
+    def no_releases(url, timeout):
+        calls.append(url)
+        return io.BytesIO(b"[]")
+
+    monkeypatch.setattr(urllib.request, "urlopen", no_releases)
+    with pytest.raises(SystemExit, match="No published stable release"):
+        run()
+    assert len(calls) == 1 and "/releases?" in calls[0]
+
+
+@pytest.mark.parametrize("kind", list(POINTERS))
+def test_step_one_cannot_skip_release_verification(kind):
+    source = next(text(c) for c in released(kind)[1]["cells"] if text(c).startswith("#@title 1)"))
+    with pytest.raises(SystemExit, match="STOP"):
+        exec(compile(source, "step1", "exec"), {})  # noqa: S102

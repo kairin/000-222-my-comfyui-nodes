@@ -293,9 +293,7 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         if secret_getter is not None:
             token = secret_getter()
         else:
-            from google.colab import userdata  # type: ignore[import-not-found]
-
-            token = userdata.get("HF_TOKEN")
+            token = colab_models.read_hf_secret()
     except Exception:  # noqa: BLE001 - treat missing/errored secret as hold
         token = None
 

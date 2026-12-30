@@ -6,6 +6,7 @@ import ast
 import copy
 import hashlib
 import importlib.machinery
+import io
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import types
+import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
@@ -21,6 +23,7 @@ import pytest
 from PIL import Image
 
 from scripts import build_consolidated_colab as builder
+from scripts import colab_release
 from scripts import colab_stage_pipeline as csp
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -132,6 +135,7 @@ def test_deterministic_notebook_regeneration_and_validation(tmp_path):
         if cell.cell_type == "code":
             ast.parse(cell.source)
     raw_text = NOTEBOOK_PATH.read_text(encoding="utf-8")
+    assert "BUNDLED" not in raw_text and "base64" not in raw_text
     assert "qwen-loras" not in raw_text
     assert "qwen-models" not in raw_text
     assert csp.PINNED_KANDINSKY_NODE_REV in raw_text
@@ -946,7 +950,7 @@ def test_run_manifest_and_secret_redaction():
     assert "postgresql://[REDACTED]@localhost:5432/app" in redacted["nested"][1]["url"]
 
 
-def _install_fake_colab(monkeypatch: pytest.MonkeyPatch) -> None:
+def _install_fake_colab(monkeypatch: pytest.MonkeyPatch, *, opened=None, corrupt=None):
     colab_pkg = types.ModuleType("google.colab")
     colab_pkg.__path__ = []  # type: ignore[attr-defined]
     colab_pkg.__spec__ = importlib.machinery.ModuleSpec(
@@ -967,6 +971,95 @@ def _install_fake_colab(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "google", google_pkg)
     monkeypatch.setitem(sys.modules, "google.colab", colab_pkg)
     monkeypatch.setitem(sys.modules, "google.colab.drive", drive_mod)
+    colab_pkg._message = types.SimpleNamespace(
+        blocking_request=lambda *args, **kwargs: {
+            "ipynb": opened if opened is not None else json.loads(NOTEBOOK_PATH.read_text())
+        }
+    )
+    requests = []
+    ref = "abcdef01" * 5
+    prefix = f"https://raw.githubusercontent.com/{builder.MODULE_REPO}/{ref}/"
+    original = subprocess.check_output
+
+    def lookup(args, **kwargs):
+        if args[:2] != ["git", "ls-remote"]:
+            return original(args, **kwargs)
+        requests.append(args[-2])
+        return f"{ref}\t{args[-2]}\n"
+
+    def download(url, timeout):
+        if url.startswith("https://api.github.com/"):
+            release = {"tag_name": "release-v-1.0.007", "draft": False, "prerelease": False, "published_at": "test"}
+            return io.BytesIO(json.dumps([release]).encode())
+        assert url.startswith(prefix)
+        path = url.removeprefix(prefix)
+        requests.append(path)
+        return io.BytesIO(b"# damaged" if path == corrupt else (REPO_ROOT / path).read_bytes())
+
+    monkeypatch.setattr(subprocess, "check_output", lookup)
+    monkeypatch.setattr(urllib.request, "urlopen", download)
+    return requests
+
+
+@pytest.mark.parametrize("channel,ref", [
+    ("release-v-*", "refs/tags/release-v-1.0.007"),
+    ("release-v-1.0.007", "refs/tags/release-v-1.0.007"),
+    ("preview", f"refs/heads/{colab_release.PREVIEW_BRANCH}"),
+])
+def test_release_check_resolves_once_and_all_downloads_use_one_sha(monkeypatch, channel, ref):
+    nb = nbformat.read(NOTEBOOK_PATH, 4)
+    opened = copy.deepcopy(nb)
+    params = next(c for c in opened.cells if c.id == "parameters")
+    params.source = params.source.replace('phase = "check"', 'phase = "launch"')
+    params.outputs = [{"output_type": "stream", "text": "ignored"}]
+    tool = next(c for c in opened.cells if c.id == "session-tools")
+    tool.source = tool.source.replace('image_path = ""', 'image_path = "/content/sample.png"')
+    requests = _install_fake_colab(monkeypatch, opened=opened)
+    ns = _execute_notebook_cells(
+        nb, {"phase": "launch", "approved": True, "release_channel": channel},
+        stop_after="modules-verify",
+    )
+    assert requests == [
+        ref,
+        "notebooks/consolidated_comfy_colab.ipynb",
+        *(f"scripts/{name}" for name in sorted(builder.PINNED_MODULES)),
+        builder.SPARK_FILE, builder.REQUIREMENTS_FILE,
+    ]
+    assert ns["VERIFIED_SESSION"] == ("launch", channel)
+    assert ns["SPARK_SOURCE"] == (REPO_ROOT / builder.SPARK_FILE).read_text()
+    assert ns["REQUIREMENTS"] == (REPO_ROOT / builder.REQUIREMENTS_FILE).read_text()
+
+
+@pytest.mark.parametrize("edited", ["modules-verify", "parameters", "session-tools"])
+def test_stale_or_edited_notebook_stops_before_runtime_and_blocks_manual_launch(monkeypatch, edited):
+    nb = nbformat.read(NOTEBOOK_PATH, 4)
+    opened = copy.deepcopy(nb)
+    next(c for c in opened.cells if c.id == edited).source += "\nprint('unexpected')"
+    requests = _install_fake_colab(monkeypatch, opened=opened)
+    ns = {"VERIFIED_SESSION": ("launch", "release-v-*")}
+    with pytest.raises(SystemExit, match="differs from release-v-1.0.007.*colab.research.google.com"):
+        _execute_notebook_cells(nb, {"phase": "launch", "approved": True}, initial_ns=ns)
+    assert len(requests) == 2
+    assert ns["VERIFIED_SESSION"] is None
+    with pytest.raises(SystemExit, match="verify the notebook"):
+        _execute_notebook_cells(nb, {}, start_after="offline-plan-smoke", initial_ns=ns)
+
+
+@pytest.mark.parametrize("path", ["scripts/launch.py", builder.SPARK_FILE, builder.REQUIREMENTS_FILE])
+def test_damaged_download_never_reaches_import(monkeypatch, path):
+    _install_fake_colab(monkeypatch, corrupt=path)
+    ns = {}
+    with pytest.raises(SystemExit, match="SHA-256 mismatch"):
+        _execute_notebook_cells(nbformat.read(NOTEBOOK_PATH, 4), {}, initial_ns=ns)
+    assert ns["VERIFIED_SESSION"] is None and "LOADED_MODULES" not in ns
+
+
+def test_release_lookup_failure_stops_without_switching_branches(monkeypatch):
+    requests = _install_fake_colab(monkeypatch)
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: "main")
+    with pytest.raises(SystemExit, match="STOP"):
+        _execute_notebook_cells(nbformat.read(NOTEBOOK_PATH, 4), {})
+    assert not requests
 
 
 def _setup_execute_fixture(tmp_path: Path, run_name: str = "run-exec"):

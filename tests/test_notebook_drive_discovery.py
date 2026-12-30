@@ -98,7 +98,7 @@ def test_gradio_step3_skips_safetensors_in_dot_folders(tmp_path):
     (lora_dir / ".cache" / "cached.safetensors").write_bytes(b"x")
     (lora_dir / ".hidden.safetensors").write_bytes(b"x")
     step3 = text(next(c for c in GRADIO["cells"] if c["cell_type"] == "code" and text(c).startswith("#@title 3)")))
-    g = {"LORA_DIR": str(lora_dir)}
+    g = {"NOTEBOOK_VERIFIED": True, "LORA_DIR": str(lora_dir)}
     exec(compile(step3, "step 3", "exec"), g)  # noqa: S102
     assert g["files"] == [str(lora_dir / "repo" / "ok.safetensors")]
 
@@ -146,3 +146,48 @@ def test_duplicate_markers_and_symlink_escape_stop_before_writing(tmp_path, whic
     (root / "models").symlink_to(tmp_path)
     with pytest.raises(SystemExit, match="real Drive folders"):
         g["discover_drive_dir"]("models", ("model_urls.txt",))
+
+
+def _read_existing_folder(tmp_path, monkeypatch, answer):
+    step = next(text(c) for c in GRADIO["cells"] if text(c).startswith("#@title 2)"))
+    code = step[step.index("def existing_input_folder"):step.index("READ_MODEL_DIR =")]
+    monkeypatch.delenv("QWEN_NOTEBOOK_FILE", raising=False)
+    scope = {"os": os, "COMFYUI_ROOT": str(tmp_path / "ComfyUI"), "input": lambda _: answer}
+    exec(compile(code, "step2", "exec"), scope)  # noqa: S102
+    return scope["existing_input_folder"]
+
+
+def test_vision_lab_can_read_existing_inputs_without_moving_them(tmp_path, monkeypatch):
+    old = tmp_path / "My library"
+    old.mkdir()
+    markers = ("model_urls.txt", "lora_urls.txt")
+    for filename in markers:
+        (old / filename).write_text("# test")
+    default = tmp_path / "ComfyUI" / "colab-data" / "models"
+    default.mkdir(parents=True)
+    select = _read_existing_folder(tmp_path, monkeypatch, old.name)
+    assert select(str(default), "model list", markers[:1]) == str(old)
+    assert select(str(default), "LoRA", markers[1:]) == str(old)
+    assert not list(default.iterdir())
+    assert all((old / f).read_text() == "# test" for f in markers)
+    (default / markers[0]).write_text("# preferred")
+    assert select(str(default), "model list", markers[:1]) is None
+
+
+def test_vision_lab_noninteractive_session_keeps_new_folders(tmp_path, monkeypatch):
+    def no_stdin(prompt):
+        raise EOFError
+
+    select = _read_existing_folder(tmp_path, monkeypatch, "")
+    select.__globals__["input"] = no_stdin
+    assert select(str(tmp_path / "models"), "model list", ("model_urls.txt",)) is None
+
+
+@pytest.mark.parametrize("name", ["../other", "missing", "sub/folder", "linked", "bad:glob", "broken"])
+def test_vision_lab_blocks_unsafe_or_missing_input(tmp_path, monkeypatch, name):
+    (tmp_path / "linked").symlink_to(tmp_path)
+    (tmp_path / "broken").mkdir()
+    (tmp_path / "broken/model_urls.txt").symlink_to(tmp_path / "another")
+    select = _read_existing_folder(tmp_path, monkeypatch, name)
+    with pytest.raises(SystemExit, match="STOP"):
+        select(str(tmp_path / "new"), "model list", ("model_urls.txt",))

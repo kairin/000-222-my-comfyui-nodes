@@ -150,7 +150,7 @@ Then `ssh -N qwen-colab`. Warning: with `-s NAME`, `colab ssh --proxy-mode` MAKE
 | `--session NAME` | The runtime name. Default: automatic (see above). |
 | `--gpu A100` | The GPU type: T4, L4, G4, H100 or A100. |
 | `--no-high-mem` | Do not ask for the high-RAM machine shape. |
-| `--ref main` | The GitHub branch, tag or commit of the notebook and the app files. |
+| `--ref 'release-v-*'` | Follow the highest numbered stable release. Use a published `release-v-X.Y.Z` tag to repeat a version, or `--ref preview` for the review branch. The launcher resolves the commit before creating a runtime. |
 | `--notebook FILE` | Run this local notebook. It must have the released version. |
 | `--local-port PORT` | The port on your computer. Default: 7860, or a free port. |
 | `--identity KEY` | The SSH key. |

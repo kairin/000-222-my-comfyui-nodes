@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Colab releases
+
+- All three notebooks follow the highest numbered stable release matching `release-v-*`. Select a specific published tag for repeat runs or use `preview` to test the review branch.
+- Resolve one commit per session. Stop on a missing release, a stale notebook or failed verification. The SSH launcher resolves the version before allocating a GPU.
+- Add a final changelog to ComfyUI, Vision Lab and the LoRA downloader.
+- Replace embedded ComfyUI runtime files with readable downloads and SHA-256 checks for all 18 modules, the Spark downscaler and the dependency list.
+- Add an uploadable ComfyUI notebook with a fresh runtime option, a private server and image tools. Kandinsky uses `HF_TOKEN` from Colab Secrets and verifies both model files.
+- Check the selected batch stages against their own required nodes and loaders. Support classic and current ComfyUI model selectors.
+- Refresh Vision Lab's app hashes and check them in tests. Allow read-only selection of existing model and LoRA folders during Drive setup.
+
 ## 2026-12-31 Consolidated Colab stage pipeline, DBOS workflows, and offline fixes
 
 - Add `scripts/colab_stage_pipeline.py`, `scripts/build_consolidated_colab.py`, and `notebooks/consolidated_comfy_colab.ipynb` with stage order, approval invalidation, ROI transforms, Kandinsky checks, and GNM guards.

@@ -70,7 +70,7 @@ SSH_HOST = "root@colab-runtime"  # user root, any host name: the ProxyCommand de
 DEFAULT_KEYS = ("id_ed25519.pub", "id_ecdsa.pub")  # the keys `colab ssh` sends by default (it refuses RSA keys)
 STEP7, STEP9 = "#@title 7)", "#@title 9)"
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
-REF_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
+REF_RE = re.compile(r"preview|release-v-(?:\*|[0-9]+\.[0-9]+\.[0-9]+)")
 NOTEBOOK_RE = re.compile(r"qwen-image-gradio_[A-Za-z0-9._-]+\.ipynb")
 # `colab sessions` (colab CLI 0.8.1, commands/session.py _format_session_line):
 #   [name] endpoint | Hardware: X | Shape: Y | Variant: Z[ | Status: W]     name "?" = no local record (not controllable)
@@ -180,15 +180,20 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
-def notebook_version(nb: dict) -> str:
-    """The notebook's version, from scripts/notebook_version.py (the same hash as step 0 and the version cell)."""
-    path = repo_root() / "scripts" / "notebook_version.py"
+def repo_script(name):
+    """Load a checked-in helper under the launcher's isolated Python interpreter."""
+    path = repo_root() / "scripts" / f"{name}.py"
     if not path.is_file():
         raise PreflightError(f"{path} is missing: run the launcher from a checkout of the repository")
-    spec = importlib.util.spec_from_file_location("notebook_version", path)
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.notebook_version(nb)
+    return module
+
+
+def notebook_version(nb: dict) -> str:
+    """Use the same hash as step 0 and the version cell."""
+    return repo_script("notebook_version").notebook_version(nb)
 
 
 def step_label(source: str) -> tuple[str, str]:
@@ -203,10 +208,10 @@ def step_label(source: str) -> tuple[str, str]:
 def set_github_ref(src: str, ref: str, label: str) -> str:
     """Step 0's GITHUB_REF line (ignored by the version hash) names the GitHub ref that step 0 and step 5 use."""
     lines = src.split("\n")
-    hits = [i for i, line in enumerate(lines) if line.startswith("GITHUB_REF = 'main'")]
+    hits = [i for i, line in enumerate(lines) if line.startswith("GITHUB_REF = 'release-v-*'")]
     if len(hits) != 1:
-        raise PreflightError(f"cannot set GITHUB_REF to {ref!r} in {label}: {len(hits)} \"GITHUB_REF = 'main'\" lines")
-    lines[hits[0]] = lines[hits[0]].replace("'main'", repr(ref), 1)
+        raise PreflightError(f"cannot pin GITHUB_REF in {label}: {len(hits)} release settings")
+    lines[hits[0]] = "GITHUB_REF = " + repr(ref)
     return "\n".join(lines)
 
 
@@ -220,7 +225,7 @@ def make_plan(nb: dict, cells_dir: Path, ref: str, drive_space_check: str) -> Pl
             continue
         src = cell_source(c)
         num, label = step_label(src)
-        if ref != "main" and any(line.startswith("GITHUB_REF =") for line in src.split("\n")):
+        if ref != "release-v-*" and any(line.startswith("GITHUB_REF =") for line in src.split("\n")):
             src = set_github_ref(src, ref, label)
         cell = Cell(f"step {label}", cells_dir / f"{len(cells) + 2:02d}-step-{num or 'x'}.py", src,
                     STEP_HINTS.get(num, ""), num)
@@ -630,7 +635,13 @@ class Launcher:
             if not NOTEBOOK_RE.fullmatch(name):
                 raise PreflightError(f"{POINTER} in {folder} names an unexpected file: {name[:80]!r}")
             return name, (folder / name).read_bytes()
-        base = f"https://raw.githubusercontent.com/{GITHUB_REPO}/{self.args.ref}/"
+        try:
+            selected, commit = repo_script("colab_release").resolve_release(GITHUB_REPO, self.args.ref)
+        except (OSError, TypeError, ValueError, subprocess.SubprocessError) as error:
+            raise PreflightError(f"Cannot verify the selected GitHub release: {error}") from None
+        self.say(f"Using {selected} at {commit}")
+        self.args.ref = commit  # Passed unchanged to step 0 and to the app downloader.
+        base = f"https://raw.githubusercontent.com/{GITHUB_REPO}/{commit}/"
         self.say(f"Downloading {base}{POINTER} and the notebook it names")
         try:
             name = urllib.request.urlopen(base + POINTER, timeout=30).read().decode().strip()
@@ -1151,8 +1162,10 @@ def dry_run(args: argparse.Namespace) -> int:
     la.name = args.session or default_session_name()
     add(la.colab("version"), "prints the colab CLI version")
     add([la.ssh_bin, "-V"], "prints the ssh version")
+    if not args.release_source:
+        add(f"(resolve) {args.ref} to one verified commit before creating the runtime")
     base = (str(Path(args.release_source)) + "/" if args.release_source
-            else f"https://raw.githubusercontent.com/{GITHUB_REPO}/{args.ref}/")
+            else f"https://raw.githubusercontent.com/{GITHUB_REPO}/<commit>/")
     add(f"(download) {base}{POINTER} and the notebook it names",
         "the notebook to run must have the same version; it is saved in " + str(la.run_dir))
     nb, source, name = None, "", "<the released file name>"
@@ -1218,8 +1231,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     p.add_argument("--gpu", default="A100", type=str.upper, choices=GPUS, help="GPU type (default: A100)")
     p.add_argument("--no-high-mem", dest="high_mem", action="store_false",
                    help="do not ask for the high-RAM machine shape (default: ask for it)")
-    p.add_argument("--ref", default="main",
-                   help="GitHub branch, tag or commit of the released notebook and the app files (default: main)")
+    p.add_argument("--ref", default="release-v-*",
+                   help="Newest stable release (default), exact release-v-X.Y.Z tag or preview")
     p.add_argument("--notebook", help="run this local notebook file; it must have the released notebook's version")
     p.add_argument("--local-port", type=int,
                    help=f"port on this computer (default: {DEFAULT_LOCAL_PORT}, or a free port if it is in use)")
@@ -1245,7 +1258,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     if args.session is not None and not NAME_RE.fullmatch(args.session):
         p.error("--session: use letters, digits, '.', '_' and '-' only (at most 63)")
     if not REF_RE.fullmatch(args.ref):
-        p.error("--ref: use letters, digits, '.', '_', '/' and '-' only")
+        p.error("--ref must be release-v-*, a published release-v-X.Y.Z tag or preview")
     if args.local_port is not None and not 1 <= args.local_port <= 65535:
         p.error("--local-port must be 1-65535")
     if args.max_hours < 0 or args.idle_timeout <= 0 or args.ready_timeout <= 0:

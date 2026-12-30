@@ -94,11 +94,15 @@ Future Dynamo adoption (`R11` in the [distributed encoding spec](specs/010-distr
 
 ## Colab workflow
 
-The [Kandinsky Colab integration plan](docs/kandinsky-colab-integration.md) records the consolidated notebook design, the r5090 smoke test, and the Google Drive migration sequence.
-Use `notebooks/consolidated_comfy_colab.ipynb` as the single Colab entry point.
-Regenerate the notebook with `scripts/build_consolidated_colab.py`.
+Use the [published releases](https://github.com/kairin/000-222-my-comfyui-nodes/releases) for normal sessions. The default `release-v-*` selects the highest numbered stable release. Enter an exact published tag to repeat a run. All notebook code and supporting files come from the same commit. [Setup and release checks](docs/colab.md#setup) explains how to select a version.
 
-Start with [Colab setup and Drive storage](docs/colab.md). The notebooks write under `MyDrive/ComfyUI/`. Vision Lab saves uploads and image-stage history to `Photos/`. Read [existing library migration](docs/colab.md#existing-libraries) before switching an older installation.
+**Preview** · Open [ComfyUI](https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/20261231-054037-colab-pinned-bootstrap/notebooks/consolidated_comfy_colab.ipynb) on the review branch and choose `preview` in `release_channel`. For Vision Lab and the LoRA downloader, open the notebooks named in [the Gradio pointer](LATEST_GRADIO_NOTEBOOK.txt) and [the downloader pointer](LATEST_NOTEBOOK.txt) on this branch, then set `GITHUB_REF` to `preview` in step 0.
+
+**ComfyUI** · In **Main**, set `phase` to `launch`, tick `approved` and choose **Runtime → Run all**. Downscale and Pad canvas work on CPU. For [Kandinsky Super Resolution](docs/kandinsky-colab-integration.md), choose a GPU first, grant access to the Colab secret `HF_TOKEN` and tick `load_kandinsky`. Save results before disconnecting.
+
+The default `check` mode verifies the selected version and tests a sample graph. For an offline check set `module_source_dir` to the matching checkout’s `scripts` directory. The separate `execute` mode still requires a prepared Drive batch. To regenerate the notebook after a script change, run `uv run --no-project --with nbformat python scripts/build_consolidated_colab.py`.
+
+For Vision Lab and Qwen, see [Colab setup and Drive storage](docs/colab.md). Vision Lab uses `HF_TOKEN` and `QWEN_APP_PASSWORD` from Colab Secrets and saves uploads and image-stage history to `MyDrive/ComfyUI/Photos/`. Read [existing library migration](docs/colab.md#existing-libraries) before switching an older installation.
 
 - [Known failures, current limitations and checks](docs/colab.md#known-failures)
 - [Runtime modules and character batch](docs/colab-runtime-modules.md)

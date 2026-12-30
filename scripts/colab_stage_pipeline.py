@@ -749,6 +749,13 @@ def _extract_node_choices(
             spec = section[field_name]
             if isinstance(spec, (list, tuple)) and spec:
                 first = spec[0]
+                # V3 io.Combo.Input publishes options in the widget metadata.
+                if first == "COMBO":
+                    if len(spec) < 2 or not isinstance(spec[1], dict):
+                        return None
+                    first = spec[1].get("options")
+                    if not isinstance(first, (list, tuple)):
+                        return None
                 if isinstance(first, (list, tuple)):
                     return [item for item in first if isinstance(item, str)]
                 if all(isinstance(item, str) for item in spec):
