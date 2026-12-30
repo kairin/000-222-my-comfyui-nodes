@@ -326,3 +326,51 @@ class TestBatch(unittest.TestCase):
         (job["assets"] / "a.png").write_bytes(square(2))
         with self.assertRaises(ValueError):
             batch.variations(job, self.run_dir)
+
+    def test_queue_discovers_krea_edit_save_image_node_29(self):
+        import krea_edit
+
+        graph = krea_edit.build_graph(seed=11)
+        self.assertEqual(graph["72"]["class_type"], "LoadImage")
+        self.assertEqual(graph["29"]["class_type"], "SaveImage")
+
+        output = self.job["comfy"] / "output"
+        output.mkdir()
+        expected = square(5)
+        (output / "krea-edit.png").write_bytes(expected)
+
+        def fake_response(request, timeout):
+            endpoint = request.full_url.split("8188/")[1]
+            if endpoint == "prompt":
+                return io.BytesIO(json.dumps({"prompt_id": "pkrea"}).encode())
+            self.assertEqual(endpoint, "history/pkrea")
+            entry = {
+                "status": {"status_str": "success"},
+                "outputs": {
+                    "29": {
+                        "images": [
+                            {
+                                "type": "output",
+                                "subfolder": "",
+                                "filename": "krea-edit.png",
+                            }
+                        ]
+                    }
+                },
+            }
+            return io.BytesIO(json.dumps({"pkrea": entry}).encode())
+
+        with patch.object(batch.urllib.request, "urlopen", side_effect=fake_response):
+            self.assertEqual(batch.queue(graph, output), [expected])
+            self.assertEqual(
+                batch.queue(
+                    {"72": {"class_type": "LoadImage"}}, output, output_node="29"
+                ),
+                [expected],
+            )
+            with self.assertRaisesRegex(
+                ValueError, "graph has no SaveImage output node"
+            ):
+                batch.queue({"72": {"class_type": "LoadImage"}}, output)
+            with self.assertRaises(KeyError):
+                batch.queue(graph, output, output_node="99")

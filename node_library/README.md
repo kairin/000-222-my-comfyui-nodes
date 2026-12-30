@@ -1,14 +1,14 @@
 # ComfyUI node library
 
 The inventory records a live ComfyUI 0.48.2 installation on 2026-12-13.
-It covers 112 registered node types and 35 packages, including four helpers
+It covers 117 registered node types and 35 packages, including four helpers
 that register UI or server behavior without adding a node. The counts in
 [inventory.json](inventory.json) are saved graphs using each type, including
 nested subgraphs, across 103 workflows, including library examples. A zero means no saved graph referenced
 that type. Registration and usage do not establish authorship. The collection
 includes local adapters and customized upstream software.
 
-The [llama.cpp Ideogram 4.6 encoder](../docs/ideogram-llama.md) is a new addition outside this inventory. It requires a patched server.
+The [llama.cpp Ideogram 4.6 encoder](../docs/ideogram-llama.md) is newer than the inventory snapshot and has count 0. It requires a patched server.
 
 ## Choose Spark prompt models
 
@@ -85,7 +85,7 @@ The restore tool copies files only. It does not activate services.
 
 | Package | Registered IDs and workflow counts |
 |---|---|
-| [llama_cpp_chat](language/llama_cpp_chat) | `LlamaCppBenchmarkControl` (8), `LlamaCppBenchmarkReport` (8), `LlamaCppChat` (23), `LlamaCppImageNames` (8), `LlamaCppKreaRowPrompt` (8), `LlamaCppModelTiming` (8), `LlamaCppSaveImage` (1), `LlamaCppSelectPrompt` (0) |
+| [llama_cpp_chat](language/llama_cpp_chat) | `LlamaCppBenchmarkControl` (8), `LlamaCppBenchmarkReport` (8), `LlamaCppChat` (23), `LlamaCppIdeogramEncode` (0), `LlamaCppImageNames` (8), `LlamaCppKreaRowPrompt` (8), `LlamaCppModelTiming` (8), `LlamaCppSaveImage` (1), `LlamaCppSelectPrompt` (0), `SparkPromptModels` (0) |
 | [llama_cpp_image_prompt_action](language/llama_cpp_image_prompt_action) | `LlamaCppImagePromptAction` (3) |
 | [llama_prompt_presets](language/llama_prompt_presets) | `LlamaPromptPresets` (3) |
 | [spark_inkling_gguf](language/spark_inkling_gguf) | `SparkInklingPrompt` (0), `SparkLlamaModel` (3), `SparkLlamaRewrite` (3), `SparkLlamaServer` (3), `SparkLlamaStatus` (3) |
@@ -136,7 +136,7 @@ The restore tool copies files only. It does not activate services.
 | Package | Registered IDs and workflow counts |
 |---|---|
 | [spark_civitai_export](../custom_nodes/spark_civitai_export) | `SparkCivitaiExport` (82) |
-| [spark_image_output](metadata/spark_image_output/README.md) | `CivitaiTwoPassSave` (1), `CivitaiWorkflowSave` (1) |
+| [spark_image_output](metadata/spark_image_output/README.md) | `CivitaiTwoPassSave` (1), `CivitaiWorkflowSave` (1), `SparkInspectImage` (0), `SparkPrepareImage` (0), `SparkSavePreparedImage` (0) |
 | [comfy_krea_civitai_save](metadata/comfy_krea_civitai_save.py) | `KreaCivitaiSaveImage` (1) |
 | [spark_contextual_lora](metadata/spark_contextual_lora) | `SparkSelectLoraTriggers` (4) |
 | [spark_lora_metadata](metadata/spark_lora_metadata) | `SparkLoraMetadataTags` (11) |

@@ -143,3 +143,31 @@ Commit as `Mister K <678459+kairin@users.noreply.github.com>`. This is the
 public GitHub name and the GitHub noreply email. Do not commit with another
 name or with a personal email address. Check with `git config user.name` and
 `git config user.email` before you commit.
+
+## DBOS Workflows
+
+This repository uses self-hosted DBOS on local PostgreSQL or SQLite.
+Do not connect to DBOS Cloud, DBOS Conductor, or hosted `dbos-mcp`.
+Use the `dbos-python` skill when you add or change workflows.
+
+- **Database URL env var**: `DBOS_SYSTEM_DATABASE_URL` (loaded from `~/.config/000-222-my-comfyui-nodes/db.env`, mode `0600`, outside Git, with fallback to `fleetd.db.load_db_url`).
+- **Test database env var**: `FLEETD_TEST_DATABASE_URL` (or an isolated SQLite file for unit tests).
+- **Local inspection**: `DBOSClient` or `python -m fleetd.cli workflows` (`list`, `summary`, `show`).
+- **Architecture authority**: `SF-ADR-019` and `000-0-workspace/durable/specs.html` (Revision 4).
+
+### Required Entry Points
+
+Run and extend these operator tasks through the listed DBOS workflows. Do not bypass them with ad-hoc scripts.
+
+| Task | Workflow | Module |
+| --- | --- | --- |
+| Colab staged run and Drive inventory check | `colab_stage_operator_workflow` | `scripts/dbos_workflows.py` |
+| Google Drive tree inventory and copy check | `drive_migration_workflow` | `scripts/dbos_workflows.py` |
+| Authorized live ComfyUI window run | `live_comfy_window_workflow` | `scripts/dbos_workflows.py` |
+| Spark GPU benchmark and Dynamo gate | `spark_gpu_benchmark_workflow` | `scripts/dbos_workflows.py` |
+
+### When to Add a Workflow
+
+Add `@DBOS.workflow()` only for multi-step operator tasks that need crash recovery, bounded retries, approval waits, or durable state.
+Put side effects inside `@DBOS.step()`, and declare decorators on module-level functions.
+Keep ComfyUI custom nodes, graph builders, pure calculations, read-only queries, and remote Colab VM modules as plain Python functions.

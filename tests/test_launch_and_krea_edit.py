@@ -610,7 +610,8 @@ def test_reused_job_with_no_new_files_resumes_cleanly(tmp_path):
         if not shared.exists():
             shared.write_bytes(b"same-pixels")
             (remote_dir / "shared-result.png").write_bytes(b"same-pixels")
-        return "complete"
+            return "complete"
+        return {"status": "complete", "verified_reuse": ["shared-result.png"]}
 
     assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK
     assert batch_stage.run(c, runner=runner) == batch_stage.EXIT_OK

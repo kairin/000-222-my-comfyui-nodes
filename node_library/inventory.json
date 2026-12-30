@@ -26,11 +26,13 @@
       "LlamaCppBenchmarkControl": 8,
       "LlamaCppBenchmarkReport": 8,
       "LlamaCppChat": 23,
+      "LlamaCppIdeogramEncode": 0,
       "LlamaCppImageNames": 8,
       "LlamaCppKreaRowPrompt": 8,
       "LlamaCppModelTiming": 8,
       "LlamaCppSaveImage": 1,
-      "LlamaCppSelectPrompt": 0
+      "LlamaCppSelectPrompt": 0,
+      "SparkPromptModels": 0
     }
   },
   "llama_cpp_image_prompt_action": {
@@ -325,7 +327,10 @@
     ],
     "nodes": {
       "CivitaiTwoPassSave": 1,
-      "CivitaiWorkflowSave": 1
+      "CivitaiWorkflowSave": 1,
+      "SparkInspectImage": 0,
+      "SparkPrepareImage": 0,
+      "SparkSavePreparedImage": 0
     }
   },
   "comfy_krea_civitai_save": {

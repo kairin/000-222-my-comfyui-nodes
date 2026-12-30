@@ -37,7 +37,27 @@ def detect(source, prefix):
     }
 
 
-def queue(graph, output, *, on_accepted=None):
+def queue(graph, output, *, on_accepted=None, output_node=None):
+    if output_node is not None:
+        target_nodes = (str(output_node),)
+    elif (
+        isinstance(graph, dict)
+        and "72" in graph
+        and isinstance(graph["72"], dict)
+        and graph["72"].get("class_type") == "SaveImage"
+    ):
+        target_nodes = ("72",)
+    elif isinstance(graph, dict):
+        target_nodes = tuple(
+            str(nid)
+            for nid, spec in graph.items()
+            if isinstance(spec, dict) and spec.get("class_type") == "SaveImage"
+        )
+    else:
+        target_nodes = ()
+    if not target_nodes:
+        raise ValueError("graph has no SaveImage output node")
+
     def call(endpoint, data=None):
         request = urllib.request.Request(
             "http://127.0.0.1:8188/" + endpoint,
@@ -59,14 +79,25 @@ def queue(graph, output, *, on_accepted=None):
             entry = history[pid]
             if entry["status"]["status_str"] != "success":
                 raise RuntimeError("ComfyUI job failed")
+            outputs = entry.get("outputs")
+            if not isinstance(outputs, dict):
+                raise ValueError("missing outputs in history entry")
             files = []
-            for item in entry["outputs"]["72"]["images"]:
-                path = (output / item["subfolder"] / item["filename"]).resolve()
-                if item["type"] != "output" or not path.is_relative_to(
-                    output.resolve()
-                ):
-                    raise ValueError("unexpected output")
-                files.append(path.read_bytes())
+            output_root = output.resolve()
+            for nid in target_nodes:
+                if nid not in outputs:
+                    raise KeyError(f"missing output for node {nid}")
+                node_output = outputs[nid]
+                images = (
+                    node_output.get("images") if isinstance(node_output, dict) else None
+                )
+                if not isinstance(images, list) or not images:
+                    raise ValueError(f"output node {nid} produced no images")
+                for item in images:
+                    path = (output / item["subfolder"] / item["filename"]).resolve()
+                    if item["type"] != "output" or not path.is_relative_to(output_root):
+                        raise ValueError("unexpected output")
+                    files.append(path.read_bytes())
             return files
         time.sleep(1)
     raise TimeoutError("check queue before retry")

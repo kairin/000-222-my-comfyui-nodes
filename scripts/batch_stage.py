@@ -407,6 +407,37 @@ def _verify_persistence(
     )
 
 
+def _resolve_verified_reuse(
+    run_dir: Path, outcome: Any, output_manifest: dict[str, str]
+) -> list[str]:
+    if not isinstance(outcome, dict):
+        return []
+    reused = outcome.get("verified_reuse")
+    if not isinstance(reused, (list, tuple, set)) or not reused:
+        return []
+    run_root = run_dir.resolve()
+    verified: set[str] = set()
+    for rel in reused:
+        if not isinstance(rel, str) or not rel:
+            raise StageError("Invalid verified_reuse path")
+        rel_path = Path(rel)
+        if rel_path.is_absolute() or ".." in rel_path.parts:
+            raise StageError(f"Unsafe verified_reuse path: {rel}")
+        if rel not in output_manifest:
+            raise StageError(f"Reused output not in manifest: {rel}")
+        target = run_dir / rel
+        if (
+            target.is_symlink()
+            or not target.is_file()
+            or not target.resolve().is_relative_to(run_root)
+        ):
+            raise StageError(f"Reused output missing or non-regular: {rel}")
+        if _sha256_file(target) != output_manifest[rel]:
+            raise StageError(f"Reused output SHA-256 mismatch: {rel}")
+        verified.add(rel)
+    return sorted(verified)
+
+
 def _is_complete_outcome(outcome: Any) -> bool:
     if outcome is True or outcome == "complete":
         return True
@@ -588,6 +619,19 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         _write_json_atomic(ledger_path, ledger)
 
         try:
+            before_rels = {rel for rel in _list_files(run_dir) if _is_job_artifact(rel)}
+            before_files = _hash_rel_files(run_dir, before_rels) if before_rels else {}
+        except StageError:
+            ledger_jobs[job_key] = {
+                "state": "held",
+                "variant": active_variant,
+                "review_status": "held",
+                "reason": "output_manifest_failed",
+            }
+            _write_json_atomic(ledger_path, ledger)
+            continue
+
+        try:
             outcome = active_runner(payload, run_dir, active_variant, job_key)
         except Exception:  # noqa: BLE001 — any runner failure must hold the job
             ledger_jobs[job_key] = {
@@ -602,13 +646,28 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
         if _is_complete_outcome(outcome):
             try:
                 all_now = {rel for rel in _list_files(run_dir) if _is_job_artifact(rel)}
-                untracked = all_now - set(output_manifest)
-                if untracked:
-                    output_manifest.update(_hash_rel_files(run_dir, untracked))
+                for rel, prior_sha in before_files.items():
+                    if rel in output_manifest:
+                        prior_path = run_dir / rel
+                        if (
+                            prior_path.is_symlink()
+                            or not prior_path.is_file()
+                            or _sha256_file(prior_path) != prior_sha
+                        ):
+                            raise StageError(
+                                f"Tracked output modified during job: {rel}"
+                            )
+                created_now = all_now - set(before_files)
+                if created_now & set(output_manifest):
+                    raise StageError("Job output collides with output manifest")
+                if created_now:
+                    output_manifest.update(_hash_rel_files(run_dir, created_now))
                     _write_json_atomic(manifest_path, output_manifest)
-                job_files = sorted(
-                    rel for rel in (untracked or all_now) if rel in output_manifest
-                )
+                    job_files = sorted(created_now)
+                else:
+                    job_files = _resolve_verified_reuse(
+                        run_dir, outcome, output_manifest
+                    )
                 if not job_files:
                     raise StageError(
                         "Job reported complete without producing output files"

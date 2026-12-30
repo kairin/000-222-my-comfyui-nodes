@@ -19,7 +19,8 @@ def add_upscale(
         len(image) != 2
         or not isinstance(image[0], str)
         or image[0] not in prompt
-        or type(image[1]) is not int
+        or not isinstance(image[1], int)
+        or isinstance(image[1], bool)
         or image[1] < 0
     ):
         raise ValueError("image must link to an existing node output")
@@ -27,9 +28,13 @@ def add_upscale(
         not isinstance(name, str) or not name.strip() for name in (model_name, vae_name)
     ):
         raise ValueError("model_name and vae_name must be non-empty runtime aliases")
-    if type(scale) is not int or scale not in (1, 2, 4):
+    if not isinstance(scale, int) or isinstance(scale, bool) or scale not in (1, 2, 4):
         raise ValueError("scale must be 1, 2, or 4")
-    if type(creativity) is not int or not 0 <= creativity <= 8:
+    if (
+        not isinstance(creativity, int)
+        or isinstance(creativity, bool)
+        or not 0 <= creativity <= 8
+    ):
         raise ValueError("creativity must be an integer from 0 to 8")
 
     first = max(

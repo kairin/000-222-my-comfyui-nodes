@@ -19,6 +19,10 @@ export const catalog = {
     "language",
     "llama_cpp_chat"
   ],
+  "LlamaCppIdeogramEncode": [
+    "language",
+    "llama_cpp_chat"
+  ],
   "LlamaCppImageNames": [
     "language",
     "llama_cpp_chat"
@@ -36,6 +40,10 @@ export const catalog = {
     "llama_cpp_chat"
   ],
   "LlamaCppSelectPrompt": [
+    "language",
+    "llama_cpp_chat"
+  ],
+  "SparkPromptModels": [
     "language",
     "llama_cpp_chat"
   ],
@@ -424,6 +432,18 @@ export const catalog = {
     "spark_image_output"
   ],
   "CivitaiWorkflowSave": [
+    "metadata",
+    "spark_image_output"
+  ],
+  "SparkInspectImage": [
+    "metadata",
+    "spark_image_output"
+  ],
+  "SparkPrepareImage": [
+    "metadata",
+    "spark_image_output"
+  ],
+  "SparkSavePreparedImage": [
     "metadata",
     "spark_image_output"
   ],

@@ -56,10 +56,13 @@ class KreaLocalPrompt:
         if model_override is not None:
             model = model_override
         chat = registered_nodes.get("LlamaCppChat")
-        if chat is not None and hasattr(chat, "validate_model"):
-            chat.validate_model(model, vision_required=image is not None)
-        elif model != DEFAULT_MODEL:
-            raise ValueError("Install the matching LlamaCppChat package to select another Spark model.")
+        validator = getattr(chat, "validate_model", None)
+        if callable(validator):
+            validator(model, vision_required=image is not None)
+        elif image is not None or model != DEFAULT_MODEL:
+            raise ValueError(
+                "Install the matching LlamaCppChat package with callable validate_model to verify vision or alternate Spark models."
+            )
         content = [{"type": "text", "text": prompt}]
         if image is not None:
             if len(image) != 1:

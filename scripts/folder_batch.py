@@ -180,7 +180,9 @@ def plan(c, targets, references, jewellery=False, mode="training", seed=3510):
                     (
                         box
                         for box in rec["boxes"]
-                        if type(selected) is int and box["id"] == selected
+                        if isinstance(selected, int)
+                        and not isinstance(selected, bool)
+                        and box["id"] == selected
                     ),
                     None,
                 )
