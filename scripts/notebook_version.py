@@ -20,6 +20,7 @@ that line from the files before it computes the version, so the version covers t
   uv run python scripts/notebook_version.py --notebook gradio --release
 """
 
+import copy
 import datetime
 import glob
 import hashlib
@@ -49,6 +50,23 @@ NOTEBOOKS = {
     },  # every file git tracks there (a new tool ships once git-added)
 }
 APP_HASH_LINE = "APP_SHA256 ="
+
+
+def vision_lab_launcher(notebook):
+    """Generate the direct Colab link from the same checked cells as the release."""
+    launcher = copy.deepcopy(notebook)
+    step = next(
+        c for c in launcher["cells"] if "".join(c["source"]).startswith("#@title 0)")
+    )
+    lines = "".join(step["source"]).splitlines(True)
+    settings = [i for i, line in enumerate(lines) if line.startswith("GITHUB_REF =")]
+    if len(settings) != 1 or not lines[settings[0]].startswith(
+        "GITHUB_REF = 'release-v-*'"
+    ):
+        raise ValueError("Expected one release setting in Vision Lab step 0")
+    lines[settings[0]] = "GITHUB_REF = 'auto'\n"
+    step["source"] = lines
+    return launcher
 
 
 def tracked_files(root, dirs):
@@ -182,5 +200,12 @@ if __name__ == "__main__":
         )
     with open(os.path.join(root, POINTER), "w") as fh:
         fh.write(name + "\n")
+    if which == "gradio":
+        shortcut = Path(root, "notebooks", "Vision_Lab.ipynb")
+        shortcut.write_text(
+            json.dumps(vision_lab_launcher(nb), indent=1, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        subprocess.run(["git", "-C", root, "add", str(shortcut)], check=True)
     subprocess.run(["git", "-C", root, "add", POINTER], check=True)
     print(name)

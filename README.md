@@ -94,9 +94,13 @@ Future Dynamo adoption (`R11` in the [distributed encoding spec](specs/010-distr
 
 ## Colab workflow
 
+**[Open Vision Lab in Colab](https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/20261231-054037-colab-pinned-bootstrap/notebooks/Vision_Lab.ipynb)** · Choose **Runtime → Run all**, allow Google access and open **Vision Lab** in step 9. Sign in as `qwen` with your `QWEN_APP_PASSWORD`. Keep the temporary public link private. [See the startup diagram](docs/vision-lab-launch.md).
+
+The direct launcher requests an A100 and checks for a published `release-v-*` on each run. Only a successful check with no matching stable release uses the labeled review build. The versioned notebooks retain the strict release default and their manual controls.
+
 Use the [published releases](https://github.com/kairin/000-222-my-comfyui-nodes/releases) for normal sessions. The default `release-v-*` selects the highest numbered stable release. Enter an exact published tag to repeat a run. All notebook code and supporting files come from the same commit. [Setup and release checks](docs/colab.md#setup) explains how to select a version.
 
-**Preview** · Open [ComfyUI](https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/20261231-054037-colab-pinned-bootstrap/notebooks/consolidated_comfy_colab.ipynb) on the review branch and choose `preview` in `release_channel`. For Vision Lab and the LoRA downloader, open the notebooks named in [the Gradio pointer](LATEST_GRADIO_NOTEBOOK.txt) and [the downloader pointer](LATEST_NOTEBOOK.txt) on this branch, then set `GITHUB_REF` to `preview` in step 0.
+**Preview** · Open [ComfyUI](https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/20261231-054037-colab-pinned-bootstrap/notebooks/consolidated_comfy_colab.ipynb) on the review branch and choose `preview` in `release_channel`. For the LoRA downloader, open the notebook named in [the downloader pointer](LATEST_NOTEBOOK.txt) on this branch, then set `GITHUB_REF` to `preview` in step 0.
 
 **ComfyUI** · In **Main**, set `phase` to `launch`, tick `approved` and choose **Runtime → Run all**. Downscale and Pad canvas work on CPU. For [Kandinsky Super Resolution](docs/kandinsky-colab-integration.md), choose a GPU first, grant access to the Colab secret `HF_TOKEN` and tick `load_kandinsky`. Save results before disconnecting.
 

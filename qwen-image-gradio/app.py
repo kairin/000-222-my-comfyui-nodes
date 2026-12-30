@@ -654,12 +654,10 @@ def build():
 
         def qwen_tab() -> dict:
             """The Qwen-Image tab (built inside its gr.Tab). Returns its image input, result and send buttons."""
-            ui.tool_header("Qwen-Image 2.1", "Text-to-image, or add reference images to edit; LoRAs from Drive.",
-                           chips=["Apache-2.0", "loads on first use"], details=QWEN_DETAILS)
-            with gr.Row():
+            with gr.Row(equal_height=False):
                 with gr.Column(scale=1):
-                    folder = gen.destination()
-                    prompt = gr.Textbox(label="Prompt", lines=4)
+                    prompt = gr.Textbox(label="Prompt", lines=4,
+                                        placeholder="Describe an image, or add a reference below and describe the edit.")
                     go, settings, count = ui.generation_row("qwen")
                     with gr.Group(visible=False, elem_id="qwen-settings") as panel:
                         width, height = gen.size_controls(2048, reference=True)
@@ -669,6 +667,17 @@ def build():
                         cfg, negative = ui.guidance_inputs()
                     ui.bind_settings(panel, settings)
                     refs, active_note, second, masking, padding, borders, mask, editor = lora_inputs.controls()
+                with gr.Column(scale=1):
+                    selection_state = gr.State(gen.new_selection_state())
+                    out = gr.Image(label="Result", format="png", height=400,
+                                   type="filepath" if photo_history.enabled() else "pil",
+                                   image_mode=None, interactive=False, buttons=["download", "fullscreen"])
+                    ui.note("The first generation can take a few minutes while the model loads.")
+                    batch_gallery = gen.gallery()
+
+            with gr.Row(equal_height=False):
+                with gr.Column(scale=1), gr.Accordion("Model and save folder", open=False):
+                    folder = gen.destination()
                     encoder_pick = gr.Dropdown(text_encoder_choices(), value=STOCK_ENCODER,
                                                label="Text encoder (swaps Qwen3-VL-8B weights in place)",
                                                elem_id="qwen-text-encoder")
@@ -682,7 +691,7 @@ def build():
                     vae_pick = gr.Radio(vae_choices(), value=ORIGINAL, visible=len(EXTRA_VAES) > 0,
                                         label="VAE (another VAE decodes the same latents as the original; "
                                               "the status line shows how much the two images differ)")
-                with gr.Column(scale=1):
+                with gr.Column(scale=1), gr.Accordion("LoRAs (optional)", open=False):
                     picks_state = gr.State({})
 
                     def choices():
@@ -727,14 +736,16 @@ def build():
                         return gr.update(choices=choices(), value=kept), lora_summary()
 
                     rescan_btn.click(do_rescan, [picks_state], [picker, scan_note])
-                    selection_state = gr.State(gen.new_selection_state())
-                    out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="filepath" if photo_history.enabled() else "pil", image_mode=None, interactive=False, buttons=["download", "fullscreen"])
-                    with gr.Row():
-                        selection_note = gr.Markdown(gen.selection_summary(gen.new_selection_state()))
-                        clear_sel_btn = gr.Button("Clear selection", size="sm", variant="secondary")
-                    batch_gallery = gen.gallery()
-                    status = gr.Textbox(label="Status", lines=5, interactive=False, elem_classes=["sl-statusbox"])
-                    qwen_send = ui.send_row(send_targets(exclude=QWEN_TAB[0]))
+
+            status = gr.Textbox(label="Status", lines=1, max_lines=5, interactive=False,
+                                placeholder="Results and saved file details will appear here.", elem_classes=["sl-statusbox"])
+            with gr.Accordion("Selection and send to other tools", open=False):
+                with gr.Row():
+                    selection_note = gr.Markdown(gen.selection_summary(gen.new_selection_state()))
+                    clear_sel_btn = gr.Button("Clear selection", size="sm", variant="secondary")
+                qwen_send = ui.send_row(send_targets(exclude=QWEN_TAB[0]))
+            with gr.Accordion("About Qwen-Image 2.1", open=False):
+                gr.Markdown(QWEN_DETAILS)
 
             def _select_qwen(sel_state, evt: gr.SelectData):
                 return gen.atomic_select_item(gen.session_key("qwen"), sel_state, evt.index)

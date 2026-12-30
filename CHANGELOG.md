@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Vision Lab
+
+- Add the [direct launcher and release diagram](docs/vision-lab-launch.md). Check GitHub on each launch, pin one commit, verify the complete notebook source and recheck downloaded app files before use.
+- Check GPU capacity and access to both Colab secrets before mounting Drive. Recognize a single matching read-only library without asking for a folder name.
+- Display the prompt, Generate button, reference upload and result before advanced controls. Keep the console available on demand.
+
 ### Colab releases
 
 - All three notebooks follow the highest numbered stable release matching `release-v-*`. Select a specific published tag for repeat runs or use `preview` to test the review branch.

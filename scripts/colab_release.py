@@ -9,6 +9,10 @@ PREVIEW_BRANCH = "20261231-054037-colab-pinned-bootstrap"
 RELEASE_PATTERN = r"release-v-([0-9]+)\.([0-9]+)\.([0-9]+)"
 
 
+class NoPublishedRelease(ValueError):
+    """A successful check found no eligible publication."""
+
+
 def published_tag(repo, selection):
     """Choose by numeric version, irrespective of the GitHub publication dates."""
     if selection != "release-v-*" and not re.fullmatch(RELEASE_PATTERN, selection):
@@ -34,7 +38,7 @@ def published_tag(repo, selection):
             break
         page += 1
     if not versions:
-        raise ValueError(
+        raise NoPublishedRelease(
             f"No published stable release matches {selection}. "
             "For review only, select preview and run again."
         )

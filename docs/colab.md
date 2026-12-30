@@ -6,7 +6,11 @@ Use **My Drive → ComfyUI** for everything this repository persists from Colab.
 
 ## Setup
 
-### Select a version
+**[Open Vision Lab in Colab](https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/20261231-054037-colab-pinned-bootstrap/notebooks/Vision_Lab.ipynb)** · Choose **Runtime → Run all**, allow Google access and open **Vision Lab** in step 9. Sign in as `qwen` with your `QWEN_APP_PASSWORD`. Keep the temporary public link private. [See the startup diagram](vision-lab-launch.md).
+
+The direct launcher requests an A100 and checks for a published `release-v-*` on each run. Only a successful check with no matching stable release uses the labeled review build. The versioned notebooks retain the strict release default and their manual controls.
+
+### Select a version in the versioned notebooks
 
 All three notebooks default to `release-v-*`. The selector checks [published GitHub Releases](https://github.com/kairin/000-222-my-comfyui-nodes/releases) and takes the highest numeric version matching `release-v-X.Y.Z`. For example, `release-v-1.0.010` is newer than `release-v-1.0.009`. Drafts, prereleases, bare Git tags and unrelated releases are excluded. Enter an exact published release tag to repeat a version. Record the printed commit SHA alongside results.
 
@@ -40,9 +44,9 @@ uv run --no-project python scripts/notebook_version.py --notebook gradio --relea
 uv run --no-project python scripts/notebook_version.py --notebook downloader --release
 ```
 
-These commands prepare local files. Publishing a stable GitHub Release at a reviewed commit is a separate action. A release must contain all three notebooks, both pointer files and the matching scripts and app files.
+The Gradio command also regenerates the direct launcher at `notebooks/Vision_Lab.ipynb` with the same verified cells. Commit both copies together. These commands prepare local files. Publishing a stable GitHub Release at a reviewed commit is a separate action. A release must contain all three notebooks, both pointer files and the matching scripts and app files.
 
-### Vision Lab and Drive
+### Versioned Vision Lab notebook and Drive
 
 Use an L4 or A100 with the default CPU offload for Vision Lab. In the Colab Secrets sidebar, grant this notebook access to **HF_TOKEN** for model downloads and **QWEN_APP_PASSWORD** for app login. The temporary Gradio link in step 9 is reachable from the internet. Keep it private, sign in as `qwen` and stop the cell before deleting the runtime.
 

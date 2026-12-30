@@ -218,7 +218,7 @@ def panel(demo, repo, lora_summary):
         stats.append(gpu_status())
         return lines, "  ·  ".join(filter(None, stats))
 
-    with gr.Accordion("Live console", open=True):
+    with gr.Accordion("Live console", open=False):
         report = gr.Textbox(
             label="Server diagnostics · on page load",
             interactive=False,
