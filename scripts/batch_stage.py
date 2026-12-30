@@ -317,6 +317,18 @@ def _read_output_manifest(state_dir: Path) -> dict[str, str]:
     return dict(raw)
 
 
+def _is_job_artifact(rel: str) -> bool:
+    p = Path(rel)
+    if len(p.parts) == 1:
+        n = p.name
+        if n in ("run-pins.json", "output-manifest.json"):
+            return False
+        for pat in ("plan-", "held-", "ledger-", "sync-"):
+            if n.startswith(pat) and n.endswith(".json"):
+                return False
+    return True
+
+
 def _verify_manifest_covers_done(
     manifest: dict[str, str], jobs: dict[str, Any]
 ) -> None:
@@ -589,12 +601,18 @@ def run(config: dict[str, Any], **hooks: Any) -> int:
 
         if _is_complete_outcome(outcome):
             try:
-                all_now = _list_files(run_dir)
+                all_now = {rel for rel in _list_files(run_dir) if _is_job_artifact(rel)}
                 untracked = all_now - set(output_manifest)
                 if untracked:
                     output_manifest.update(_hash_rel_files(run_dir, untracked))
                     _write_json_atomic(manifest_path, output_manifest)
-                job_files = sorted(untracked or all_now)
+                job_files = sorted(
+                    rel for rel in (untracked or all_now) if rel in output_manifest
+                )
+                if not job_files:
+                    raise StageError(
+                        "Job reported complete without producing output files"
+                    )
             except StageError:
                 ledger_jobs[job_key] = {
                     "state": "held",

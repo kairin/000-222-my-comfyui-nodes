@@ -169,16 +169,21 @@ def download_file(
         occupied_by_other = p.exists() and not cached and not partial_mine
         return cached, partial_mine, occupied_by_other
 
-    cached, _partial_mine, occupied = state_for(filename)
-    if cached:
-        return target / filename
-    base_name = filename
-    if occupied:
-        stem, ext = os.path.splitext(filename)
-        base_name = f"{stem}-{hashlib.sha256(clean.encode()).hexdigest()[:10]}{ext}"
-        cached, _partial_mine, _ = state_for(base_name)
+    stem, ext = os.path.splitext(filename)
+    url_tag = hashlib.sha256(clean.encode()).hexdigest()[:10]
+    candidates = [filename, f"{stem}-{url_tag}{ext}"] + [
+        f"{stem}-{url_tag}-{i}{ext}" for i in range(1, 200)
+    ]
+    base_name = None
+    for cand in candidates:
+        cached, _pm, occupied = state_for(cand)
         if cached:
-            return target / base_name
+            return target / cand
+        if not occupied:
+            base_name = cand
+            break
+    if base_name is None:
+        raise RuntimeError("No free download filename available")
 
     dest = target / base_name
     sidecar = target / (base_name + ".source-url")

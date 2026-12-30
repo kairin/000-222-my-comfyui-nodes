@@ -357,6 +357,13 @@ def final_check(c):
         == digest(Path(c.get("jobs_path", Path(c["root"]) / "jobs.json"))),
         "Changed jobs",
     )
+    run_pin_file = Path(c["root"]) / "Results" / c["run_name"] / "run-pins.json"
+    require(run_pin_file.is_file(), "run-pins.json missing for this run")
+    run_pins = json.loads(run_pin_file.read_text())
+    require(
+        run_pins.get("jobs_digest") == c.get("jobs_digest"),
+        "run-pins.json jobs_digest does not match current plan; batch was not run for this plan",
+    )
     worker_state = Path(c["worker"]) / "state"
     ledger_p = worker_state / "ledger.json"
     sync_p = worker_state / "sync.json"
@@ -448,8 +455,23 @@ def run_jobs(c):
         prior_api = bool(c.get("results_id")) and has_sync_receipts(
             c["results_id"], c["run_name"]
         )
+        prior_stub = False
+        if c.get("drive_root"):
+            try:
+                sdir = _stub_run_dir(c)
+            except RuntimeError:
+                sdir = None
+            if sdir is not None:
+                prior_stub = any(
+                    (
+                        re.fullmatch(r"(?:ledger|sync)-[0-9a-f]{64}\.json", p.name)
+                        or re.fullmatch(r"submission-\d{4}\.json", p.name)
+                    )
+                    for p in sdir.rglob("*")
+                    if p.is_file()
+                )
         require(
-            not (prior_local or prior_api),
+            not (prior_local or prior_api or prior_stub),
             "Prior batch sync receipts exist on Drive without local worker ledger; reconcile or use a new run_name",
         )
     pin = run / "run-pins.json"

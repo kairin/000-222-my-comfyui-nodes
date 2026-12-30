@@ -1499,6 +1499,9 @@ def test_final_check_refuses_when_receipts_missing_even_if_worker_flag_true(
         )
     )
     (worker / "state" / "ledger.json").write_text('{"jobs": {}}')
+    (run_dir / "run-pins.json").write_text(
+        json.dumps({"jobs_digest": c["jobs_digest"]})
+    )
     monkeypatch.setattr(launch, "check_server", lambda cfg: None)
     with pytest.raises(RuntimeError, match="(?i)receipts missing"):
         launch.final_check(c)
@@ -1534,6 +1537,9 @@ def test_final_check_rejects_stale_or_shutdown_false_receipts(tmp_path, monkeypa
     ).encode()
     (worker / "state" / "ledger.json").write_bytes(cur_ledger)
     (worker / "state" / "sync.json").write_bytes(cur_sync)
+    (run_dir / "run-pins.json").write_text(
+        json.dumps({"jobs_digest": c["jobs_digest"]})
+    )
     # write OLD receipts where sync receipt had shutdown_ready False
     old_sync = b'{"status":"ok","shutdown_ready":false}'
     (run_dir / f"ledger-{hashlib.sha256(b'old-ledger').hexdigest()}.json").write_bytes(
@@ -2296,3 +2302,135 @@ def test_partial_of_url_a_not_resumed_for_url_b(tmp_path):
     assert out != part  # different target file
     assert part.read_bytes() == b"a" * 1_500_000  # A partial untouched
     assert seen[0][1] == "https://example.com/B/lora.safetensors"
+
+
+def test_fallback_candidate_loop_skips_foreign_partial_on_hashed_name(tmp_path):
+    # place a foreign partial exactly at the URL-hash fallback name
+    clean = "https://example.com/lo/lora.safetensors"
+    tag = hashlib.sha256(clean.encode()).hexdigest()[:10]
+    (tmp_path / "lora.safetensors").write_bytes(
+        b"x" * 1_500_000
+    )  # occupied by original URL
+    (tmp_path / "lora.safetensors.partial-url").write_text(
+        "https://other.com/orig/lora.safetensors"
+    )
+    foreign = tmp_path / f"lora-{tag}.safetensors"
+    foreign.write_bytes(b"y" * 1_500_000)
+    (tmp_path / f"lora-{tag}.safetensors.aria2").write_bytes(b"ctrl")
+    (tmp_path / f"lora-{tag}.safetensors.partial-url").write_text(
+        "https://third.com/lo/lora.safetensors"
+    )
+
+    def fake_aria(cmd, check=True, **kw):
+        out_name = cmd[cmd.index("-o") + 1]
+        (tmp_path / out_name).write_bytes(b"z" * 2_000_000)
+        ctl = tmp_path / (out_name + ".aria2")
+        if ctl.exists():
+            ctl.unlink()
+
+    out = krea_edit.download_file(clean, tmp_path, min_bytes=1_000_000, run=fake_aria)
+    assert out != foreign
+    assert foreign.read_bytes() == b"y" * 1_500_000  # foreign partial untouched
+    assert (
+        tmp_path / f"lora-{tag}.safetensors.partial-url"
+    ).read_text() == "https://third.com/lo/lora.safetensors"
+
+
+def test_runner_returning_complete_without_outputs_never_done_or_ok(tmp_path):
+    import batch_stage
+
+    worker, root, drive = tmp_path / "w", tmp_path / "r", tmp_path / "d"
+    run_dir, remote_dir = root / "Results" / "run1", drive / "Results" / "run1"
+    for d in (worker / "state", run_dir, remote_dir):
+        d.mkdir(parents=True, exist_ok=True)
+    (run_dir / "run-pins.json").write_bytes(
+        b'{"jobs_digest": "x"}'
+    )  # non-job file present only
+    (remote_dir / "run-pins.json").write_bytes(b'{"jobs_digest": "x"}')
+    c = launch.config(HEX_A, HEX_B, HEX_C, "run1", approved=True)
+    c.update(worker=str(worker), root=str(root), drive_root=str(drive), reviewed=True)
+    for name in ("env.json", "models.json"):
+        (worker / "state" / name).write_text(
+            json.dumps({"status": "ok", "nonce": c["nonce"]})
+        )
+    (root / "jobs.json").write_text(
+        json.dumps([{"source": "a.png", "seed": 1, "authorized": True}])
+    )
+    rc = batch_stage.run(c, runner=lambda *a: "complete")
+    assert rc != batch_stage.EXIT_OK
+    sync = json.loads((worker / "state" / "sync.json").read_text())
+    assert sync["shutdown_ready"] is False
+    ledger = json.loads((worker / "state" / "ledger.json").read_text())
+    assert all(v.get("state") != "done" for v in ledger["jobs"].values())
+
+
+def test_stub_only_prior_receipt_blocks_fresh_worker(tmp_path, monkeypatch):
+    root = tmp_path / "drive-ideogram"
+    worker = tmp_path / "worker"
+    run = root / "Results" / "run1"
+    stub_run = tmp_path / "stub" / "Results" / "run1"
+    run.mkdir(parents=True)
+    stub_run.mkdir(parents=True)
+    (stub_run / ("sync-" + "d" * 64 + ".json")).write_text(
+        "{}"
+    )  # receipt ONLY in local stub
+    (worker / "state").mkdir(parents=True)
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text("[]")
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)
+    c["drive_root"] = str(tmp_path / "stub")
+    fake_cp = type(sys)("colab_persistence")
+    fake_cp.guard = lambda p: None
+    fake_cp.verify = lambda *a: None
+    fake_cp.has_sync_receipts = lambda *a: False
+    monkeypatch.setitem(sys.modules, "colab_persistence", fake_cp)
+    with pytest.raises(RuntimeError, match="sync receipts exist"):
+        launch.run_jobs(c)
+
+
+def test_final_check_rejects_jobs_digest_changed_after_materialize(
+    tmp_path, monkeypatch
+):
+    worker = tmp_path / "worker"
+    root = tmp_path / "drive"
+    run_dir = root / "Results" / "run1"
+    run_dir.mkdir(parents=True)
+    (worker / "state").mkdir(parents=True)
+    jobs_file = root / "jobs.json"
+    jobs_file.write_text('[{"new": 1}]')
+    c = launch.config(
+        HEX_A,
+        HEX_B,
+        HEX_C,
+        "run1",
+        approved=True,
+        root=str(root),
+        worker=str(worker),
+        results_id="Folder_1",
+    )
+    c["jobs_digest"] = launch.digest(jobs_file)  # materialize updated c["jobs_digest"]
+    (worker / "state" / "sync.json").write_text(
+        json.dumps(
+            {
+                "status": "ok",
+                "nonce": c["nonce"],
+                "run_name": "run1",
+                "shutdown_ready": True,
+            }
+        )
+    )
+    run_dir.joinpath("run-pins.json").write_text(
+        json.dumps({"jobs_digest": "0" * 64})
+    )  # batch pinned OLD jobs_digest
+    monkeypatch.setattr(launch, "check_server", lambda cfg: None)
+    with pytest.raises(RuntimeError, match="jobs_digest does not match"):
+        launch.final_check(c)
