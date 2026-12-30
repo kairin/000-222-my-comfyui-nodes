@@ -1,6 +1,6 @@
 # ComfyUI node library
 
-This library contains 112 node types in seven groups. You can install one package or a complete group.
+This library contains 117 node types in seven groups. You can install one package or a complete group.
 The installer keeps your existing packages.
 [Optional AI CLI Image Generator](docs/cli-image.md)
 
@@ -95,6 +95,14 @@ Future Dynamo adoption (`R11` in the [distributed encoding spec](specs/010-distr
 ## Colab workflow
 
 The [Kandinsky Colab integration plan](docs/kandinsky-colab-integration.md) records the consolidated notebook design, the r5090 smoke test, and the Google Drive migration sequence.
+Use `notebooks/consolidated_comfy_colab.ipynb` as the single Colab entry point.
+Regenerate the notebook with `scripts/build_consolidated_colab.py`.
+
+## Durable operator workflows
+
+Run repeatable operator tasks through `scripts/dbos_workflows.py`.
+The script uses self-hosted DBOS with local PostgreSQL or SQLite and does not connect to DBOS Cloud.
+It includes durable workflows for Colab staged runs, Drive tree migration, live ComfyUI windows, and Spark GPU benchmarks.
 
 ## Sources and licenses
 

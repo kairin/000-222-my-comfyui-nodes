@@ -22,4 +22,8 @@ Real ComfyUI CPU validation with mocked HTTP accepted wired overrides of stale l
 
 Live workflow-copy save/reopen, deployment and inference remain unverified. See T012.
 
-The adversarial review subsequently reproduced AR-01 and AR-02. Their new regression and implementation tasks remain pending, so the earlier green counts do not accept the feature. AR-03 also remains unverified. First confirm that the installed ComfyUI version supports the converted combo connection. If supported, record displayed, serialized and effective model IDs in the live workflow copy. Unsupported synthetic connections create no warning or implementation work.
+On 31 December 2026 offline checks passed for AR-01 and AR-02. New regressions reproduced each reviewed failure before the fixes. After the fixes, `pytest` passed 30 tests and 28 subtests across three files. The suite covered 12 Krea checks, 13 inventory checks, and five node library checks. All five JavaScript editor tests in `tests/spark_model_dropdowns.test.mjs` passed. `ruff check` passed on all five edited Python files.
+
+The AR-01 checks confirmed zero image encoding or HTTP posts when `LlamaCppChat` lacks callable `validate_model`. Legacy text-only `krea-qwen27b` requests kept the original payload. The AR-02 checks normalized null, empty, whitespace, missing, and non-string status values to `unknown`. Null-to-loaded transitions loaded once and completed once. Persistent `unknown` status loaded once and raised `RuntimeError` at the 600 s fake-clock deadline.
+
+Live workflow-copy acceptance in T012 remains open until independent re-review and live authorization pass. AR-03 in T018 also remains open. First check whether the installed ComfyUI version supports the converted combo connection. If it does, record displayed, serialized, and effective model IDs in the live workflow copy. Unsupported synthetic connections create no warning or code change.

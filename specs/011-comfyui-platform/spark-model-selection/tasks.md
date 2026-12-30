@@ -37,11 +37,11 @@ Check SC-02 with a simulated router and persisted widget values.
 
 Check SC-03 before resuming acceptance. Write each regression first and confirm it reproduces the reviewed failure.
 
-- [ ] T013 [P] [US3] Add missing and older validator image regressions plus unchanged legacy text coverage in `tests/test_spark_krea_selection.py`.
-- [ ] T014 [US3] Require callable vision validation before Krea image encoding while preserving text-only compatibility in `node_library/language/spark_krea_llama/__init__.py` (depends on T013).
-- [ ] T015 [P] [US3] Add null-to-loaded and clock-bounded persistent-unknown status regressions, including one-load assertions, in `tests/test_spark_model_inventory.py`.
-- [ ] T016 [US3] Normalize nonempty status for inventory, initial load and polling without weakening the deadline or issuing duplicate loads in `node_library/language/llama_cpp_chat/model_inventory.py` and `node_library/language/llama_cpp_chat/__init__.py` (depends on T015).
-- [ ] T017 [US3] Run the focused Spark checks and shared local baseline, then record AR-01 and AR-02 outcomes in `CHANGELOG.md` and `specs/011-comfyui-platform/spark-model-selection/quickstart.md` (depends on T014 and T016).
+- [x] T013 [P] [US3] Add missing and older validator image regressions plus unchanged legacy text coverage in `tests/test_spark_krea_selection.py`.
+- [x] T014 [US3] Require callable vision validation before Krea image encoding while preserving text-only compatibility in `node_library/language/spark_krea_llama/__init__.py` (depends on T013).
+- [x] T015 [P] [US3] Add null-to-loaded and clock-bounded persistent-unknown status regressions, including one-load assertions, in `tests/test_spark_model_inventory.py`.
+- [x] T016 [US3] Normalize nonempty status for inventory, initial load and polling without weakening the deadline or issuing duplicate loads in `node_library/language/llama_cpp_chat/model_inventory.py` and `node_library/language/llama_cpp_chat/__init__.py` (depends on T015).
+- [x] T017 [US3] Run the focused Spark checks and shared local baseline, then record AR-01 and AR-02 outcomes in `CHANGELOG.md` and `specs/011-comfyui-platform/spark-model-selection/quickstart.md` (depends on T014 and T016).
 
 ## Phase 7 · Provisional AR-03 investigation
 

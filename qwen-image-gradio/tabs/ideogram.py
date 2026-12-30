@@ -24,9 +24,9 @@ from pathlib import Path
 
 import gradio as gr
 import torch
+import ui_style as ui
 from PIL import Image
 
-import ui_style as ui
 from tabs import generation, gpu, live_console
 from tabs.common import open_rgb, path_of, save_png
 
@@ -120,7 +120,7 @@ def _load():
         pipe.text_encoder.load_adapter(MODEL_ID, **lora, hotswap=True)
         pipe.text_encoder.disable_adapters()
         print(f"[{HEAVY_NAME}] magic prompt loaded in {time.perf_counter() - t0:.0f}s", flush=True)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         upsampler = None
         print(f"[{HEAVY_NAME}] magic prompt unavailable, generating without it: {e!r}", flush=True)
     if _offload:
@@ -154,7 +154,7 @@ def _fingerprint_files(files: list[str]) -> torch.Tensor:
     found = {}
     for f in files:
         with safe_open(f, framework="pt") as fh:
-            for k in fh.keys():
+            for k in fh.keys():  # noqa: SIM118
                 if _key(k) in FP_KEYS:
                     found[_key(k)] = fh.get_tensor(k).reshape(-1)[::FP_STRIDE].clone()
     missing = [k for k in FP_KEYS if k not in found]
@@ -202,7 +202,7 @@ def _use_encoder(pipe, files: list[str], fingerprint: torch.Tensor) -> float:
     t, missing = time.perf_counter(), []
     for f in files:
         with safe_open(f, framework="pt") as fh:
-            for k in fh.keys():
+            for k in fh.keys():  # noqa: SIM118
                 name = _key(k)
                 if name.startswith("lm_head"):   # full models have an LM head; the pipeline's text encoder does not
                     continue
@@ -236,7 +236,7 @@ def _run(prompt: str, refs: list, width: int, height: int, steps: int, seed: int
         dev = "cuda" if torch.cuda.is_available() else "cpu"
         if magic and upsampler is not None:
             t = time.perf_counter()
-            kwargs = dict(prompt=prompt, generator=torch.Generator(device=dev).manual_seed(seed), output="prompt")
+            kwargs = {"prompt": prompt, "generator": torch.Generator(device=dev).manual_seed(seed), "output": "prompt"}
             if refs:
                 kwargs["reference_images"] = refs
             else:
@@ -254,7 +254,7 @@ def _run(prompt: str, refs: list, width: int, height: int, steps: int, seed: int
             prompt = caption
             timings["magic prompt"] = time.perf_counter() - t
         t = time.perf_counter()
-        kwargs = dict(prompt=prompt, num_inference_steps=steps, generator=torch.Generator(device=dev).manual_seed(seed))
+        kwargs = {"prompt": prompt, "num_inference_steps": steps, "generator": torch.Generator(device=dev).manual_seed(seed)}
         if refs:
             kwargs.update(reference_images=[refs], snapback=snapback)   # the output has the first image's size
         else:
@@ -341,9 +341,23 @@ def ideogram_generate(prompt: str, refs: list | None, width: float, height: floa
     text, images, width, height, seed = _inputs(prompt, refs, width, height, edit_side, seed, randomize_seed)
     magic = bool(magic_prompt and not text.startswith("{"))
     image, caption, timings = _run(text, images, width, height, int(steps), seed, bool(snapback), magic, encoder, guidance, negative)
-    path = _keep(image, dict(model=MODEL_ID, prompt=text, caption=caption, encoder=encoder, seed=seed,
-                             steps=int(steps), size=image.size, refs=len(images), seconds=timings,
-                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else ""), target)
+    path = _keep(
+        image,
+        {
+            "model": MODEL_ID,
+            "prompt": text,
+            "caption": caption,
+            "encoder": encoder,
+            "seed": seed,
+            "steps": int(steps),
+            "size": image.size,
+            "refs": len(images),
+            "seconds": timings,
+            "guidance_scale": guidance,
+            "negative_prompt": negative if guidance > 1 else "",
+        },
+        target,
+    )
     status = f"{encoder} | {image.size[0]}x{image.size[1]} | seed {seed} | {_times(timings)}"
     history = [(path, f"{encoder}: {text[:70]}")] + list(history or [])
     return path, seed, caption, status, history[:12], history[:12]
@@ -366,12 +380,26 @@ def ideogram_compare(prompt: str, refs: list | None, width: float, height: float
         yield shots, "\n\n".join(captions), f"{i}/{len(which)}: {name}...", seed, history[:12], history[:12]
         try:
             image, caption, timings = _run(text, images, width, height, int(steps), seed, bool(snapback), magic, name, guidance, negative)
-        except Exception as e:   # one encoder failing does not stop the others
+        except Exception as e:  # noqa: BLE001 - one encoder failing does not stop the others
             captions.append(f"**{name}:** failed: {e}")
             continue
-        path = _keep(image, dict(model=MODEL_ID, prompt=text, caption=caption, encoder=name, seed=seed,
-                                 steps=int(steps), size=image.size, refs=len(images), seconds=timings,
-                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else ""), target)
+        path = _keep(
+            image,
+            {
+                "model": MODEL_ID,
+                "prompt": text,
+                "caption": caption,
+                "encoder": name,
+                "seed": seed,
+                "steps": int(steps),
+                "size": image.size,
+                "refs": len(images),
+                "seconds": timings,
+                "guidance_scale": guidance,
+                "negative_prompt": negative if guidance > 1 else "",
+            },
+            target,
+        )
         shots.append((path, f"{name} | seed {seed} | {_times(timings)}"))
         if caption:
             captions.append(f"**{name}:** {caption}")
@@ -394,15 +422,50 @@ def batch(count, folder, prompt, refs, width, height, edit_side, steps, seed, ra
                gr.update(value=list(shots), visible=count > 1))
 
 
+def batch_with_selection(selection_state, count, *rest):
+    key = generation.session_key("ideogram")
+    state = generation.atomic_reset_batch(key, selection_state)
+    for path, used, caption, status, history_gallery, next_history, _gallery_update in batch(count, *rest):
+        state, active_img, summary = generation.atomic_record_stream_item(
+            key, state, path, used
+        )
+        active_index = state["active_index"]
+        active_seed = (
+            state["items"][active_index]["seed"]
+            if active_index is not None and 0 <= active_index < len(state["items"])
+            else used
+        )
+        if active_seed is None:
+            active_seed = used
+        gallery_rows = generation.gallery_items(state)
+        override = yield (
+            active_img,
+            active_seed,
+            caption,
+            status,
+            history_gallery,
+            next_history,
+            gr.update(value=gallery_rows, visible=count > 1 or len(gallery_rows) > 1),
+            state,
+            summary,
+        )
+        if isinstance(override, dict):
+            state = generation.atomic_session_update(
+                key, override, lambda current: (current,)
+            )[0]
+
+
 def compare_batch(count, folder, prompt, refs, width, height, edit_side, steps, seed, randomize,
                   snapback, magic, which, history, guidance, negative):
     target = generation.output_dir(generation.output_root(), folder)
     previous = []
+    current_history = history
     for index, current in enumerate(generation.seeds(count, seed, randomize, MAX_SEED), 1):
-        for shots, captions, status, used, _, history in ideogram_compare(
+        for shots, captions, status, used, _, next_history in ideogram_compare(
                 prompt, refs, width, height, edit_side, steps, current, False, snapback, magic,
-                which, history, guidance, negative, target):
-            yield previous + shots, captions, f"{index}/{count} · {status}", used, history, history
+                which, current_history, guidance, negative, target):
+            current_history = next_history
+            yield previous + shots, captions, f"{index}/{count} · {status}", used, current_history, current_history
         previous.extend(shots)
 
 
@@ -457,7 +520,11 @@ def build(send_to=None) -> dict:
                               type="filepath", columns=3, object_fit="contain", interactive=True)
             clear_btn = gr.Button("Clear images", variant="secondary")
         with gr.Column(scale=6):
+            selection_state = gr.State(generation.new_selection_state())
             out_image = gr.Image(label="Result", type="filepath", height=520, interactive=False, buttons=["download", "fullscreen"])
+            with gr.Row():
+                selection_note = gr.Markdown(generation.selection_summary(generation.new_selection_state()))
+                clear_sel_btn = gr.Button("Clear selection", size="sm", variant="secondary")
             batch_gallery = generation.gallery()
             status = ui.status()
             with gr.Row():
@@ -474,19 +541,93 @@ def build(send_to=None) -> dict:
                                  interactive=False)
 
     settings = [folder, prompt, refs, width, height, edit_side, steps, seed, randomize, snapback, magic_prompt]
-    run.click(batch, [count, *settings, encoder, history_state, guidance, negative],
-              [out_image, seed, caption_box, status, history, history_state, batch_gallery])
+    run.click(
+        batch_with_selection,
+        [selection_state, count, *settings, encoder, history_state, guidance, negative],
+        [out_image, seed, caption_box, status, history, history_state, batch_gallery, selection_state, selection_note],
+    )
     compare_btn.click(compare_batch, [compare_count, *settings, compare_with, history_state, guidance, negative],
                       [compare_gallery, compare_captions, status, seed, history, history_state])
     encoder.change(_picked, encoder, encoder_note, api_visibility="private")
-    edit_btn.click(lambda img: ([img], "") if img else gr.skip(), out_image, [refs, prompt],
-                   api_visibility="private")
-    add_btn.click(lambda img, r: [path_of(x) for x in (r or [])] + [img] if img else gr.skip(), [out_image, refs], refs,
-                  api_visibility="private")
+    batch_gallery.select(
+        _select_ideogram,
+        [selection_state],
+        [selection_state, out_image, selection_note],
+        queue=False,
+        show_progress="hidden",
+        api_visibility="private",
+    )
+    clear_sel_btn.click(
+        _clear_ideogram,
+        [selection_state],
+        [selection_state, out_image, selection_note],
+        queue=False,
+        show_progress="hidden",
+        api_visibility="private",
+    )
+    edit_btn.click(_edit_selected, [out_image, selection_state], [refs, prompt], api_visibility="private")
+    add_btn.click(_add_selected_ref, [out_image, refs, selection_state], refs, api_visibility="private")
     clear_btn.click(lambda: None, None, refs, api_visibility="private")
-    history.select(_show_history, history_state, out_image, api_visibility="private")
-    return {"image_in": refs, "image_out": out_image, "send": send}
+    history.select(
+        _show_history,
+        [history_state, selection_state],
+        [selection_state, out_image, selection_note],
+        queue=False,
+        show_progress="hidden",
+        api_visibility="private",
+    )
+    return {"image_in": refs, "image_out": out_image, "send": send, "selection": selection_state}
 
 
-def _show_history(history: list, evt: gr.SelectData):
-    return path_of(history[evt.index])
+def _select_ideogram(sel_state, evt: gr.SelectData):
+    return generation.atomic_select_item(generation.session_key("ideogram"), sel_state, evt.index)
+
+
+def _clear_ideogram(sel_state):
+    return generation.atomic_clear_selection(generation.session_key("ideogram"), sel_state)
+
+
+def _edit_selected(image, sel_state):
+    effective = (
+        generation.latest_session_selection(generation.session_key("ideogram"), sel_state)
+        if isinstance(sel_state, dict)
+        else sel_state
+    )
+    chosen = generation.resolve_selected_image(effective, fallback=image)
+    return [chosen], ""
+
+
+def _add_selected_ref(image, refs, sel_state):
+    effective = (
+        generation.latest_session_selection(generation.session_key("ideogram"), sel_state)
+        if isinstance(sel_state, dict)
+        else sel_state
+    )
+    chosen = generation.resolve_selected_image(effective, fallback=image)
+    return [path_of(x) for x in (refs or [])] + [chosen]
+
+
+def _show_history(history: list, sel_state, evt: gr.SelectData):
+    if not history or not 0 <= evt.index < len(history):
+        raise gr.Error("Select an image from history.")
+    chosen = path_of(history[evt.index])
+
+    def _pick(current):
+        items = current.get("items") or []
+        existing_index = next(
+            (
+                idx
+                for idx in range(len(items) - 1, -1, -1)
+                if path_of(items[idx].get("image")) == chosen
+                or items[idx].get("image") == chosen
+            ),
+            None,
+        )
+        if existing_index is not None:
+            return generation.select_item(current, existing_index)
+        appended, _, _ = generation.record_stream_item(current, chosen, None)
+        return generation.select_item(appended, len(appended["items"]) - 1)
+
+    return generation.atomic_session_update(
+        generation.session_key("ideogram"), sel_state, _pick
+    )

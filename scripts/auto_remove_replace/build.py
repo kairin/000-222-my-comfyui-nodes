@@ -582,7 +582,8 @@ def _check_leaks(
                 continue
             rel = path.relative_to(repo_root)
             for match in IPV4_RE.finditer(text):
-                if match.group(0) != "127.0.0.1":
+                ip = match.group(0)
+                if ip != "127.0.0.1" and set(ip.split(".")) != {"0"}:
                     errors.append(f"Leak check: IPv4 address found in {rel}")
                     break
             if HOME_PATH_RE.search(text):

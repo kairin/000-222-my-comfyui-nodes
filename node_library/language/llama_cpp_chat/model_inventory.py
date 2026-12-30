@@ -30,11 +30,18 @@ def vision(row):
     return isinstance(modes, list) and "image" in modes
 
 
+def model_status(row):
+    status = row.get("status") if isinstance(row, dict) else None
+    value = status.get("value") if isinstance(status, dict) else None
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized:
+            return normalized
+    return "unknown"
+
+
 def editor_inventory(models):
-    entries = []
-    for name, row in models.items():
-        status = row.get("status")
-        entries.append({"id": name, "status": status.get("value", "unknown") if isinstance(status, dict) else "unknown"})
+    entries = [{"id": name, "status": model_status(row)} for name, row in models.items()]
     return {"models": entries, "vision_models": [name for name, row in models.items() if vision(row)]}
 
 

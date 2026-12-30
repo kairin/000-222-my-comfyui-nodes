@@ -168,3 +168,112 @@ class SparkKreaSelection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unavailable"):
             self.prompt.rewrite("p", "i", 384, model="removed")
         self.assertEqual(self.post.call_count, 2)
+
+    def test_rejects_image_without_callable_validator_before_encoding_or_post(self):
+        cases = (
+            ("missing", None),
+            ("older", SimpleNamespace(SERVER="http://127.0.0.1:18200")),
+            (
+                "noncallable",
+                SimpleNamespace(SERVER="http://127.0.0.1:18200", validate_model=True),
+            ),
+            (
+                "none",
+                SimpleNamespace(SERVER="http://127.0.0.1:18200", validate_model=None),
+            ),
+        )
+        for name, chat in cases:
+            with self.subTest(case=name):
+                self.registry.clear()
+                if chat is not None:
+                    self.registry["LlamaCppChat"] = chat
+                self.post.reset_mock()
+                self.image[0].detach.reset_mock()
+                for model in ("krea-qwen27b", "vision"):
+                    with self.assertRaisesRegex(
+                        ValueError, "LlamaCppChat.*validate_model"
+                    ):
+                        self.prompt.rewrite("p", "i", 384, self.image, model=model)
+                with self.assertRaisesRegex(
+                    RuntimeError, "image_1: .*LlamaCppChat.*validate_model"
+                ) as ctx:
+                    self.describe.execute({"image_1": self.image}, "p", "i", 384)
+                self.assertIsInstance(ctx.exception.__cause__, ValueError)
+                with self.assertRaisesRegex(
+                    RuntimeError, "image_2: .*LlamaCppChat.*validate_model"
+                ) as ctx:
+                    self.describe.execute(
+                        {"image_2": self.image},
+                        "p",
+                        "i",
+                        384,
+                        model_override="vision",
+                    )
+                self.assertIsInstance(ctx.exception.__cause__, ValueError)
+                self.image[0].detach.assert_not_called()
+                self.post.assert_not_called()
+
+    def test_rejects_image_when_validator_raises_before_encoding_or_post(self):
+        for exc in (
+            ValueError("image support unavailable"),
+            RuntimeError("Cannot verify Spark model"),
+        ):
+            with self.subTest(error=type(exc).__name__):
+                self.chat.validate_model.reset_mock()
+                self.chat.validate_model.side_effect = exc
+                self.post.reset_mock()
+                self.image[0].detach.reset_mock()
+                with self.assertRaises(type(exc)):
+                    self.prompt.rewrite("p", "i", 384, self.image)
+                with self.assertRaises(RuntimeError) as ctx:
+                    self.describe.execute({"image_1": self.image}, "p", "i", 384)
+                self.assertIsInstance(ctx.exception.__cause__, type(exc))
+                self.image[0].detach.assert_not_called()
+                self.post.assert_not_called()
+
+    def test_validator_returning_none_allows_approved_image(self):
+        self.chat.validate_model.return_value = None
+        self.assertEqual(self.prompt.rewrite("p", "i", 384, self.image), ("ok",))
+        self.chat.validate_model.assert_called_once_with(
+            "krea-qwen27b", vision_required=True
+        )
+        self.post.assert_called_once()
+
+    def test_legacy_text_only_default_preserved_without_callable_validator(self):
+        cases = (
+            ("missing", None),
+            ("older", SimpleNamespace(SERVER="http://127.0.0.1:18200")),
+            (
+                "noncallable",
+                SimpleNamespace(
+                    SERVER="http://127.0.0.1:18200", validate_model="invalid"
+                ),
+            ),
+        )
+        for name, chat in cases:
+            with self.subTest(case=name):
+                self.registry.clear()
+                if chat is not None:
+                    self.registry["LlamaCppChat"] = chat
+                self.post.reset_mock()
+                self.assertEqual(self.prompt.rewrite("p", "i", 384), ("ok",))
+                self.post.assert_called_once_with(
+                    "http://127.0.0.1:18200/v1/chat/completions",
+                    json={
+                        "model": "krea-qwen27b",
+                        "messages": [
+                            {"role": "system", "content": "i"},
+                            {"role": "user", "content": [{"type": "text", "text": "p"}]},
+                        ],
+                        "max_tokens": 384,
+                        "temperature": 0.4,
+                        "reasoning_effort": "none",
+                    },
+                    timeout=(3, 300),
+                    allow_redirects=False,
+                )
+                with self.assertRaisesRegex(
+                    ValueError, "LlamaCppChat.*validate_model"
+                ):
+                    self.prompt.rewrite("p", "i", 384, model="unverified")
+                self.post.assert_called_once()

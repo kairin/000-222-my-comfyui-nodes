@@ -22,14 +22,13 @@ import time
 from pathlib import Path
 
 import gradio as gr
-import torch
-from PIL import Image
-
 import qwen_lora
+import torch
 import ui_style as ui
+from PIL import Image
+from tabs import drive_loras, inference_timing, layout, live_console, lora_inputs
+from tabs import generation as gen
 from tabs import gpu as lab_gpu
-from tabs import drive_loras, generation as gen, inference_timing, live_console, lora_inputs
-from tabs import layout
 from tabs.common import save_png
 
 _local = os.path.expanduser("~/Apps/Qwen-Image-2.1")
@@ -80,8 +79,10 @@ DEFAULT_TEXT_ENCODERS: dict[str, tuple[str | None, str]] = {
     STOCK_ENCODER: (None, "Qwen-Image-2.1's built-in Qwen3-VL-8B-Instruct text encoder."),
     "NSFW Vision v3 (GitMylo)": (
         "GitMylo/nsfwvision-qwen3-vl-8b-v3-safetensors",
-        "Full fine-tune of an abliterated Qwen3-VL-8B-Instruct (~17.5 GB, changes most layers including vision). "
-        "Uses a local copy if configured, otherwise the Hugging Face cache.",
+        (
+            "Full fine-tune of an abliterated Qwen3-VL-8B-Instruct (~17.5 GB, changes most layers including vision). "
+            "Uses a local copy if configured, otherwise the Hugging Face cache."
+        ),
     ),
 }
 EXTRA_TEXT_ENCODERS: dict[str, str] = json.loads(os.environ.get("QWEN_TEXT_ENCODERS") or "{}")
@@ -155,7 +156,7 @@ def _encoder_fingerprint(files: list[str]) -> torch.Tensor:
     found = {}
     for f in files:
         with safe_open(f, framework="pt") as fh:
-            for k in fh.keys():
+            for k in fh.keys():  # noqa: SIM118
                 tk = _te_key(k)
                 if tk in _ENCODER_FP_KEYS:
                     found[tk] = fh.get_tensor(k).reshape(-1)[::_ENCODER_FP_STRIDE].clone()
@@ -207,7 +208,7 @@ def apply_text_encoder(pipe, name: str, model_source: str) -> float:
     t0 = time.perf_counter()
     for f in files:
         with safe_open(f, framework="pt") as fh:
-            for k in fh.keys():
+            for k in fh.keys():  # noqa: SIM118
                 tk = _te_key(k)
                 if tk.startswith("lm_head") or tk not in params:
                     continue
@@ -376,7 +377,7 @@ def apply_loras(pipe, picks: list[tuple[str, float]]) -> str:
 
 def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state, vae_choice=ORIGINAL,
              model_choice=STANDARD, second=None, mask=None, left=0, top=0, right=0, bottom=0, editor=None,
-             text_encoder=STOCK_ENCODER, progress=gr.Progress(), *, target=None):
+             text_encoder=STOCK_ENCODER, progress=gr.Progress(), *, target=None):  # noqa: B008
     if not prompt or not prompt.strip():
         raise gr.Error("Enter a prompt.")
     seed = int(seed)
@@ -421,11 +422,13 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
             progress((i + 1) / steps, desc=f"Step {i + 1}/{steps}")
             return kw
 
-        kwargs = dict(
-            prompt=prompt, num_inference_steps=steps, true_cfg_scale=float(cfg),
-            generator=torch.Generator("cuda").manual_seed(seed),
-            callback_on_step_end=on_step,
-        )
+        kwargs = {
+            "prompt": prompt,
+            "num_inference_steps": steps,
+            "true_cfg_scale": float(cfg),
+            "generator": torch.Generator("cuda").manual_seed(seed),
+            "callback_on_step_end": on_step,
+        }
         if negative and negative.strip() and float(cfg) > 1:
             kwargs["negative_prompt"] = negative
         if images:
@@ -454,10 +457,23 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
     stamp = time.strftime("%Y%m%d-%H%M%S")
     path = (target or OUT_DIR) / f"{stamp}-{time.time_ns()}-s{seed}.png"
     img.save(path)
-    meta = dict(model=model, text_encoder=encoder_name, prompt=prompt, negative=negative, seed=seed, steps=steps, cfg=cfg,
-                size=img.size, mode=img.mode, refs=len(images),
-                loras=picks, vae=vae, seconds=round(dt, 1), timings_seconds=timings,
-                runtime=dict(runtime, model_reused=reused, cpu_offload=OFFLOAD, dtype="bfloat16"))
+    meta = {
+        "model": model,
+        "text_encoder": encoder_name,
+        "prompt": prompt,
+        "negative": negative,
+        "seed": seed,
+        "steps": steps,
+        "cfg": cfg,
+        "size": img.size,
+        "mode": img.mode,
+        "refs": len(images),
+        "loras": picks,
+        "vae": vae,
+        "seconds": round(dt, 1),
+        "timings_seconds": timings,
+        "runtime": {**runtime, "model_reused": reused, "cpu_offload": OFFLOAD, "dtype": "bfloat16"},
+    }
     vae_note = ""
     if original_img is not None:
         original_path = path.with_name(f"{path.stem}-original-vae.png")
@@ -477,7 +493,7 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
 
 def qwen_batch(count, folder, prompt, negative, refs, width, height, steps, cfg, seed, lora_state, vae_choice,
                model_choice, second, mask, left, top, right, bottom, editor, text_encoder=STOCK_ENCODER,
-               progress=gr.Progress()):
+               progress=gr.Progress()):  # noqa: B008
     if (width == 0) != (height == 0) or (not width and not refs):
         raise gr.Error("Enter both dimensions, or set both to zero with a reference image.")
     if width % 32 or height % 32:
@@ -495,6 +511,77 @@ def qwen_batch(count, folder, prompt, negative, refs, width, height, steps, cfg,
                                 editor, text_encoder, progress=image_progress, target=target)
         results.append((path, f"Seed {current}"))
         yield path, f"{index}/{count} · {status}", gr.update(value=list(results), visible=count > 1)
+
+
+def qwen_batch_with_selection(
+    selection_state,
+    count,
+    folder,
+    prompt,
+    negative,
+    refs,
+    width,
+    height,
+    steps,
+    cfg,
+    seed,
+    lora_state,
+    vae_choice,
+    model_choice,
+    second,
+    mask,
+    left,
+    top,
+    right,
+    bottom,
+    editor,
+    text_encoder=STOCK_ENCODER,
+    progress=gr.Progress(),  # noqa: B008
+):
+    key = gen.session_key("qwen")
+    state = gen.atomic_reset_batch(key, selection_state)
+    for path, status, gallery_update in qwen_batch(
+        count,
+        folder,
+        prompt,
+        negative,
+        refs,
+        width,
+        height,
+        steps,
+        cfg,
+        seed,
+        lora_state,
+        vae_choice,
+        model_choice,
+        second,
+        mask,
+        left,
+        top,
+        right,
+        bottom,
+        editor,
+        text_encoder,
+        progress=progress,
+    ):
+        rows = gallery_update.get("value") if isinstance(gallery_update, dict) else None
+        caption = rows[-1][1] if rows else None
+        current_seed = gen.seed_from_caption(caption, fallback=seed)
+        state, active_img, summary = gen.atomic_record_stream_item(
+            key, state, path, current_seed
+        )
+        gallery_rows = gen.gallery_items(state)
+        override = yield (
+            active_img,
+            status,
+            gr.update(value=gallery_rows, visible=count > 1 or len(gallery_rows) > 1),
+            state,
+            summary,
+        )
+        if isinstance(override, dict):
+            state = gen.atomic_session_update(
+                key, override, lambda current: (current,)
+            )[0]
 
 
 # ---- the tool tabs ----
@@ -526,11 +613,15 @@ def send_targets(exclude: str = "") -> list[tuple[str, str]]:
     return targets + layout.senders(TOOL_GROUPS, exclude=(exclude,))
 
 
-def _sender(lay: layout.Layout, tab_id: str, as_list: bool):
-    def send(image):
-        if image is None or image == []:
-            raise gr.Error("Make an image first.")
-        return ([image] if as_list else image), *lay.select(tab_id)
+def _sender(lay: layout.Layout, tab_id: str, as_list: bool, source_scope: str | None = None):
+    def send(image, sel_state=None):
+        effective = (
+            gen.latest_session_selection(gen.session_key(source_scope), sel_state)
+            if source_scope and isinstance(sel_state, dict)
+            else sel_state
+        )
+        chosen = gen.resolve_selected_image(effective, fallback=image)
+        return ([chosen] if as_list else chosen), *lay.select(tab_id)
     return send
 
 
@@ -619,33 +710,81 @@ def build():
                         return gr.update(choices=choices(), value=kept), lora_summary()
 
                     rescan_btn.click(do_rescan, [picks_state], [picker, scan_note])
+                    selection_state = gr.State(gen.new_selection_state())
                     out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil", buttons=["download", "fullscreen"])
+                    with gr.Row():
+                        selection_note = gr.Markdown(gen.selection_summary(gen.new_selection_state()))
+                        clear_sel_btn = gr.Button("Clear selection", size="sm", variant="secondary")
                     batch_gallery = gen.gallery()
                     status = gr.Textbox(label="Status", lines=5, interactive=False, elem_classes=["sl-statusbox"])
                     qwen_send = ui.send_row(send_targets(exclude=QWEN_TAB[0]))
-            generation = go.click(qwen_batch, [count, folder, prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick, model_pick,
-                                            second, mask, *borders, editor, encoder_pick],
-                     [out, status, batch_gallery])
+
+            def _select_qwen(sel_state, evt: gr.SelectData):
+                return gen.atomic_select_item(gen.session_key("qwen"), sel_state, evt.index)
+
+            def _clear_qwen(sel_state):
+                return gen.atomic_clear_selection(gen.session_key("qwen"), sel_state)
+
+            batch_gallery.select(
+                _select_qwen,
+                [selection_state],
+                [selection_state, out, selection_note],
+                queue=False,
+                show_progress="hidden",
+                api_visibility="private",
+            )
+            clear_sel_btn.click(
+                _clear_qwen,
+                [selection_state],
+                [selection_state, out, selection_note],
+                queue=False,
+                show_progress="hidden",
+                api_visibility="private",
+            )
+            generation = go.click(
+                qwen_batch_with_selection,
+                [selection_state, count, folder, prompt, negative, refs, width, height, steps, cfg, seed, picks_state, vae_pick, model_pick,
+                 second, mask, *borders, editor, encoder_pick],
+                [out, status, batch_gallery, selection_state, selection_note],
+            )
             generation.success(lora_summary, outputs=scan_note, show_progress="hidden", api_visibility="private")
-            return {"image_in": refs, "image_out": out, "send": qwen_send}
+            return {"image_in": refs, "image_out": out, "send": qwen_send, "selection": selection_state}
 
         first_tool = len(demo.fns)
         lay = layout.build(TOOL_GROUPS, inline={"g-make": [(*QWEN_TAB, qwen_tab)]}, build_kwargs=_tool_kwargs)
         for event in list(demo.fns.values())[first_tool:]:
             if event.fn and any(trigger == "click" for _, trigger in event.targets):
                 label = event.fn.__name__.strip("_").replace("_", " ")
-                if event.fn.__name__ in ("do_rescan", "toggle_settings", "reset_number", "dimensions"):
+                if event.fn.__name__ in (
+                    "do_rescan",
+                    "toggle_settings",
+                    "reset_number",
+                    "dimensions",
+                    "clear_selection",
+                    "_clear_qwen",
+                    "_clear_ideogram",
+                ):
                     continue
-                event.fn = live_console.watch(event.fn, "Qwen-Image" if event.fn is qwen_batch else label)
+                event.fn = live_console.watch(
+                    event.fn,
+                    "Qwen-Image" if event.fn in (qwen_batch, qwen_batch_with_selection) else label,
+                )
         list_input = {QWEN_TAB[0]: True, **{t.TAB_ID: getattr(t, "LIST_INPUT", False) for t in TOOLS}}
         # "Send this image to": every button goes to the image input of its tab, then opens that tab (and its group)
-        for part in lay.parts.values():
+        for source_tab_id, part in lay.parts.items():
             source = part.get("image_out")
+            sel = part.get("selection")
             for tab_id, btn in (part.get("send") or {}).items():
                 target = lay.parts.get(tab_id, {}).get("image_in")
                 if source is not None and target is not None:
-                    btn.click(_sender(lay, tab_id, list_input[tab_id]), source, [target, *lay.tabs_for(tab_id)],
-                              api_visibility="private")
+                    inputs = [source, sel] if sel is not None else source
+                    scope = source_tab_id if sel is not None else None
+                    btn.click(
+                        _sender(lay, tab_id, list_input[tab_id], source_scope=scope),
+                        inputs,
+                        [target, *lay.tabs_for(tab_id)],
+                        api_visibility="private",
+                    )
     return demo
 
 

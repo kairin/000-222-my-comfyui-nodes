@@ -26,6 +26,7 @@ from .model_inventory import (
     editor_inventory,
     fetch_models,
     inventory,
+    model_status,
     validate_model,
 )
 
@@ -137,7 +138,7 @@ class LlamaCppChat(comfy_io.ComfyNode):
             models_response.raise_for_status()
             models = inventory(models_response.json())
             validate_model(model, vision_required=image is not None, models=models)
-            was_loaded = models[model].get("status", {}).get("value") == "loaded"
+            was_loaded = model_status(models[model]) == "loaded"
             if not was_loaded:
                 load_response = session.post(f"{SERVER}/models/load", json={"model": model}, timeout=(3, 30), allow_redirects=False)
                 load_response.raise_for_status()
@@ -145,7 +146,14 @@ class LlamaCppChat(comfy_io.ComfyNode):
                 while True:
                     status_response = session.get(f"{SERVER}/v1/models", timeout=5)
                     status_response.raise_for_status()
-                    status = next((item.get("status", {}).get("value") for item in status_response.json()["data"] if item["id"] == model), None)
+                    payload = status_response.json()
+                    rows = payload.get("data") if isinstance(payload, dict) else None
+                    item = (
+                        next((row for row in rows if isinstance(row, dict) and row.get("id") == model), None)
+                        if isinstance(rows, list)
+                        else None
+                    )
+                    status = model_status(item)
                     if status == "loaded":
                         break
                     if status in ("error", "failed") or time.monotonic() >= deadline:

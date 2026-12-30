@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import copy
 import http.client
+import importlib
 import json
 import sys
 import urllib.parse
@@ -30,7 +31,9 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from custom_nodes.comfygo_model_registry import native_record
+native_record = importlib.import_module(
+    "custom_nodes.comfygo_model_registry.native_record"
+)
 
 try:
     import websocket  # type: ignore[import-not-found]

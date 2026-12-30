@@ -480,6 +480,8 @@ def run_queue_mode(
                 "seconds": elapsed,
                 "state": "ERROR",
                 "executed_nodes": executed_nodes,
+                "output_nodes": [],
+                "execution_evidence": "verified" if executed_nodes else "unknown",
                 "raw_answer": ws_err or "Timed out waiting for history",
                 "pass": timed_out_pass,
             }
@@ -489,8 +491,9 @@ def run_queue_mode(
         status_info = hist_entry.get("status") or {}
         status_str = str(status_info.get("status_str", "success"))
         outputs = hist_entry.get("outputs") or {}
-        if not executed_nodes and isinstance(outputs, dict):
-            executed_nodes = [str(k) for k in outputs]
+        output_nodes = (
+            sorted(str(k) for k in outputs) if isinstance(outputs, dict) else []
+        )
 
         all_imgs = _extract_images(outputs)
         download_imgs = list(all_imgs)
@@ -560,6 +563,8 @@ def run_queue_mode(
             if is_ok
             else "ERROR",
             "executed_nodes": executed_nodes,
+            "output_nodes": output_nodes,
+            "execution_evidence": "verified" if executed_nodes else "unknown",
             "raw_answer": raw_answer,
             "pass": is_ok,
         }

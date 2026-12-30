@@ -58,7 +58,8 @@ def validate(row):
     ):
         raise ValueError("BLOCKED use owner/repository and exact commit")
     if (
-        type(row["bytes"]) is not int
+        not isinstance(row["bytes"], int)
+        or isinstance(row["bytes"], bool)
         or row["bytes"] <= 0
         or not re.fullmatch("[0-9a-f]{64}", row["sha256"])
     ):

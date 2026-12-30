@@ -42,6 +42,7 @@ def config(
     review_zip="Review/target-review.zip",
     review_sha256=None,
     ring_sha256=None,
+    output_dir=None,
 ):
     """Build a run config. Supply results_id (Drive Results folder ID) for Drive API sync checks, or drive_root in c for local stubs."""
     require(
@@ -77,6 +78,21 @@ def config(
         not rz.is_absolute() and ".." not in rz.parts,
         "review_zip must stay inside root",
     )
+    resolved_output_dir = None
+    if output_dir is not None:
+        require(
+            isinstance(output_dir, (str, os.PathLike))
+            and bool(str(output_dir).strip()),
+            "Invalid output_dir",
+        )
+        out_path = Path(output_dir)
+        require(
+            out_path.is_absolute()
+            and ".." not in out_path.parts
+            and not out_path.is_symlink(),
+            "output_dir must be an absolute non-symlink path",
+        )
+        resolved_output_dir = str(out_path.resolve())
     return {
         "root": str(root),
         "worker": str(worker),
@@ -90,8 +106,30 @@ def config(
         "ring_sha256": ring_sha256,
         "run_name": run_name,
         "approved": approved,
+        "output_dir": resolved_output_dir,
         "scripts_dir": str(Path(__file__).resolve().parent),
     }
+
+
+def resolve_output_dir(c):
+    """Return the configured ComfyUI output directory for startup and history lookup."""
+    override = c.get("output_dir")
+    if override is not None:
+        require(
+            isinstance(override, (str, os.PathLike)) and bool(str(override).strip()),
+            "Invalid output_dir",
+        )
+        out_path = Path(override)
+        require(
+            out_path.is_absolute()
+            and ".." not in out_path.parts
+            and not out_path.is_symlink(),
+            "output_dir must be an absolute non-symlink path",
+        )
+        return out_path.resolve()
+    raw = Path(c["root"]) / "Results" / c["run_name"] / "Raw"
+    require(not raw.is_symlink(), "Linked output directory")
+    return raw
 
 
 def state(c, name):
@@ -174,7 +212,7 @@ def check_server(c):
     )
     cmd = Path("/proc", str(proc["pid"]), "cmdline").read_bytes().split(b"\x00")
     require(
-        str(Path(c["root"]) / "Results" / c["run_name"] / "Raw").encode() in cmd,
+        str(resolve_output_dir(c)).encode() in cmd,
         "Output directory mismatch",
     )
     require(not any(request("queue").values()), "Queue busy")
@@ -208,7 +246,7 @@ def start(c):
 
     with socket.socket() as sock:
         require(sock.connect_ex(("127.0.0.1", 8188)) != 0, "Port in use")
-    raw = run / "Raw"
+    raw = resolve_output_dir(c)
     raw.mkdir(parents=True, exist_ok=True)
     env = {
         k: v

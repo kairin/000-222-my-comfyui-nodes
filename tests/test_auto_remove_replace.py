@@ -17,6 +17,7 @@ import zlib
 from collections import Counter
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS_DIR = REPO_ROOT / "scripts" / "auto_remove_replace"
@@ -845,6 +846,221 @@ class TestRunToolOffline(unittest.TestCase):
             self.assertEqual(
                 rec["raw_answer"],
                 "ResizeImageMaskNode: TypeError: missing resize_type",
+            )
+            self.assertEqual(rec["output_nodes"], [])
+            self.assertEqual(rec["execution_evidence"], "verified")
+
+    def test_preview_only_history_with_empty_ws_track_keeps_evidence_unknown(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            api_path = tmp / "api.json"
+            api_path.write_text(
+                json.dumps({"7": {"_meta": {"title": "Preview"}, "inputs": {}}}),
+                encoding="utf-8",
+            )
+            rec_path = tmp / "records.jsonl"
+            os.environ["COMFYUI_URL"] = "http://127.0.0.1:8188"
+
+            class _EmptyWsClient(_FakeHttpClient):
+                def ws_track(
+                    self, client_id: str, prompt_id: str, timeout: float
+                ) -> list[str]:
+                    return []
+
+            def handler(
+                m: str, p: str, b: bytes | None, h: dict[str, str] | None
+            ) -> _FakeResp:
+                if p == "/queue":
+                    return _FakeResp(200, {"queue_running": [], "queue_pending": []})
+                if p == "/prompt":
+                    return _FakeResp(200, {"prompt_id": "p_prev"})
+                if p == "/history/p_prev":
+                    return _FakeResp(
+                        200,
+                        {
+                            "p_prev": {
+                                "status": {"status_str": "success"},
+                                "outputs": {
+                                    "7": {
+                                        "images": [
+                                            {
+                                                "filename": "preview_only_01.png",
+                                                "subfolder": "",
+                                                "type": "temp",
+                                            }
+                                        ]
+                                    }
+                                },
+                            }
+                        },
+                    )
+                if p.startswith("/view?"):
+                    return _FakeResp(200, b"PREVIEWDATA")
+                raise AssertionError(f"Unexpected call {m} {p}")
+
+            rc = self.run_mod.main(
+                [
+                    "--api",
+                    str(api_path),
+                    "--case",
+                    "PREV1",
+                    "--records",
+                    str(rec_path),
+                ],
+                client_factory=lambda *_: _EmptyWsClient(handler),
+            )
+            self.assertEqual(rc, 0)
+            rec = json.loads(rec_path.read_text(encoding="utf-8").strip())
+            self.assertEqual(rec["executed_nodes"], [])
+            self.assertEqual(rec["output_nodes"], ["7"])
+            self.assertEqual(rec["execution_evidence"], "unknown")
+            self.assertEqual((tmp / "preview_only_01.png").read_bytes(), b"PREVIEWDATA")
+
+    def test_delayed_history_polls_until_populated(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            api_path = tmp / "api.json"
+            api_path.write_text(
+                json.dumps({"2": {"_meta": {"title": "Save"}, "inputs": {}}}),
+                encoding="utf-8",
+            )
+            rec_path = tmp / "records.jsonl"
+            os.environ["COMFYUI_URL"] = "http://127.0.0.1:8188"
+            history_polls = 0
+
+            def handler(
+                m: str, p: str, b: bytes | None, h: dict[str, str] | None
+            ) -> _FakeResp:
+                nonlocal history_polls
+                if p == "/queue":
+                    return _FakeResp(200, {"queue_running": [], "queue_pending": []})
+                if p == "/prompt":
+                    return _FakeResp(200, {"prompt_id": "p_delay"})
+                if p == "/history/p_delay":
+                    history_polls += 1
+                    if history_polls == 1:
+                        return _FakeResp(200, {})
+                    return _FakeResp(
+                        200,
+                        {
+                            "p_delay": {
+                                "status": {"status_str": "success"},
+                                "outputs": {
+                                    "2": {
+                                        "images": [
+                                            {
+                                                "filename": "AutoEdit_delay_01.png",
+                                                "subfolder": "",
+                                                "type": "output",
+                                            }
+                                        ]
+                                    }
+                                },
+                            }
+                        },
+                    )
+                if p.startswith("/view?"):
+                    return _FakeResp(200, b"DELAYDATA")
+                raise AssertionError(f"Unexpected call {m} {p}")
+
+            with patch.object(self.run_mod.time, "sleep") as sleep_mock:
+                rc = self.run_mod.main(
+                    [
+                        "--api",
+                        str(api_path),
+                        "--case",
+                        "DELAY1",
+                        "--timeout",
+                        "5",
+                        "--records",
+                        str(rec_path),
+                    ],
+                    client_factory=lambda *_: _FakeHttpClient(handler),
+                )
+            self.assertEqual(rc, 0)
+            self.assertEqual(history_polls, 2)
+            sleep_mock.assert_called_once()
+            rec = json.loads(rec_path.read_text(encoding="utf-8").strip())
+            self.assertEqual(rec["status"], "success")
+            self.assertEqual(rec["executed_nodes"], ["1", "2"])
+            self.assertEqual(rec["output_nodes"], ["2"])
+            self.assertEqual(rec["execution_evidence"], "verified")
+            self.assertEqual((tmp / "AutoEdit_delay_01.png").read_bytes(), b"DELAYDATA")
+
+    def test_terminal_execution_error_recorded_cleanly_with_exit_one(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            api_path = tmp / "api.json"
+            api_path.write_text(
+                json.dumps({"1": {"_meta": {"title": "N"}, "inputs": {}}}),
+                encoding="utf-8",
+            )
+            rec_path = tmp / "records.jsonl"
+            os.environ["COMFYUI_URL"] = "http://127.0.0.1:8188"
+
+            class _EmptyWsClient(_FakeHttpClient):
+                def ws_track(
+                    self, client_id: str, prompt_id: str, timeout: float
+                ) -> list[str]:
+                    return []
+
+            def handler(
+                m: str, p: str, b: bytes | None, h: dict[str, str] | None
+            ) -> _FakeResp:
+                if p == "/queue":
+                    return _FakeResp(200, {"queue_running": [], "queue_pending": []})
+                if p == "/prompt":
+                    return _FakeResp(200, {"prompt_id": "p_term_err"})
+                if p == "/history/p_term_err":
+                    return _FakeResp(
+                        200,
+                        {
+                            "p_term_err": {
+                                "status": {
+                                    "status_str": "error",
+                                    "completed": False,
+                                    "messages": [
+                                        [
+                                            "execution_error",
+                                            {
+                                                "node_type": "KSampler",
+                                                "exception_type": "RuntimeError",
+                                                "exception_message": "CUDA out of memory",
+                                            },
+                                        ]
+                                    ],
+                                },
+                                "outputs": {"1": {"text": ["partial"]}},
+                            }
+                        },
+                    )
+                raise AssertionError(f"Unexpected call {m} {p}")
+
+            rc = self.run_mod.main(
+                [
+                    "--api",
+                    str(api_path),
+                    "--case",
+                    "TERMERR1",
+                    "--timeout",
+                    "10",
+                    "--records",
+                    str(rec_path),
+                ],
+                client_factory=lambda *_: _EmptyWsClient(handler),
+            )
+            self.assertEqual(rc, 1)
+            rec = json.loads(rec_path.read_text(encoding="utf-8").strip())
+            self.assertEqual(rec["status"], "error")
+            self.assertEqual(rec["state"], "ERROR")
+            self.assertIs(rec["pass"], False)
+            self.assertEqual(rec["executed_nodes"], [])
+            self.assertEqual(rec["output_nodes"], ["1"])
+            self.assertEqual(rec["execution_evidence"], "unknown")
+            self.assertEqual(
+                rec["raw_answer"], "KSampler (RuntimeError): CUDA out of memory"
             )
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-31 Consolidated Colab stage pipeline, DBOS workflows, and offline fixes
+
+- Add `scripts/colab_stage_pipeline.py`, `scripts/build_consolidated_colab.py`, and `notebooks/consolidated_comfy_colab.ipynb` with stage order, approval invalidation, ROI transforms, Kandinsky checks, and GNM guards.
+- Add self-hosted DBOS 3.9.0 workflows in `scripts/dbos_workflows.py`, offline SQLite tests in `tests/test_dbos_workflows.py`, and the `## DBOS Workflows` section in `AGENTS.md`.
+- Fix Spark `AR-01` and `AR-02` (`T013` to `T017`) to require callable vision validation and normalize router status during bounded single-load polling.
+- Sync `node_library/inventory.json`, `custom_nodes/spark_node_details/web/catalog.js`, `node_library/README.md`, and `README.md` to 117 registered node types.
+
+- Fix `scripts/batch_stage.py` output attribution so empty jobs hold instead of reusing earlier outputs.
+- Update `scripts/character_batch.py` to find `SaveImage` output nodes (including Krea node `"29"`), and separate `output_nodes` from `executed_nodes` in `scripts/auto_remove_replace/run.py` (`011 T019`).
+- Fix Ruff `0.4.4` and `0.17.0` checks in `scripts/` without changing `.pre-commit-config.yaml`, and allow wildcard `0.0.0.0` in `scripts/auto_remove_replace/build.py`.
+- Add per-session locked gallery selection and approval invalidation in `qwen-image-gradio`, and record FleetD gaps (`F1` to `F9`) in `docs/fleetd-wave-20261231.md`.
+
 ## 2026-12-30 Canonical Colab runtime modules
 
 - Merge `character_batch.py` branches so one module keeps `on_accepted` submission receipts and adds `manual_mask_sha256` and `report_file` review gates plus reference metadata in `job.json`.
