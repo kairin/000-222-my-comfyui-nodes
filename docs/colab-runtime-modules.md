@@ -15,6 +15,8 @@
 
 ## Configuration rules
 
+Use the [shared Colab guide](colab.md) for Drive paths, setup, failure reports and migration. The default batch root is `/content/drive/MyDrive/ComfyUI/Ideogram`. Older examples in the character-batch specification describe the previous root. Configure a legacy root explicitly only when continuing that tree. Use the matching Results folder ID and keep a single destination per run. The local test setting `drive_root` is unrelated to the notebook's `DRIVE_ROOT`.
+
 - Call `launch.config(inventory_sha, extras_sha, models_sha, run_name, approved=...)` with the 64-character hex digests of `inventory.json`, runtime `extras`, and `models.json`.
 - `results_id` is a parameter, not a constant in code (default `None`). Pass your own Drive `Results` folder ID for Drive API sync checks. When `results_id` is `None`, set `drive_root` in the config dict for a local folder stub or supply a custom sync verifier. `folder_batch.archive_completed` refuses to move originals when `results_id` is missing, so unverified files are never deleted.
 - Review overrides (`review_zip`, `review_sha256`, `ring_sha256`) come from `config` arguments or keys in `c`. The defaults do not pin a personal review archive or image.

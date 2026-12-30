@@ -47,7 +47,7 @@ GRADIO = notebook("LATEST_GRADIO_NOTEBOOK.txt")
 DOWNLOADER = notebook("LATEST_NOTEBOOK.txt")
 NOTEBOOKS = {"gradio": GRADIO, "downloader": DOWNLOADER}
 LOCAL_NAME = {"gradio": "qwen_run.log", "downloader": "lora_run.log"}
-DRIVE_DIR = {"gradio": "colab-data/models/_logs", "downloader": "colab-data/loras/_logs"}
+DRIVE_DIR = {"gradio": "ComfyUI/colab-data/models/_logs", "downloader": "ComfyUI/colab-data/loras/_logs"}
 
 
 def step0(nb):

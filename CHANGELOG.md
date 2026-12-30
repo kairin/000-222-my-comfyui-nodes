@@ -12,6 +12,12 @@
 - Fix Ruff `0.4.4` and `0.17.0` checks in `scripts/` without changing `.pre-commit-config.yaml`, and allow wildcard `0.0.0.0` in `scripts/auto_remove_replace/build.py`.
 - Add per-session locked gallery selection and approval invalidation in `qwen-image-gradio`, and record FleetD gaps (`F1` to `F9`) in `docs/fleetd-wave-20261231.md`.
 
+## 2026-12-30 Colab photo history
+
+- **Added** automatic, content-addressed storage of direct uploads and completed image stages in Vision Lab. Preserve originals, settings, revisions and related input records.
+- **Changed** both notebooks, local LoRA reader, model installer and character-batch defaults to use one `MyDrive/ComfyUI/` tree. Existing folders stay in place. See the [upgrade guide](docs/colab.md#existing-libraries) before downloading.
+- **Fixed** ambiguous non-default marker selection. The notebooks now stop if more than one alternative library matches. The [failure list](docs/colab.md#known-failures) tracks remaining issues and live acceptance work.
+
 ## 2026-12-30 Canonical Colab runtime modules
 
 - Merge `character_batch.py` branches so one module keeps `on_accepted` submission receipts and adds `manual_mask_sha256` and `report_file` review gates plus reference metadata in `job.json`.

@@ -3,6 +3,8 @@
 import gradio as gr
 from PIL import Image, ImageChops, ImageFilter, ImageOps
 
+from tabs import photo_history
+
 DEFAULT = "Reference images (optional, up to 10)"
 ROLES = {
     "head": (
@@ -101,7 +103,15 @@ def painted_mask(editor):
     return result.point(lambda value: 255 if value else 0)
 
 
+def _decoded(value, mode):
+    if value is None or isinstance(value, Image.Image):
+        return value
+    with Image.open(value) as image:
+        return ImageOps.exif_transpose(image).convert(mode)
+
+
 def preview_mask(editor, uploaded):
+    uploaded = _decoded(uploaded, "L")
     painted = painted_mask(editor)
     if painted is not None and uploaded is not None:
         raise gr.Error(
@@ -147,7 +157,7 @@ def controls():
         with gr.Accordion("Use a separate mask file instead", open=False):
             mask = gr.Image(
                 label="White selects, black preserves",
-                type="pil",
+                type="filepath" if photo_history.enabled() else "pil",
                 image_mode="L",
                 interactive=True,
                 visible=True,
@@ -179,7 +189,7 @@ def controls():
         )
     second = gr.Image(
         label="Second reference",
-        type="pil",
+        type="filepath" if photo_history.enabled() else "pil",
         interactive=True,
         visible=False,
         height=220,
@@ -214,6 +224,7 @@ def updates(picks, catalog):
 def prepare(mode, images, prompt, second, mask, borders, editor=None):
     if not mode:
         return images, prompt
+    second, mask = _decoded(second, "RGB"), _decoded(mask, "L")
     first, other, _ = ROLES[mode]
     images = list(images)
     if not images:

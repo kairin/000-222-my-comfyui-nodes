@@ -7,17 +7,22 @@ import time
 from pathlib import Path
 
 DRIVE = Path("/content/drive")
-RESULTS = DRIVE / "MyDrive/Ideogram/Results"
+RESULTS = DRIVE / "MyDrive/ComfyUI/Ideogram/Results"
+LEGACY_RESULTS = DRIVE / "MyDrive/Ideogram/Results"
 
 
 def guard(run):
+    parent = run.parent
     if (
         not os.path.ismount(DRIVE)
-        or not RESULTS.is_dir()
-        or run.resolve().parent != RESULTS.resolve()
+        or parent not in (RESULTS, LEGACY_RESULTS)
+        or not parent.is_dir()
+        or parent.resolve() != parent
         or run.is_symlink()
     ):
-        raise RuntimeError("BLOCKED use a mounted Ideogram/Results batch directory")
+        raise RuntimeError(
+            "BLOCKED use a mounted ComfyUI/Ideogram/Results batch directory"
+        )
     if not re.fullmatch("[A-Za-z0-9_-]+", run.name):
         raise ValueError("Invalid batch name")
 

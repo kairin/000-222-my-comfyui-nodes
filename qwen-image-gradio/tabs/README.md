@@ -6,6 +6,10 @@ and `tabs/layout.py` builds each one inside `with gr.Tab(module.TAB_LABEL, id=mo
 "Send this image to" button opens the target's group and then its tab (`Layout.select`). The same modules run in the
 Qwen-Image Colab app too, so a module must not depend on ZeroGPU or on `app.py`.
 
+## Colab photo history
+
+Follow [the shared Drive contract](../../docs/colab.md#photo-history). Use standard image, gallery and image-file inputs so [the private upload hooks](photo_events.py) can archive direct uploads. Register synchronous analysis callbacks in `ANALYSIS`. Generators call [`photo_history.record`](photo_history.py) for each completed image with its effective settings. Keep navigation, previews, selection and approval separate. Never put an API key or access token in settings.
+
 ## The contract
 
 ```python
