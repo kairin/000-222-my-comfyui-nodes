@@ -1,5 +1,7 @@
 # ComfyUI node library
 
+[Vision Lab in Colab — full GPU launch, layout preview and Drive setup](docs/vision-lab.md)
+
 This library contains 117 node types in seven groups. You can install one package or a complete group.
 The installer keeps your existing packages.
 [Optional AI CLI Image Generator](docs/cli-image.md)

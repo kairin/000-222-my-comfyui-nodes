@@ -1,0 +1,43 @@
+# Vision Lab in Google Colab
+
+| Goal | Notebook | Runtime |
+| --- | --- | --- |
+| Generate or analyze images | [Open full Vision Lab](https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/main/Vision_Lab_Full.ipynb) | GPU, preferably A100 |
+| Inspect the Gradio layout | [Open layout preview](https://colab.research.google.com/github/kairin/000-222-my-comfyui-nodes/blob/main/Vision_Lab_166_Preview.ipynb) | CPU |
+
+## Launch
+
+Use a fresh runtime. For a full run, grant the notebook access to the Colab secrets `HF_TOKEN` and `QWEN_APP_PASSWORD`. Choose **Runtime → Run all** and approve the Drive mount. The full launcher checks its cells against the GitHub copy on main before mounting Drive. Step 5 checks the selected release's app files. Step 8 downloads and verifies model files. Leave step 9 running and open its password-protected Gradio link as user `qwen`. Anyone with the link and password can use the app. Stop the cell and disconnect the runtime when finished to avoid further GPU charges.
+
+The preview uses the original interface with Python callbacks disabled. It installs UI packages without mounting Drive or downloading weights. Open the link under step 3.
+
+## Release selection and rollback
+
+Run all selects the highest numeric stable release-v-* tag. Drafts and prereleases are excluded. To use an older version, run only the first code cell, select the release and run the remaining cells. The warning allows you to continue. Restart the runtime before changing releases.
+
+The baseline is [release-v-166](https://github.com/kairin/000-222-my-comfyui-nodes/releases/tag/release-v-166) at commit `0bae616577cc5dfcbea1d31801ceb28235382174`. If release discovery fails, the selector offers this pin and warns that the latest release could not be confirmed. GitHub access is still needed. Each release supplies the app code. The full notebook keeps the #166 setup steps and resolves runtime packages separately.
+
+For future releases, use a new numbered tag and keep previous releases and tags intact. Verify the app manifest in the notebook named by LATEST_GRADIO_NOTEBOOK.txt before publishing. Test a fresh GPU launch and an older pin. Merging the launcher alone does not publish a release.
+
+## Drive storage
+
+Keep these paths under **My Drive/colab-data**. Move existing folders with their contents intact. The full launcher checks the old My Drive root for each qwen library if its marker is missing under colab-data. Update any older scripts with fixed paths separately.
+
+| Path | Contents |
+| --- | --- |
+| qwen-models/model_urls.txt | Model download list |
+| qwen-models/outputs | Generated images and settings |
+| qwen-models/_logs | UTC run logs and verification ledger |
+| qwen-loras | Existing LoRA weights, lora_urls.txt and optional lora_manifest.json |
+| ComfyUI/output | ComfyUI results |
+| Ideogram/Results | Ideogram results |
+
+Use the LoRA downloader to populate weights before launch. A URL list alone does not install adapters. Keep older output archives separate from active output folders.
+
+## Verify a run
+
+1. Confirm the selected release and the verified Drive log path. For #166 expect 62 verified application files.
+2. Check the package and GPU report, available storage and model verification. Confirm the expected LoRAs appear.
+3. Generate a test image and verify the image and settings in qwen-models/outputs.
+4. Stop the app and check the latest run-*.log for the shutdown message. The logger copies captured text and tracebacks after cells and attempts a sync every 15 seconds. It checks the mounted copy by reading it back. An interrupted runtime can lose unsynced lines. A failure before Drive mounts leaves only /content/qwen_run.log.
+5. Keep logs private and inspect them for sensitive content before sharing. Display-only output and secrets are intentionally excluded from normal logging.
