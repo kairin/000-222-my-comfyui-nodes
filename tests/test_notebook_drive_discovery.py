@@ -34,8 +34,10 @@ def discovery_block(nb):
 
 
 def discovery_ns(nb, drive_root):
-    g = {"os": os, "DRIVE_ROOT": str(drive_root)}
-    exec(discovery_block(nb), g)  # noqa: S102 -- run the notebook's own discovery code
+    g = {"os": os}
+    script = discovery_block(nb).replace("/content/drive/MyDrive", str(drive_root.parents[1]))
+    exec(script, g)  # noqa: S102 -- run the notebook's own discovery code
+    assert Path(g["DRIVE_ROOT"]) == drive_root
     return g
 
 
@@ -43,7 +45,7 @@ def test_notebooks_name_no_personal_drive_folders():
     for nb in NOTEBOOKS.values():
         raw = json.dumps(nb)
         assert "qwen-loras" not in raw and "qwen-models" not in raw
-        assert "MyDrive/colab-data" in raw
+        assert "MyDrive/ComfyUI/colab-data" in raw
 
 
 def test_discovery_code_is_identical_in_both_notebooks():
@@ -52,7 +54,7 @@ def test_discovery_code_is_identical_in_both_notebooks():
 
 @pytest.mark.parametrize("which", ["gradio", "downloader"])
 def test_defaults_to_generic_subfolders(tmp_path, which):
-    root = tmp_path / "MyDrive" / "colab-data"
+    root = tmp_path / "ComfyUI" / "colab-data"
     g = discovery_ns(NOTEBOOKS[which], root)
     lora = g["discover_drive_dir"]("loras", ("lora_urls.txt", "lora_manifest.json"))
     models = g["discover_drive_dir"]("models", ("model_urls.txt", "vae"))
@@ -62,7 +64,7 @@ def test_defaults_to_generic_subfolders(tmp_path, which):
 
 @pytest.mark.parametrize("which", ["gradio", "downloader"])
 def test_finds_marker_subfolder_and_ignores_hidden_and_logs(tmp_path, which):
-    root = tmp_path / "colab-data"
+    root = tmp_path / "ComfyUI" / "colab-data"
     chosen = root / "my-lora-collection"
     chosen.mkdir(parents=True)
     (chosen / "lora_urls.txt").write_text("# list\n")
@@ -77,7 +79,7 @@ def test_finds_marker_subfolder_and_ignores_hidden_and_logs(tmp_path, which):
 
 
 def test_default_folder_with_marker_wins_over_other_matches(tmp_path):
-    root = tmp_path / "colab-data"
+    root = tmp_path / "ComfyUI" / "colab-data"
     default = root / "models"
     other = root / "my-models"
     default.mkdir(parents=True)
@@ -117,3 +119,30 @@ def test_app_qwen_lora_glob_skips_dot_cache(tmp_path, monkeypatch):
     (root / ".cache" / "b.safetensors").write_bytes(b"x")
     found = mod.discover(patterns=[str(root / "**/*.safetensors")])
     assert [i.path for i in found.values()] == [str(root / "repo" / "a.safetensors")]
+
+
+@pytest.mark.parametrize("which", ["gradio", "downloader"])
+def test_legacy_outside_root_is_not_selected_or_changed(tmp_path, which):
+    old = tmp_path / "colab-data" / "loras"
+    old.mkdir(parents=True)
+    marker = old / "lora_urls.txt"
+    marker.write_text("legacy")
+    root = tmp_path / "ComfyUI" / "colab-data"
+    g = discovery_ns(NOTEBOOKS[which], root)
+    assert g["discover_drive_dir"]("loras", ("lora_urls.txt",)) == str(root / "loras")
+    assert marker.read_text() == "legacy"
+
+
+@pytest.mark.parametrize("which", ["gradio", "downloader"])
+def test_duplicate_markers_and_symlink_escape_stop_before_writing(tmp_path, which):
+    root = tmp_path / "ComfyUI" / "colab-data"
+    for name in ("a", "b"):
+        (root / name).mkdir(parents=True)
+        (root / name / "model_urls.txt").write_text("test")
+    g = discovery_ns(NOTEBOOKS[which], root)
+    with pytest.raises(SystemExit, match="multiple models"):
+        g["discover_drive_dir"]("models", ("model_urls.txt",))
+    assert not (root / "models").exists()
+    (root / "models").symlink_to(tmp_path)
+    with pytest.raises(SystemExit, match="real Drive folders"):
+        g["discover_drive_dir"]("models", ("model_urls.txt",))

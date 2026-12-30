@@ -29,7 +29,7 @@ import qwen_lora
 import ui_style as ui
 from tabs import gpu as lab_gpu
 from tabs import drive_loras, generation as gen, inference_timing, live_console, lora_inputs
-from tabs import layout
+from tabs import layout, photo_events, photo_history
 from tabs.common import save_png
 
 _local = os.path.expanduser("~/Apps/Qwen-Image-2.1")
@@ -38,7 +38,7 @@ MODEL_DIR = os.path.expanduser(
     os.environ.get("QWEN_MODEL_DIR") or (_local if os.path.isdir(_local) else "Qwen/Qwen-Image-2.1")
 )
 OFFLOAD = os.environ.get("QWEN_OFFLOAD", "0") == "1"  # low-VRAM GPUs: slower, ~12 GB+
-OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "outputs")   # the notebook: MyDrive/colab-data/models/outputs
+OUT_DIR = Path(os.environ.get("QWEN_OUTPUT_DIR") or Path(__file__).parent / "outputs")   # the notebook: MyDrive/ComfyUI/outputs
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 WARN_ACTIVE = 4  # stacking more LoRAs than this often degrades the image
 
@@ -465,6 +465,19 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
         meta.update(vae_diff_vs_original=diff, original_vae_image=original_path.name)
         vae_note = "\n" + diff_note(vae, diff) + f"\noriginal VAE image: {original_path}"
     path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+    if photo_history.enabled():
+        inputs = list(refs or []) + [item for item in (second, mask) if item is not None]
+        files = {"result.png": path}
+        if original_img is not None:
+            files["original-vae.png"] = original_path
+        painted = lora_inputs.painted_mask(editor)
+        if painted is not None:
+            files["painted-mask.png"] = painted
+        settings = {k: v for k, v in meta.items()
+                    if k not in ("seconds", "timings_seconds", "runtime", "original_vae_image")}
+        settings.update(adapter=mode, borders=[left, top, right, bottom], references=len(refs or []),
+                        separate_mask=mask is not None, second_reference=second is not None)
+        photo_history.record("qwen", inputs, files, settings)
     model_note = f"{model} | {steps} steps | " if MODEL_VARIANTS else ""
     te_note = f"TE: {encoder_name} | " if encoder_name != STOCK_ENCODER else ""
     status = (f"{model_note}{te_note}seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}{vae_note}"
@@ -542,6 +555,9 @@ def _tool_kwargs(tool) -> dict:
 def build():
     with gr.Blocks(fill_width=True, title=f"{ui.BRAND}: Qwen-Image 2.1 and vision tools") as demo:
         ui.brand_bar()
+        if photo_history.enabled():
+            ui.note("Drive history on · Uploads, settings and image results are kept in ComfyUI/Photos. "
+                    "Clearing a field keeps its Drive copy.")
         scan_note = live_console.panel(demo, MODEL_DIR, lora_summary())
 
         def qwen_tab() -> dict:
@@ -619,7 +635,9 @@ def build():
                         return gr.update(choices=choices(), value=kept), lora_summary()
 
                     rescan_btn.click(do_rescan, [picks_state], [picker, scan_note])
-                    out = gr.Image(label="Result (RGBA keeps transparency)", format="png", type="pil", buttons=["download", "fullscreen"])
+                    out = gr.Image(label="Result (RGBA keeps transparency)", format="png",
+                                   type="filepath" if photo_history.enabled() else "pil", image_mode=None,
+                                   interactive=False, buttons=["download", "fullscreen"])
                     batch_gallery = gen.gallery()
                     status = gr.Textbox(label="Status", lines=5, interactive=False, elem_classes=["sl-statusbox"])
                     qwen_send = ui.send_row(send_targets(exclude=QWEN_TAB[0]))
@@ -631,7 +649,9 @@ def build():
 
         first_tool = len(demo.fns)
         lay = layout.build(TOOL_GROUPS, inline={"g-make": [(*QWEN_TAB, qwen_tab)]}, build_kwargs=_tool_kwargs)
-        for event in list(demo.fns.values())[first_tool:]:
+        tool_events = list(demo.fns.values())[first_tool:]
+        photo_events.bind(tool_events)
+        for event in tool_events:
             if event.fn and any(trigger == "click" for _, trigger in event.targets):
                 label = event.fn.__name__.strip("_").replace("_", " ")
                 if event.fn.__name__ in ("do_rescan", "toggle_settings", "reset_number", "dimensions"):

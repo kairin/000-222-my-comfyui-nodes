@@ -36,6 +36,7 @@ from tabs import cull_models as models
 from tabs import cull_score as score
 from tabs import cull_views as views
 from tabs import dinov3_model as dm
+from tabs import photo_history
 
 TAB_ID = "photo_cull"
 TAB_LABEL = "Culling"
@@ -218,8 +219,12 @@ def _status(state: dict) -> str:
 def _scan_outputs(state: dict):
     scored = state["scored"]
     captions = state.get("captions", {})
+    reports = export.write_summary(scored, _meta(state), captions)
+    if photo_history.enabled() and state["source"] == "upload":
+        photo_history.record("photo_cull", state["photos"]["path"].tolist(),
+                             {"report.csv": reports[0], "summary.json": reports[1]}, state["settings"])
     return (views.keeper_items(scored), views.group_items(scored), views.table(scored, captions),
-            export.write_summary(scored, _meta(state), captions), _status(state))
+            reports, _status(state))
 
 
 def photo_cull(files: list[str] | None, backbone: str = dm.DEFAULT_BACKBONE, threshold: float = TUNED["ViT-B/16"],
@@ -610,7 +615,7 @@ def build() -> dict:
                     files = gr.File(file_count="multiple", file_types=["image", ".heic", ".heif"], type="filepath",
                                     label=f"Photos (up to {MAX_PHOTOS})")
                     folder = gr.Textbox("", label="Or a local folder (its photos, not its subfolders)",
-                                        placeholder="/content/drive/MyDrive/photos", visible=ingest.folder_allowed())
+                                        placeholder="/content/drive/MyDrive/ComfyUI/Photos", visible=ingest.folder_allowed())
                     with gr.Group():
                         backbone = gr.Dropdown(dm.choices(), value=dm.DEFAULT_BACKBONE, label="Backbone")
                         threshold = gr.Slider(*THRESHOLD_RANGE, value=default_threshold(dm.DEFAULT_BACKBONE),

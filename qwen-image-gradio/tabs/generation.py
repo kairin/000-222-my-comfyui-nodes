@@ -133,7 +133,7 @@ def output_root():
 
 
 def home_enabled():
-    return local_folders_allowed() and not os.getenv("COLAB_RELEASE_TAG")
+    return local_folders_allowed() and not os.getenv("COLAB_RELEASE_TAG") and not os.getenv("LAB_PHOTO_DIR")
 
 
 def allowed_folder(root, folder):

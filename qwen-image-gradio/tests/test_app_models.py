@@ -145,3 +145,20 @@ def test_measure_stages_and_restore_on_error(monkeypatch):
         raise ValueError
     assert timer.seconds == {"Prompt encoding": 2, "Denoising": 1, "VAE decoding": 1}
     assert pipe.encode_prompt is pipe.transformer.forward is pipe.vae.decode is identity
+
+
+def test_qwen_history_keeps_reference_and_resolved_settings(variants, tmp_path, monkeypatch):
+    photos = tmp_path / "Photos"
+    monkeypatch.setenv("LAB_PHOTO_DIR", str(photos))
+    monkeypatch.setattr(app, "OUT_DIR", tmp_path)
+    cpu_generator = torch.Generator
+    monkeypatch.setattr(app.torch, "Generator", lambda *_: cpu_generator())
+    src = tmp_path / "source.png"
+    Image.new("RGBA", (8, 8), (255, 0, 0, 128)).save(src)
+    app.generate("test", "", [(str(src), None)], 8, 8, 40, 1.0, 7, {}, "original", TURBO,
+                 progress=lambda *a, **kw: None)
+    receipt, = photos.glob("*/stages/qwen/*/stage.json")
+    data = json.loads(receipt.read_text())
+    assert data["inputs"] == [data["photo"]]
+    assert data["settings"]["steps"] == 8 and data["settings"]["seed"] == 7
+    assert (photos / data["photo"] / "original.png").read_bytes() == src.read_bytes()

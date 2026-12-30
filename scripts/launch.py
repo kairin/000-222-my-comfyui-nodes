@@ -36,7 +36,7 @@ def config(
     run_name,
     approved=False,
     *,
-    root="/content/drive/MyDrive/Ideogram",
+    root="/content/drive/MyDrive/ComfyUI/Ideogram",
     worker="/content/worker",
     results_id=None,
     review_zip="Review/target-review.zip",

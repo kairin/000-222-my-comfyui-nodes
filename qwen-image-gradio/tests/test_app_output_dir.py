@@ -1,5 +1,5 @@
 """Where the app saves each image and its .json record: QWEN_OUTPUT_DIR (the notebook's step 9 sets it to
-MyDrive/colab-data/models/outputs, so the images are kept after the Colab runtime is deleted), else outputs/ next to app.py.
+MyDrive/ComfyUI/outputs, so the images are kept after the Colab runtime is deleted), else outputs/ next to app.py.
 A live Colab run had no copy anywhere but the runtime's own disk."""
 import importlib.util
 from pathlib import Path
@@ -19,7 +19,7 @@ def load_app(monkeypatch, value):
 
 
 def test_qwen_output_dir_sets_the_folder_and_makes_it(monkeypatch, tmp_path):
-    out = tmp_path / "drive" / "colab-data" / "models" / "outputs"          # parents do not exist yet
+    out = tmp_path / "drive" / "ComfyUI" / "outputs"          # parents do not exist yet
     assert load_app(monkeypatch, str(out)).OUT_DIR == out and out.is_dir()
 
 

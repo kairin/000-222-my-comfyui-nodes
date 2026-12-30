@@ -17,7 +17,7 @@ Owner decision, 2026-12-20. This replaces an earlier decision on the same day no
 
 How to use it:
 
-1. In `colab-data/models/model_urls.txt` on Drive, add the file's URL after the standard model:
+1. In `ComfyUI/colab-data/models/model_urls.txt` on Drive, add the file's URL after the standard model:
    `https://huggingface.co/OWNER/REPO/blob/main/vae/NAME.safetensors`
 2. Run the notebook. Step 8 downloads the file with the ledger rules and converts it once into `vae_diffusers/<file name>/` next to it on Drive. The conversion and a strict-load check run through uv in the app's environment from step 6 (`UV_APP`, the same command that starts the app). A new conversion is written to a `.tmp` folder and replaces the old folder only after the strict load passes; if anything fails, the `.tmp` folder is removed, the old folder stays, and the app offers only the original VAE (step 8 prints a warning). A later run reuses the folder when `converted.json` still matches the file that Hugging Face publishes, the converter script and the base VAE config (all three by SHA-256); a reuse writes nothing, so it needs no free Drive space. Folders made before this record existed are converted once more.
 3. In the app, a **VAE** choice appears. With **original**, nothing changes. With the community VAE, the app runs the denoising once and decodes the same latents with both VAEs. The result is the community image. Only the decoders are compared: the latents are scaled with the original VAE's settings, and in edit mode the reference images are encoded by the original VAE. The status line says whether the two images are identical, and if not, gives the maximum and mean pixel difference and the PSNR. Both images and the numbers are saved in `outputs/`.

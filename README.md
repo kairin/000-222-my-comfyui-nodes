@@ -94,7 +94,11 @@ Future Dynamo adoption (`R11` in the [distributed encoding spec](specs/010-distr
 
 ## Colab workflow
 
-The [Kandinsky Colab integration plan](docs/kandinsky-colab-integration.md) records the consolidated notebook design, the r5090 smoke test, and the Google Drive migration sequence.
+Start with [Colab setup and Drive storage](docs/colab.md). The notebooks write under `MyDrive/ComfyUI/`. Vision Lab saves uploads and image-stage history to `Photos/`. Read [existing library migration](docs/colab.md#existing-libraries) before switching an older installation.
+
+- [Known failures, current limitations and checks](docs/colab.md#known-failures)
+- [Runtime modules and character batch](docs/colab-runtime-modules.md)
+- [Planned consolidated notebook and Kandinsky](docs/kandinsky-colab-integration.md)
 
 ## Sources and licenses
 

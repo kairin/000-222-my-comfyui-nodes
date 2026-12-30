@@ -27,7 +27,7 @@ import torch
 from PIL import Image
 
 import ui_style as ui
-from tabs import generation, gpu, live_console
+from tabs import generation, gpu, live_console, photo_history
 from tabs.common import open_rgb, path_of, save_png
 
 TAB_ID = "ideogram"
@@ -302,7 +302,7 @@ def _times(timings: dict) -> str:
     return ", ".join(f"{k} {v:.1f}s" for k, v in timings.items())
 
 
-def _keep(image: Image.Image, record: dict, target=None) -> str:
+def _keep(image: Image.Image, record: dict, target=None, refs=None) -> str:
     """A temporary PNG for the UI; with QWEN_OUTPUT_DIR also a saved copy and its .json record (like Qwen-Image)."""
     path = save_png(image, "ideogram46_")
     out = target or os.environ.get("QWEN_OUTPUT_DIR")
@@ -311,6 +311,8 @@ def _keep(image: Image.Image, record: dict, target=None) -> str:
         saved = Path(out) / f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}-ideogram-s{record['seed']}.png"
         image.save(saved)
         saved.with_suffix(".json").write_text(json.dumps(record, indent=2))
+    photo_history.record("ideogram", refs or [], {"result.png": path},
+                         {k: v for k, v in record.items() if k != "seconds"})
     return path
 
 
@@ -343,7 +345,8 @@ def ideogram_generate(prompt: str, refs: list | None, width: float, height: floa
     image, caption, timings = _run(text, images, width, height, int(steps), seed, bool(snapback), magic, encoder, guidance, negative)
     path = _keep(image, dict(model=MODEL_ID, prompt=text, caption=caption, encoder=encoder, seed=seed,
                              steps=int(steps), size=image.size, refs=len(images), seconds=timings,
-                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else ""), target)
+                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else "",
+                             snapback=bool(snapback), magic_prompt=magic, edit_side=edit_side), target, refs)
     status = f"{encoder} | {image.size[0]}x{image.size[1]} | seed {seed} | {_times(timings)}"
     history = [(path, f"{encoder}: {text[:70]}")] + list(history or [])
     return path, seed, caption, status, history[:12], history[:12]
@@ -371,7 +374,8 @@ def ideogram_compare(prompt: str, refs: list | None, width: float, height: float
             continue
         path = _keep(image, dict(model=MODEL_ID, prompt=text, caption=caption, encoder=name, seed=seed,
                                  steps=int(steps), size=image.size, refs=len(images), seconds=timings,
-                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else ""), target)
+                             guidance_scale=guidance, negative_prompt=negative if guidance > 1 else "",
+                             snapback=bool(snapback), magic_prompt=magic, edit_side=edit_side), target, refs)
         shots.append((path, f"{name} | seed {seed} | {_times(timings)}"))
         if caption:
             captions.append(f"**{name}:** {caption}")

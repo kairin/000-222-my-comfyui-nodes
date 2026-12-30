@@ -1,4 +1,4 @@
-"""Step 7: every download URL comes from the list file on Drive (MyDrive/colab-data/models/model_urls.txt); the notebook
+"""Step 7: every download URL comes from the list file on Drive (MyDrive/ComfyUI/colab-data/models/model_urls.txt); the notebook
 and the app name no model, so a model that is taken down later is not named in them. A [name] section in the list is a
 model variant. These tests run the notebook's own step 7 text with a folder as Drive (made-up repo names)."""
 import json
