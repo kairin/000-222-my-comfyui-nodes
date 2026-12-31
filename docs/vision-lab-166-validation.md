@@ -1,8 +1,15 @@
 # Vision Lab #166 validation
 
+Completed interface reference: [offline guide and screenshot index](vision-lab-166-reference/README.md).
+The reference includes [sanitized findings and evidence boundaries](vision-lab-166-reference/FINDINGS.md).
+
 ## CPU preview findings
 
 The High-RAM CPU run of Vision_Lab_166_Preview.ipynb selected release-v-166 (0bae616577cc). Gradio started and reported 818 blocks and 251 registered functions. All three tracebacks in the supplied log ended with “Layout preview only. This action requires the full notebook.”
+
+A separate CPU preview session on 31 December 2026 confirmed 11 tracebacks,
+all ending with the same deliberate layout-preview error. This was a different
+session from the earlier supplied log.
 
 The preview replaces backend callbacks with that error and skips load and tick callbacks. The run confirms layout startup only. It gives no evidence of CPU incompatibility or successful inference. Switching this preview to GPU leaves the same restrictions in place. Its temporary vision-preview-*/preview.log is lost when the runtime is deleted.
 
