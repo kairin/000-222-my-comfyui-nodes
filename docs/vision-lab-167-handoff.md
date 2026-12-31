@@ -1,0 +1,78 @@
+# Vision Lab #167 | Design, verification and handoff
+
+**Status — planning only.** No #167 code or release is implied. Start with R1. Each round can be a separate conversation. Read the [baseline validation](vision-lab-166-validation.md) alongside this handoff.
+
+## Start a new conversation
+
+> Read this handoff and the repository instructions. Work on R1 only. Confirm the current GitHub main, the launcher introduced in PR #172 and the frozen release-v-166 commit before editing. Work separately from main. Preserve strict verification before Drive access. Reproduce the mismatch, make only the documented source correction for #167 and run the regression checks. Report the diff, evidence, remaining blockers and the next round. Do not publish, merge, allocate a GPU or change Drive data in this round.
+
+For subsequent chats replace the R1 instructions with the chosen round, include the latest checkpoint and specify whether the work is review or implementation. A new chat may have a different workspace. Attach this document if the local path is unavailable. Never transfer credentials, private logs or pairing tokens.
+
+## Baseline and evidence
+
+- Repository [kairin/000-222-my-comfyui-nodes](https://github.com/kairin/000-222-my-comfyui-nodes). The application [release-v-166](https://github.com/kairin/000-222-my-comfyui-nodes/releases/tag/release-v-166) must stay at `0bae616577cc5dfcbea1d31801ceb28235382174`. Keep every published release available. #167 denotes the next product version, independent of GitHub PR numbering.
+- [PR #172](https://github.com/kairin/000-222-my-comfyui-nodes/pull/172) introduced the launchers on main at `1cf1880f2e10d90d9636d97dca3860afb1705343`. Inspect that tree for `Vision_Lab_Full.ipynb` and `Vision_Lab_166_Preview.ipynb`. The release tag contains the application. Selecting it does not roll back the launcher. Do not assume the local checkout represents main.
+- Full launch stopped at Step 0, zero-based cell 3. GitHub fingerprint `31c6d528f189` becomes the reported `cfb7be48d245` when one trailing ASCII space after `# --- end GitHub version check ---` is removed. The cause of the edit is unknown. Correct that source line only. Never trim arbitrary source, whitelist a hash or bypass a failed check.
+- Preview ran Gradio 6.34.0 using the real build, theme and CSS. The observed 818 blocks and 251 functions establish UI construction only. Mocked libraries and replaced callbacks explain the layout-only errors on CPU and G4. Full GPU startup, inference and visual parity remain unverified.
+- Compare Full steps 0, 3, 5, 7–9 with the #166 LoRA downloader and `qwen-image-gradio/model_list.py`, `tabs/drive_loras.py`, `tabs/common.py` and `app.py`. The downloader records modification time but its reuse decision checks presence, length and prior expected digest. Full Step 3 discovers files and manifest rows. Neither establishes fresh content equality for every LoRA at startup.
+- Paginate every inventory listing. Compare current paths, sizes and available digests with the ledger. Weights and display entries may differ by design. Recheck live quota and keep personal audit details private.
+
+## Product contract
+
+1. Start local logging. Verify the open launcher against the published source before Drive, secrets or dependency work. Fail closed with the existing warnings on unavailable source or mismatch. Guard later cells and invalidate a prior success on rerun. The #166 fingerprint excludes outputs, metadata and the existing GITHUB_REF setting. Preserve that behavior and separately verify the intended source reference.
+2. Enumerate all pages of published numeric release-v-* releases, excluding drafts and prereleases. Default to the highest numeric version. Allow older pins with a warning. Preserve the known #166 fallback when release discovery fails, only after launcher verification and subject to the exact commit guard. Validate selected application files against the appropriate release manifest before execution. Abort a mid-run release change.
+3. After verification, connect Drive and resolve a unique private configuration. Validate schema and folder IDs, including logs, models, LoRAs, caches, datasets, exports and outputs. Resolve moved folders by ID. Missing, ambiguous or inaccessible configuration must yield a clear diagnostic before writes. Keep user-specific paths, URLs, budgets and preferences in Drive. Keep integrity rules and executable code in reviewed source. Use only HF_TOKEN and QWEN_APP_PASSWORD in Colab Secrets.
+4. Use three independently collapsible peer sections for initialization, dependencies and Vision Lab. Retain text, forms, Run all order and final changelog. Use runtime controls that leave cell source unchanged. Keep one compact real Gradio builder and theme. Show unsupported tools with a reason. Preserve all #166 tools including on-demand NSFW Check. Defer tool consolidation, GNM and generation redesign.
+5. **Verify on every launch. Preloading is optional.** Default unchecked. CPU with preload prepares reusable files and opens a functional preview. GPU with preload unchecked verifies and reuses files, repairs required dependencies and fetches optional ones on demand. Proposed edge cases for review — CPU unchecked opens preview without bulk downloads, GPU checked preloads before full launch. Hardware controls inference. The checkbox controls downloads. Neither suppresses verification.
+6. Preserve LoRA URL rules, manifest visibility filters, incremental downloads, storage limits, full recheck and existing valid data. Treat quota, license access and runtime disk as independent constraints. Check live Drive API quota and reserve before writes. Do not use mounted disk capacity as account quota. Never silently expand the original cache limits.
+
+## Verification and repair decisions
+
+Keep three distinct sources of evidence. Private configuration describes desired dependencies and pinned revisions. A paginated Drive inventory describes actual files. Persistent verification ledgers record prior successful comparisons. The display manifest controls visibility only. Read existing ledgers and checksum history before creating any replacement. Preserve originals and compatibility with #166.
+
+Each record should include logical key, category, required mode, source revision and relative filename, expected size and digest with provenance, Drive file ID and version, observed digest, method, timestamp and status. Recheck the file version before committing a result. Avoid conflicting writes from simultaneous sessions.
+
+| Situation | Required behavior and test |
+|---|---|
+| Quick check on every launch | Compare expected revision, ID, size and current Drive SHA-256 with trusted evidence. Unchanged files require zero weight downloads. |
+| Rename or move | Resolve by stable ID, verify content, then update private inventory. |
+| Missing record or unavailable Drive digest | Hash the existing bytes against trusted source evidence first. Without an expected digest label integrity unknown. Never promote size alone to verified. |
+| Changed size, version or same-size substitution | Target the affected file for revalidation. Exclude invalid content from use. |
+| New upstream revision | Report availability and keep the selected pin. |
+| Missing or invalid required file | Check access and space, stage repair, verify and publish only the valid replacement. Block the affected operation if unresolved. |
+| Optional missing file | List it. Preload eligible items when requested, otherwise fetch on demand. |
+| Interrupted transfer or ledger write | Resume where supported or retry. Preserve last good files and records. No partial file may be marked complete. |
+| Full verification | Preserve FORCE_REVERIFY and offer Reverify All to read and hash every selected file. |
+| Partial listing or permission failure | Mark inventory incomplete. Never interpret unseen files as deleted or start bulk repairs. |
+
+Dashboard rows cover LoRAs, display manifest, VAEs, generation, detection, segmentation, classification and packages. Show verified, missing, invalid, unknown and pending counts, live free space, expected download bytes and last sync. Provide View Details, Reverify All and Repair Missing. Distinguish file integrity, successful model loading and successful inference.
+
+## Logging and retrieval
+
+Begin locally before verification. After authorized Drive configuration resolution, backfill local events and maintain a private session index with run ID, launcher fingerprint, release, commit, mode, current step, heartbeat, sync status and log references. Capture sanitized output and exceptions, hardware, quota, download decisions, app startup and final status. Sync after cells, periodically during long operations, on errors and at shutdown. Verify readback, retry failed writes and show outstanding local data. Never log secret values, authenticated URLs or private image content.
+
+Test retrieval from a separate Drive client using the index and session ID. Match the release and last sync, inspect gaps and return the first failure. Stale heartbeat means possibly interrupted. A pre-mount failure or sudden shutdown can leave only local output. Keep a local export option. CLI session visibility does not guarantee browser runtime file access.
+
+## Work breakdown and acceptance checklist
+
+| Round | Depends on | Deliverable and exit evidence |
+|---|---|---|
+| [ ] R1 | None | Separate #167 candidate from verified main. Reproduce both fingerprints. Remove one space only. Show exact diff, syntax checks, unchanged release pin, and tests that meaningful edits and unavailable source stop before Drive. |
+| [ ] R2 | R1 | Test the full launcher against its corresponding published candidate source without weakening checks. Record the source ref explicitly. A branch copy comparing against unchanged main should fail. On an authorized GPU run capture steps 0–9, actual release and hardware, Drive log readback, app checksums, model preparation, login and tabs. Stop before generation. Record first failure and resolve before broader changes. |
+| [ ] R3 | R2 | Define private configuration and path resolver. Dry-run existing folders, moved IDs, duplicates and denied access. Demonstrate no data moves or public personal paths. |
+| [ ] R4 | R3 | Add session index, sanitized logging and retrieval. Demonstrate pre-mount failure, Drive outage, retry, recovery, incomplete session detection and retrieval in another client. |
+| [ ] R5 | R3, R4 | Build read-only inventory and ledger reconciliation. Test every verification row above with fixtures, including over 100 files, separate visibility records and a same-size substitution. Report planned repairs without downloads. |
+| [ ] R6 | R5 | Integrate LoRA downloader and staged dependency repair. Test interrupted writes, low quota, denied models, pinned revisions and a second run with zero redundant downloads. Demonstrate #166 can still read its records. |
+| [ ] R7 | R6 | Integrate three sections, runtime controls, dashboard and real CPU/GPU callbacks. Test all four hardware/preload combinations, collapsed Run all, Drive selection, compact visual parity and disabled GPU actions on CPU. |
+| [ ] R8 | R7 | Run end-to-end CPU preparation followed by fresh GPU reuse. Verify old-pin warning and rollback, logging and release manifest. Update repository and notebook changelogs. Review evidence before any publication. Retain #166 and all earlier releases. |
+
+**R2 publication decision.** The source fix changes the fingerprint. Agree on a review reference or separately approve publishing the minimal launcher correction before the live test. Offline tests alone cannot establish Colab startup. Do not publish release-v-167 as a workaround.
+
+## Checkpoint to update after each round
+
+- Completed round and status — planning complete, R1 pending
+- Branch, commit and source reference — no #167 implementation yet
+- Evidence — record test commands, outcomes and sanitized run IDs
+- Remaining blockers — full launch stopped at fingerprint check
+- Next action — start R1 with the prompt above
+- Rollback — preserve the original launcher snapshot and #166 tag. Keep private data compatible. Never move a published tag.
