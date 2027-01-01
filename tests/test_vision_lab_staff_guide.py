@@ -18,6 +18,7 @@ EXPECTED_WEBP_FILES = (
     "guide_visual_masks.webp",
     "guide_visual_crop_stitch.webp",
     "guide_visual_passport_attire.webp",
+    "guide_visual_reconstruct_dummy.webp",
 )
 
 ALL_TAB_TITLES = (
@@ -244,10 +245,10 @@ def test_staff_guide_zip_images_and_lists_valid():
         )
     html_imgs = re.findall(r'<img\s+src="([^"]+)"', html_doc)
     md_imgs = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", md_doc)
-    assert len(html_imgs) == 7
-    assert len(md_imgs) == 7
+    assert len(html_imgs) == 8
+    assert len(md_imgs) == 8
     for ref in set(html_imgs + md_imgs):
         assert ref.startswith("images/")
         assert "home-staff-guide/" not in ref
         assert f"home-staff-photo-guide/{ref}" in names
-    assert html_doc.count("<ol>") == 4
+    assert html_doc.count("<ol>") == 5
