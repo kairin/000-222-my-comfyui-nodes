@@ -691,6 +691,12 @@ def _tool_kwargs(tool) -> dict:
 def build():
     with gr.Blocks(fill_width=True, title=f"{ui.BRAND}: Qwen-Image 2.1 and vision tools") as demo:
         ui.brand_bar()
+        try:
+            from tabs import staff_guide
+
+            staff_guide.render_as_is_banner()
+        except ImportError as exc:
+            print(f"[tabs] tabs.staff_guide left out: {exc!r}", flush=True)
         if photo_history.enabled():
             ui.note("Drive history on · Uploads, settings and image results are kept in ComfyUI/Photos. "
                     "Clearing a field keeps its Drive copy.")

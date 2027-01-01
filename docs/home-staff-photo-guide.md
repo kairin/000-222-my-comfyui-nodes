@@ -1,6 +1,6 @@
-# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-168`)
+# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-169`)
 
-**Offline printable bundle:** Download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
+**Built directly into the app (`release-v-169`) + offline printable bundle:** Every Vision Lab page now includes a persistent **"AS IS — Not Legally Binding"** banner at the top and a collapsible **"How to use this page · Guide & troubleshooting"** drawer containing these steps, compact visual strips, and common error fixes. For offline reading or printing, download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
 
 > [!CAUTION]
 > **Notice: Provided "AS IS" — Not Legally Binding**
@@ -19,9 +19,9 @@
 > **Operational checks before editing any resident photo**
 > 1. **Consent first:** Confirm resident/representative approval before running any batch or manual edit.
 > 2. **Singapore Passport rule (Output 1):** Use **only** the non-generative `400×514` passport crop (`generative_face_edit: False`). **Never** use AI-edited faces, clothing swaps, or generated side/back views for official ICA passport submissions. AI attire/tattoo/jewelry/view edits are intended only for non-passport will, estate, or internal care records where permitted.
-> 3. **Version selector:** In Colab Step 0, choose **`release-v-168`** (default). Frozen **`release-v-167`** and **`release-v-166`** remain selectable if you ever need to fall back.
+> 3. **Version selector:** In Colab Step 0, choose **`release-v-169`** (default, includes built-in per-page visual guides and the persistent AS-IS banner). Frozen **`release-v-168`**, **`release-v-167`**, and **`release-v-166`** remain selectable if you ever need to fall back.
 
-*Note: All visual examples in this guide use a **fictional synthetic portrait** generated for training, paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode.*
+*Note: All visual examples in this guide use a **fictional synthetic portrait** generated for training, paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode. The same visual strips and instructions are built into `release-v-169`.*
 
 ---
 

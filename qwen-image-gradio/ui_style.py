@@ -155,6 +155,17 @@ CSS = """
 /* the main action of a tool */
 .sl-run { min-height: 46px; font-size: 15px !important; font-weight: 700 !important; }
 footer { opacity: .7; }
+
+/* persistent AS-IS notice banner & inline visual guide figures (tabs/staff_guide.py) */
+.sl-as-is { margin: 8px 0 4px; padding: 8px 12px; border-left: 3px solid #b7791f;
+            border-radius: 0 6px 6px 0; background: var(--background-fill-secondary);
+            font-size: 13px; line-height: 1.45; color: var(--body-text-color); }
+.sl-guide-fig { margin: 10px 0 14px; padding: 8px; border: 1px solid var(--border-color-primary);
+                border-radius: 6px; background: var(--background-fill-secondary); }
+.sl-guide-fig img { display: block; width: 100%; max-width: 1200px; height: auto; border-radius: 4px; }
+.sl-guide-fig figcaption { margin-top: 6px; font-size: 12.5px; color: var(--body-text-color-subdued); }
+.sl-guide-missing { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--border-color-primary);
+                    border-radius: 6px; font-size: 12.5px; color: var(--body-text-color-subdued); }
 """
 
 
@@ -182,11 +193,17 @@ def chips_html(chips) -> str:
 
 
 def tool_header(title: str, summary: str, chips=(), details: str | None = None):
-    """The top of every tool tab: title, one-line summary and chips on one line; details in a closed section."""
+    """The top of every tool tab: title, one-line summary and chips; guide/details in a closed section."""
     gr.HTML(f'<div class="sl-tool"><span class="sl-tool-title">{_esc(title)}</span>'
             f'<span class="sl-tool-summary">{_esc(summary)}</span>{chips_html(chips)}</div>',
             container=False, padding=False)
-    if details:
+    try:
+        from tabs import staff_guide
+    except ImportError:
+        staff_guide = None
+    if staff_guide is not None and (staff_guide.guide_for_title(title) is not None or details):
+        staff_guide.render_tab_guide(title, details=details)
+    elif details:
         with gr.Accordion("Details", open=False):
             gr.Markdown(details)
 

@@ -44,6 +44,7 @@ Use the LoRA downloader to populate weights before launch. A URL list alone does
 
 ## Staff guide and disclaimer
 
+- **In-app guide (`release-v-169`+):** Every Vision Lab page includes a persistent **"AS IS — Not Legally Binding"** banner under the brand bar and a collapsible **"How to use this page · Guide & troubleshooting"** drawer with embedded visual masking strips and error fixes (`qwen-image-gradio/tabs/staff_guide.py`).
 - Illustrated guide: [`home-staff-photo-guide.md`](home-staff-photo-guide.md)
 - Offline printable bundle (Markdown, printable HTML, disclaimer, and images): [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip)
 
