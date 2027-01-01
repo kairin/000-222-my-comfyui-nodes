@@ -419,3 +419,221 @@ def run_gnm_region_mask(
         "runtime weights are not staged for automatic execution. Place glr_edge_xxs "
         f"under {plan['models']['glr_edge_xxs']['path']} before running live inference."
     )
+
+
+def symmetrize_mesh_vertices(
+    vertices: Sequence[Sequence[float]] | np.ndarray,
+    *,
+    axis: int = 0,
+    source_side: str = "left",
+    occluded_indices: Sequence[int] | None = None,
+    sigmas: Sequence[float] | None = None,
+    max_sigma: float | None = None,
+    blend: float = 1.0,
+) -> np.ndarray:
+    """Reconstitute deformed or occluded 3D vertices by mirroring the intact contralateral side.
+
+    Pure NumPy (Apache-2.0): requires no JAX, Mitsuba, Dr.Jit, or LLVM.
+    """
+    verts = np.asarray(vertices, dtype=np.float64).copy()
+    if verts.ndim != 2 or verts.shape[1] != 3 or verts.shape[0] == 0:
+        raise ValueError(f"vertices must have shape (N, 3), got {verts.shape}")
+    if axis not in (0, 1, 2):
+        raise ValueError(f"axis must be 0, 1, or 2 (got {axis!r})")
+    if source_side not in ("left", "right"):
+        raise ValueError(
+            f"source_side must be 'left' or 'right' (got {source_side!r})"
+        )
+    blend_f = float(blend)
+    if not math.isfinite(blend_f) or not (0.0 <= blend_f <= 1.0):
+        raise ValueError(f"blend must be finite in [0.0, 1.0] (got {blend!r})")
+
+    n = verts.shape[0]
+    target_mask = np.zeros(n, dtype=bool)
+    explicit_targets = False
+    if occluded_indices is not None:
+        explicit_targets = True
+        for idx in occluded_indices:
+            if 0 <= int(idx) < n:
+                target_mask[int(idx)] = True
+
+    if sigmas is not None:
+        sig_arr = np.asarray(sigmas, dtype=np.float64).reshape(-1)
+        if sig_arr.shape[0] != n:
+            raise ValueError(f"Expected {n} sigmas, got {sig_arr.shape[0]}")
+        if max_sigma is not None:
+            explicit_targets = True
+            target_mask |= (~np.isfinite(sig_arr)) | (sig_arr > float(max_sigma))
+
+    finite_mask = np.all(np.isfinite(verts), axis=1)
+    reliable = finite_mask & (~target_mask)
+    if np.any(finite_mask):
+        midline = float(np.median(verts[finite_mask, axis]))
+    else:
+        return verts
+
+    if source_side == "left":
+        donor_mask = reliable & (verts[:, axis] <= midline)
+        if not explicit_targets:
+            target_mask = finite_mask & (verts[:, axis] > midline)
+    else:
+        donor_mask = reliable & (verts[:, axis] >= midline)
+        if not explicit_targets:
+            target_mask = finite_mask & (verts[:, axis] < midline)
+
+    donor_indices = np.flatnonzero(donor_mask)
+    target_indices = np.flatnonzero(target_mask & finite_mask)
+    if donor_indices.size == 0 or target_indices.size == 0 or blend_f == 0.0:
+        return verts
+
+    donors = verts[donor_indices].copy()
+    mirrored_donors = donors.copy()
+    mirrored_donors[:, axis] = 2.0 * midline - donors[:, axis]
+
+    targets = verts[target_indices]
+    # Pair each target vertex with its nearest mirrored donor vertex in 3D space.
+    diff = targets[:, None, :] - mirrored_donors[None, :, :]
+    dist2 = np.sum(diff * diff, axis=2)
+    nearest = np.argmin(dist2, axis=1)
+    rebuilt = mirrored_donors[nearest]
+    verts[target_indices] = (1.0 - blend_f) * targets + blend_f * rebuilt
+    return verts
+
+
+def generate_canonical_face_mesh(
+    image_size: tuple[int, int],
+    face_box_xywh: Sequence[int] | None = None,
+    *,
+    yaw_deg: float = 0.0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Generate a lightweight parametric 3D anatomical face surface mesh (~323 verts).
+
+    Provides an honest geometric normal/depth scaffold when live ``google/gnm-v4``
+    weights are not yet staged locally.
+    """
+    width, height = _validate_image_size(image_size)
+    if face_box_xywh is not None and len(face_box_xywh) == 4:
+        fx, fy, fw, fh = (float(v) for v in face_box_xywh)
+    else:
+        side = min(width, height) * 0.55
+        fw, fh = side * 0.82, side
+        fx = (width - fw) * 0.5
+        fy = (height - fh) * 0.5
+
+    rx = max(1.0, fw * 0.5)
+    ry = max(1.0, fh * 0.5)
+    rz = max(1.0, min(rx, ry) * 0.88)
+
+    nu, nv = 17, 19
+    us = np.linspace(-1.0, 1.0, nu)
+    vs = np.linspace(-1.0, 1.0, nv)
+
+    verts_list: list[tuple[float, float, float]] = []
+    for v in vs:
+        for u in us:
+            r2 = u * u + v * v
+            dome = math.sqrt(max(0.0, 1.0 - min(0.98, r2 * 0.72)))
+            # Subtle chin taper on lower half + anatomical nose ridge + brow ridge
+            taper = 1.0 - 0.16 * max(0.0, -v)
+            x = u * rx * taper
+            y = v * ry
+            nose = 0.24 * math.exp(-((u / 0.16) ** 2) - (((v + 0.02) / 0.34) ** 2))
+            brow = 0.09 * math.exp(-((u / 0.62) ** 2) - (((v - 0.28) / 0.12) ** 2))
+            cheek = 0.08 * math.exp(
+                -(((abs(u) - 0.42) / 0.24) ** 2) - (((v + 0.04) / 0.25) ** 2)
+            )
+            eye_socket = -0.07 * math.exp(
+                -(((abs(u) - 0.34) / 0.16) ** 2) - (((v - 0.16) / 0.11) ** 2)
+            )
+            z = rz * (dome + nose + brow + cheek + eye_socket)
+            verts_list.append((x, y, z))
+
+    verts = np.asarray(verts_list, dtype=np.float64)
+    yaw_rad = math.radians(float(yaw_deg))
+    if abs(yaw_rad) > 1e-6:
+        cos_y, sin_y = math.cos(yaw_rad), math.sin(yaw_rad)
+        rot = np.array(
+            [[cos_y, 0.0, sin_y], [0.0, 1.0, 0.0], [-sin_y, 0.0, cos_y]],
+            dtype=np.float64,
+        )
+        verts = verts @ rot.T
+
+    # Shift mesh center to face box center in centered coordinates
+    cx_off = (fx + fw * 0.5) - (width * 0.5)
+    cy_off = (height * 0.5) - (fy + fh * 0.5)
+    verts[:, 0] += cx_off
+    verts[:, 1] += cy_off
+
+    faces_list: list[tuple[int, int, int]] = []
+    for j in range(nv - 1):
+        for i in range(nu - 1):
+            a = j * nu + i
+            b = a + 1
+            c = a + nu
+            d = c + 1
+            faces_list.append((a, b, d))
+            faces_list.append((a, d, c))
+
+    return verts, np.asarray(faces_list, dtype=np.int64)
+
+
+def build_reconstruction_scaffold(
+    image: Image.Image,
+    mask: Image.Image | None = None,
+    *,
+    face_box_xywh: Sequence[int] | None = None,
+    vertices: Sequence[Sequence[float]] | np.ndarray | None = None,
+    faces: Sequence[Sequence[int]] | np.ndarray | None = None,
+    sigmas: Sequence[float] | np.ndarray | None = None,
+    max_sigma: float | None = None,
+    source_side: str = "left",
+    blend: float = 1.0,
+) -> tuple[Image.Image, Image.Image, dict[str, Any]]:
+    """Build symmetrized normal-map (RGB) and depth-map (L) structural guides.
+
+    Uses live ``google/GNM`` ``vertices``/``faces`` when supplied; otherwise builds
+    an honest parametric canonical 3D face mesh fallback positioned over
+    ``face_box_xywh`` (or the image center).
+    """
+    if image is None or not isinstance(image, Image.Image):
+        raise ValueError("image must be a PIL Image.")
+    width, height = image.size
+
+    if vertices is not None and faces is not None:
+        raw_verts = np.asarray(vertices, dtype=np.float64)
+        tri_faces = np.asarray(faces, dtype=np.int64)
+        mode = "gnm_3d_mesh"
+    else:
+        raw_verts, tri_faces = generate_canonical_face_mesh(
+            (width, height), face_box_xywh=face_box_xywh
+        )
+        mode = "canonical_3d_fallback"
+
+    rebuilt_verts = symmetrize_mesh_vertices(
+        raw_verts,
+        axis=0,
+        source_side=source_side,
+        sigmas=sigmas,
+        max_sigma=max_sigma,
+        blend=blend,
+    )
+    normal_img, depth_img = project_mesh_normals_and_depth(
+        rebuilt_verts, tri_faces, (width, height)
+    )
+    mask_pct = 0.0
+    if mask is not None and isinstance(mask, Image.Image):
+        m_arr = np.asarray(mask.convert("L"), dtype=np.uint8) > 127
+        mask_pct = round(float(m_arr.mean()) * 100.0, 2)
+
+    meta = {
+        "mode": mode,
+        "gnm_installed": bool(gnm_available()["available"]),
+        "license": GNM_LICENSE,
+        "source_side": source_side,
+        "blend": float(blend),
+        "vertex_count": int(rebuilt_verts.shape[0]),
+        "face_count": int(tri_faces.shape[0]),
+        "mask_coverage_pct": mask_pct,
+        "non_passport_only": True,
+    }
+    return normal_img, depth_img, meta

@@ -91,6 +91,11 @@ TAB_GUIDES: dict[str, dict] = {
 3. **Refine edges:** set **Expand/Shrink px** to `+8` to `+16` and click **Refine mask** for a smooth blending margin. Use **Invert mask** if you painted the area to *keep* by mistake, or **Clear mask** to restart.
 4. **Verify (`Model Preview`):** pick **Magenta overlay** (swap), **Red outline** (removal), or **Mask only**, then click **Update preview**.
 5. **Small-area edits (`Body Parts & Crop-Stitch`):** isolate a part or keep your painted mask → click **Crop for refinement** → keep **Set Qwen output to 0×0** checked → click **Send to Qwen (Scene + Mask)** → upload the edited patch into **Refined patch** → click **Stitch refined back**.
+6. **Obstructed / tiny / accident-deformed photos (`Reconstruct & Patch` — non-passport only):**
+   - For family selfies with a foreground visitor, **do not rely on Auto-crop face** — crop the resident manually with **Left / Top / Right / Bottom %** first.
+   - Enlarge the tiny crop **2× or 4×** (**CPU Lanczos** immediately, or **Kandinsky ImageSR 2.0** via `COMFY_URL` / **Export Kandinsky 4× ComfyUI JSON**).
+   - Patch oxygen masks, tubes, or bed rails with **Apply donor patch inside mask**, or mirror the healthy side for unilateral trauma with **Mirror healthy side inside mask** (unmasked pixels stay bit-identical).
+   - Generate a symmetrized **Normal + Depth** 3D graph-mesh guide (`google/GNM` when installed, or canonical 3D face fallback) to guide downstream low-denoise blending.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -100,8 +105,9 @@ TAB_GUIDES: dict[str, dict] = {
 | `Horizontal crop bounds must satisfy 0 <= Left < Right <= 100.` | Crop sliders crossed over. | Set `Left %` smaller than `Right %` (and `Top %` smaller than `Bottom %`). |
 | `Brush over the target area on the mask canvas first.` | No brush strokes detected. | Click **Load prepared image into mask canvas**, paint the target region, then click **Apply painted mask**. |
 | `Run 'Crop for refinement' first so stitch geometry is recorded.` | Stitch clicked before cropping. | Build a mask and click **Crop for refinement** first; keep the browser session open. |
-| `No face detected.` | Face too angled or small. | Crop manually with the percentage sliders or lower framing distance. |
-| `Google GNM (...) is not installed` / `SAM 3 is not available` | Optional weights or GPU not loaded. | Use **Paint Mask** manually, or switch to a GPU runtime with those weights installed. |
+| `COMFY_URL is not configured for Kandinsky ImageSR 2.0` | No live ComfyUI endpoint connected. | Use **CPU Lanczos (immediate)**, open **Export Kandinsky 4× ComfyUI JSON**, or set `COMFY_URL`. |
+| `No face detected.` | Face too angled, occluded, or small. | Crop manually with the percentage sliders, then 4× upscale in **Reconstruct & Patch**. |
+| `Google GNM (...) is not installed` / `SAM 3 is not available` | Optional weights or GPU not loaded. | Use **Paint Mask** manually or the canonical 3D mesh guide fallback, or switch to a GPU runtime with weights. |
 """,
     },
     "Batch photo prep": {
@@ -115,9 +121,9 @@ TAB_GUIDES: dict[str, dict] = {
    - **Minimum target age** (default `55`, hard safety floor `18`) ignores younger bystanders in group shots.
    - Keep **Isolate single qualifying elderly subject** unless you want all multi-person photos held for review.
    - Keep **Flag & segment unclothed/exposed anatomy for human review before editing** checked.
-4. **Pick outputs:** Output 1 (**SG ICA `400×514` passport**) is **strictly non-generative**. Outputs 2–4 (upper-body attire cleanup, side views, full-body views) run only after triage/approval.
+4. **Pick outputs:** Output 1 (**SG ICA `400×514` passport**) is **strictly non-generative**. Low-resolution (`< 120 px`) or lower-face obstructed photos (e.g., oxygen/surgical masks) are automatically flagged `ica_ready: False` and quarantined as `review_required`. Outputs 2–4 (upper-body attire cleanup, side views, full-body views) run only after triage/approval.
 5. **Run Pass 1:** click **Run batch pass (Triage → Segment → Passport)**. Each stage runs across the whole batch and releases its model before loading the next stage.
-6. **Review flagged items:** inspect blurred/boxed previews in **Review queue**, or click **Open first flagged item in Prep & Mask →** to adjust the mask manually. Tick approved IDs and click **Generate outputs for approved items (Stage 3)**.
+6. **Review flagged items:** inspect blurred/boxed previews in **Review queue**, or click **Open first flagged item in Prep & Mask →** to manually crop, 4× upscale, and repair non-passport copies in **Reconstruct & Patch**. Tick approved IDs and click **Generate outputs for approved items (Stage 3)**.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -125,6 +131,7 @@ TAB_GUIDES: dict[str, dict] = {
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
 | `Patient consent must be confirmed before running batch photo processing.` | Consent box unchecked. | Verify resident/representative consent, tick the box, and re-run. |
+| `Face crop too small` / `Possible lower-face obstruction detected` | Resident is tiny in background or wearing a medical mask. | Do **not** submit as an ICA passport photo. Open in **Prep & Mask** → manual crop → 4× upscale → **Reconstruct & Patch** for non-passport records only. |
 | `Exposed anatomy flagged for review` | Detector spotted exposed skin above threshold. | Inspect blurred/boxed preview in **Review queue**; approve for `attire_prepass` or adjust mask in **Prep & Mask**. |
 | `Select at least one item to approve for Stage 3` | No IDs ticked in approval list. | Tick the reviewed item ID(s) before clicking **Generate outputs for approved items (Stage 3)**. |
 | `Out of memory` / GPU busy | Another large model holds VRAM. | Run **Free VRAM** in the Live Console, leave dry-run on to check triage first, or reduce batch outputs. |
@@ -386,7 +393,7 @@ TAB_GUIDES: dict[str, dict] = {
 def asset_data_uri(filename: str) -> str | None:
     """Return a base64 WebP data URI for a file inside ``guide_assets/``, or None."""
     name = str(filename or "").strip()
-    if not name or "/" in name or "\\" in name or ".." in name:
+    if not name or "\x00" in name or "/" in name or "\\" in name or ".." in name:
         return None
     if Path(name).name != name:
         return None
