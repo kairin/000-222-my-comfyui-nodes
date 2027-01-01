@@ -224,3 +224,30 @@ def test_render_as_is_banner_and_tool_header_integration(monkeypatch):
         html_chunks = "\n".join(str(e[1][0]) for e in events if e[0] == "HTML")
         if title in ("Prep & Mask", "Batch photo prep", "Qwen-Image 2.1"):
             assert "data:image/webp;base64," in html_chunks
+
+
+def test_staff_guide_zip_images_and_lists_valid():
+    import re
+    import zipfile
+
+    zip_path = REPO_ROOT / "docs" / "home-staff-photo-guide.zip"
+    assert zip_path.is_file()
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        assert zf.testzip() is None
+        names = set(zf.namelist())
+        assert "home-staff-photo-guide/DISCLAIMER.txt" in names
+        html_doc = zf.read("home-staff-photo-guide/home-staff-photo-guide.html").decode(
+            "utf-8"
+        )
+        md_doc = zf.read("home-staff-photo-guide/home-staff-photo-guide.md").decode(
+            "utf-8"
+        )
+    html_imgs = re.findall(r'<img\s+src="([^"]+)"', html_doc)
+    md_imgs = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", md_doc)
+    assert len(html_imgs) == 7
+    assert len(md_imgs) == 7
+    for ref in set(html_imgs + md_imgs):
+        assert ref.startswith("images/")
+        assert "home-staff-guide/" not in ref
+        assert f"home-staff-photo-guide/{ref}" in names
+    assert html_doc.count("<ol>") == 4
