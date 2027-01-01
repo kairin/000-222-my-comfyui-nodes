@@ -1,26 +1,26 @@
-# Reconstruction, Obstruction Patching & 4× Upscaling: Open-Source Alternatives (`release-v-171`)
+# Reconstruction, Obstruction Patching & 4× Upscaling: Open-Source Alternatives (`release-v-173`)
 
 > [!CAUTION]
 > **Notice: Provided "AS IS" — Not Legally Binding**
 >
-> This technical reference, its linked workflows, models, and code are provided **"AS IS"** and **"AS AVAILABLE"**, without warranty of any kind. Nothing here creates any legal obligation, warranty, endorsement, or binding relationship to any user or organisation. Users remain solely responsible for resident consent, PDPA/privacy compliance, verifying third-party model licenses before deployment, and visually reviewing every output.
+> This technical reference, its linked workflows, models, and code are provided **"AS IS"** and **"AS AVAILABLE"**, without warranty of any kind. Nothing here creates any legal obligation, warranty, endorsement, or binding relationship to any user or organisation. Users remain solely responsible for subject consent, PDPA/privacy compliance, verifying third-party model licenses before deployment, and visually reviewing every output.
 >
-> **Singapore ICA Passport Rule (Output 1):** Never submit AI-upscaled, donor-patched, symmetry-mirrored, or 3D-mesh-reconstructed faces for official ICA passport submissions. Reconstructed portraits are strictly for **non-passport** administrative, will/estate, or care-record purposes where explicitly consented and permitted.
+> **Singapore ICA Passport Rule (Output 1):** Never submit AI-upscaled, donor-patched, symmetry-mirrored, or 3D-mesh-reconstructed faces for official ICA passport submissions. Reconstructed portraits are strictly for **non-passport** portrait or administrative records where explicitly consented and permitted. See the [Documentation hub](README.md) for all repository guides.
 
 ---
 
-## 1. Can a 3D Graph Mesh Reconstitute Deformed / Obstructed Features?
+## 1. Can a 3D Graph Mesh Reconstitute Surface-Dented / Obstructed Features?
 
 **Yes — as a structural guardrail, not as a standalone pixel generator.**
 
-![Deformed crash-test dummy reconstruction workflow](images/home-staff-guide/guide_visual_reconstruct_dummy.png)
+![Surface-dented crash-test dummy reconstruction workflow](images/home-staff-guide/guide_visual_reconstruct_dummy.png)
 
-In the synthetic **deformed crash-test dummy** training example above (no real humans or medical imagery), four separate problems appear at once: (1) a huge **foreground dummy** dominates the selfie (`auto-crop` grabs it instead of the target dummy), (2) the target dummy sits farther back with lower pixel resolution, (3) a **blue calibration strap** crosses the lower mouth/jaw, and (4) the **right cheek panel is dented/deformed** at an angle.
+In the synthetic **dented crash-test dummy** training example above (no real people), four separate problems appear at once: (1) a huge **foreground dummy** dominates the selfie (`auto-crop` grabs it instead of the target dummy), (2) the target dummy sits farther back with lower pixel resolution, (3) a **blue calibration strap** crosses the lower mouth/jaw, and (4) the **right cheek panel is dented** at an angle.
 
 A 3D graph mesh (such as Apache-2.0 **`google/GNM` v4**) helps reliably with:
-- **Anatomical geometry constraints:** keeps nose bridge, cheekbones, jawline, eye sockets, and brows proportionally aligned when features are dented, swollen, or tilted.
+- **Anatomical geometry constraints:** keeps nose bridge, cheekbones, jawline, eye sockets, and brows proportionally aligned when features are dented or tilted.
 - **Occlusion-aware uncertainty (`sigmas` / `landmarks_variances`):** marks hidden/strapped landmarks so intact landmarks do not get dragged out of place.
-- **Bilateral symmetry reconstitution:** mirrors the intact healthy half of the 3D mesh across the midline onto the damaged/occluded half (`gnm_adapter.symmetrize_mesh_vertices()`).
+- **Bilateral symmetry reconstitution:** mirrors the intact healthy half of the 3D mesh across the midline onto the dented/occluded half (`gnm_adapter.symmetrize_mesh_vertices()`).
 - **Normal + Depth conditioning maps:** projects clean 3D surface orientation and distance maps that constrain downstream diffusion/inpainting passes (`ControlNet` / masked edits).
 
 **What a 3D graph mesh CANNOT solve by itself:**
@@ -33,7 +33,7 @@ A 3D graph mesh (such as Apache-2.0 **`google/GNM` v4**) helps reliably with:
 2. **2× / 4× upscale** the tiny crop (**CPU Lanczos** immediately, or **Kandinsky ImageSR 2.0** via ComfyUI).
 3. **Coarse structural pre-edit strictly inside the mask (`0` diff outside):**
    - **Donor Patch Transfer** (align + flip + color-match a clean photo patch over an obstruction), or
-   - **Healthy-Side Symmetry Mirror** (for unilateral dents/trauma; adjust **Midline X %** for angled heads).
+   - **Healthy-Side Symmetry Mirror** (for unilateral dents or surface asymmetry; adjust **Midline X %** and **Head tilt deg** for angled heads).
 4. **3D Graph-Mesh guide (`google/GNM` or canonical 3D fallback):** generate symmetrized **Normal + Depth** maps to guide anatomical shape.
 5. **Low-denoise masked blend + Crop & Stitch:** send to **Qwen-Image 2.1** (`0×0` size match) or **Ideogram 4.6** (`Snapback ON`) and stitch back with **zero pixel drift outside the mask**.
 
@@ -123,7 +123,7 @@ Verified live on a Colab CPU runtime (`run-69fd12`, Python `3.13.18`, `2` CPUs, 
 |---|---|---|
 | **Multi-subject selfie with foreground dummy/visitor + tiny background target** | Manual crop (`Left/Top/Right/Bottom %`) → **4× Upscale** (`Kandinsky` or CPU Lanczos) → mask straps/clutter → low-denoise edit (`Crop & Stitch`) | **NO** (too low-res / obstructed) |
 | **Strap, sticker, or heavy obstruction covering lower face** | **Donor patch** from a clean prior photo (strictly inside mask, color-match ON) → optional 3D mesh guide → low-denoise blend (`Qwen`/`Ideogram`) | **NO** (generative/patched face) |
-| **Dented/deformed cheek or unilateral asymmetry (dummy example)** | **Healthy-side symmetry mirror** (set **Midline X %** carefully for angled heads) strictly inside mask + **3D mesh guide** (`Normal + Depth`) → low-denoise blend | **NO** (non-passport only) |
+| **Dented cheek or unilateral surface asymmetry (dummy example)** | **Healthy-side symmetry mirror** (set **Midline X %** and **Head tilt deg** carefully for angled heads) strictly inside mask + **3D mesh guide** (`Normal + Depth`) → low-denoise blend | **NO** (non-passport only) |
 | **Small, soft, or compressed old scan (unobstructed frontal)** | Crop cleanly → **Kandinsky ImageSR 2.0** (`creativity=0..1`) or CPU Lanczos | **NO** if AI-upscaled (`Kandinsky`); **YES** only if original unedited photo already meets ICA specs |
 | **Clean, frontal, unobstructed portrait** | **`Batch photo prep` Output 1** (`400×514`, `generative_face_edit: False`, `ica_ready: True`) | **YES** (staff must still verify current ICA rules) |
 

@@ -21,7 +21,7 @@ GUIDE_ASSETS_DIR = Path(__file__).resolve().parent / "guide_assets"
 
 AS_IS_SUMMARY = (
     'Provided "AS IS" — not legally binding, no warranty. '
-    "Confirm resident consent before editing. "
+    "Confirm subject consent before editing. "
     "For Singapore ICA passport photos, use ONLY the non-generative 400×514 crop."
 )
 
@@ -35,12 +35,12 @@ for official submissions, regulatory compliance, or non-infringement.
 
 Nothing in this tool, its outputs, or its built-in guide creates any legal obligation, duty of care,
 agency, endorsement, warranty, service-level commitment, indemnity, or legally binding relationship
-between the authors, maintainers, or contributors and any user, care home, organisation, resident,
+between the authors, maintainers, or contributors and any user, organisation, subject,
 or third party.
 
 Each user and organisation uses this tool strictly **at their own risk** and bears sole responsibility for:
-- Obtaining valid consent from the resident or authorised representative before uploading, cropping, or editing any photo.
-- Complying with applicable privacy, data-protection, and healthcare confidentiality laws (including the Singapore Personal Data Protection Act, PDPA).
+- Obtaining valid consent from the subject or authorised representative before uploading, cropping, or editing any photo.
+- Complying with applicable privacy and data-protection laws (including the Singapore Personal Data Protection Act, PDPA).
 - Verifying current official rules of every receiving agency (including ICA Singapore passport photo specifications) before submitting any image.
 - Visually inspecting and approving every output before use, submission, or distribution.
 
@@ -51,7 +51,7 @@ views for official ICA passport submissions.
 
 _AS_IS_FOOTER_MD = (
     '---\n*Provided **"AS IS"** without warranty — not legally binding. '
-    "Confirm resident consent and inspect every output before use.*"
+    "Confirm subject consent and inspect every output before use.*"
 )
 
 _MASK_STRIP = (
@@ -62,7 +62,7 @@ _MASK_STRIP = (
 
 _CROP_STITCH_STRIP = (
     "guide_visual_crop_stitch.webp",
-    "Crop and stitch sequence zooming into the masked patch and stitching back with zero pixel change on the resident's face",
+    "Crop and stitch sequence zooming into the masked patch and stitching back with zero pixel change on the subject's face",
     "Crop & Stitch zooms into the masked patch (×32 aligned) and stitches the refined result back while keeping pixels outside the mask untouched (face diff = 0).",
 )
 
@@ -74,8 +74,8 @@ _PASSPORT_ATTIRE_STRIP = (
 
 _RECONSTRUCT_DUMMY_STRIP = (
     "guide_visual_reconstruct_dummy.webp",
-    "Four-panel deformed crash-test dummy example showing manual crop skipping a foreground selfie dummy, 4x upscale with magenta mask on dent and strap, symmetry mirror with zero diff outside mask, and 3D mesh normal and depth guide",
-    "Training mannequin example (no real humans or medical imagery): 1. Manual crop skipping foreground dummy · 2. 4× upscale + mask dent/strap · 3. Symmetry mirror / donor patch (outside diff = 0) · 4. 3D mesh Normal + Depth guide.",
+    "Four-panel surface-dented crash-test dummy example showing manual crop skipping a foreground selfie dummy, 4x upscale with magenta mask on dent and strap, symmetry mirror with zero diff outside mask, and 3D mesh normal and depth guide",
+    "Synthetic test mannequin example (no real people): 1. Manual crop skipping foreground dummy · 2. 4× upscale + mask dent/strap · 3. Symmetry mirror / donor patch (outside diff = 0) · 4. 3D mesh Normal + Depth guide.",
 )
 
 TAB_GUIDES: dict[str, dict] = {
@@ -97,10 +97,10 @@ TAB_GUIDES: dict[str, dict] = {
 3. **Refine edges:** set **Expand/Shrink px** to `+8` to `+16` and click **Refine mask** for a smooth blending margin. Use **Invert mask** if you painted the area to *keep* by mistake, or **Clear mask** to restart.
 4. **Verify (`Model Preview`):** pick **Magenta overlay** (swap), **Red outline** (removal), or **Mask only**, then click **Update preview**.
 5. **Small-area edits (`Body Parts & Crop-Stitch`):** isolate a part or keep your painted mask → click **Crop for refinement** → keep **Set Qwen output to 0×0** checked → click **Send to Qwen (Scene + Mask)** → upload the edited patch into **Refined patch** → click **Stitch refined back**.
-6. **Obstructed / tiny / deformed photos (`Reconstruct & Patch` — crash-test dummy example, non-passport only):**
+6. **Obstructed / tiny / surface-dented photos (`Reconstruct & Patch` — crash-test dummy example, non-passport only):**
    - When a **foreground dummy/person** dominates a selfie, **do not rely on Auto-crop face** — crop the target subject manually with **Left / Top / Right / Bottom %** first.
    - Enlarge the tiny crop **2× or 4×** (**CPU Lanczos** immediately, or **Kandinsky ImageSR 2.0** via `COMFY_URL` / **Export Kandinsky 4× ComfyUI JSON**).
-   - Patch a crossing strap or surface obstruction with **Apply donor patch inside mask**, or mirror the intact cheek onto a dented panel with **Mirror healthy side inside mask** (adjust **Midline X %** for angled heads; unmasked pixels stay bit-identical).
+   - Patch a crossing strap or surface obstruction with **Apply donor patch inside mask**, or mirror the intact cheek onto a dented panel with **Mirror healthy side inside mask** (adjust **Midline X %** and **Head tilt deg** for angled heads; unmasked pixels stay bit-identical).
    - Generate a symmetrized **Normal + Depth** 3D graph-mesh guide (`google/GNM` v4 Head/Body when staged on Drive/Colab, or canonical 3D face fallback). Companion ComfyUI nodes in this repo (`DepthAnything V3`, `Florence-2`, `SinglePosePerson`, `SparkReferenceSheet`) can assist with depth isolation and multi-view prep.
 """,
         "errors_md": """
@@ -280,7 +280,7 @@ TAB_GUIDES: dict[str, dict] = {
 ### Quick steps (Image similarity)
 
 1. Upload multiple photos to compare them using DINOv3 visual embeddings.
-2. Inspect the similarity matrix and closest pairs to spot duplicate or near-duplicate resident photos before batching.
+2. Inspect the similarity matrix and closest pairs to spot duplicate or near-duplicate photos before batching.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -365,7 +365,7 @@ TAB_GUIDES: dict[str, dict] = {
 
 1. Add images to build a YOLO-format dataset.
 2. Auto-label with YOLO26 or SAM 3, review bounding boxes carefully, then split into train/val sets.
-3. Keep resident consent records separately — never commit private photos to public repos.
+3. Keep consent records separately — never commit private photos to public repos.
 """,
         "errors_md": """
 ### Common messages & fixes

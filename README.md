@@ -1,17 +1,31 @@
-# ComfyUI node library
+# Vision Lab & ComfyUI Node Library
 
-[Vision Lab in Colab — full GPU launch, layout preview and Drive setup](docs/vision-lab.md)
+Colab-ready Gradio studio (**Vision Lab**, latest: `release-v-173`) and modular **ComfyUI node library** (117 node types in seven groups) for image generation, precision masking, crop-and-stitch editing, 3D mesh/upscale reconstruction, stage-batched portrait preparation, detection/segmentation, photo culling, and dataset training.
 
-[Requirements and implementation ledger](docs/requirements-ledger.md)
+[Documentation hub](docs/README.md) · [Vision Lab Colab guide](docs/vision-lab.md) · [Visual operator guide](docs/home-staff-photo-guide.md) · [Reconstruction & alternatives](docs/reconstruction-alternatives.md) · [ComfyUI node catalog](node_library/README.md) · [Requirements ledger](docs/requirements-ledger.md) · [Contribute](CONTRIBUTING.md)
 
-This library contains 117 node types in seven groups. You can install one package or a complete group.
-The installer keeps your existing packages.
-[Optional AI CLI Image Generator](docs/cli-image.md)
+## Workflows at a glance
 
+| Workflow | Entry point | What it does |
+| --- | --- | --- |
+| **Vision Lab (Colab Gradio UI)** | [`Vision_Lab_Full.ipynb`](Vision_Lab_Full.ipynb) / [`Vision_Lab_166_Preview.ipynb`](Vision_Lab_166_Preview.ipynb) | Password-protected Gradio 6 studio with `Qwen-Image 2.1`, `Ideogram 4.6 dev`, `YOLO26`, `SAM 3`, similarity/culling, face-age check, anatomy detector, dataset builder, and training tabs. |
+| **Prep, Masking & Reconstruction** | **Photo tray** + **Prep & Mask** tab inside Vision Lab | Upload once and send anywhere: `Crop & Face Frame`, `Paint Mask`, `SAM 3 Auto-Mask`, `Model Preview`, `Body Parts & Crop-Stitch` (zero drift outside mask), and `Reconstruct & Patch` (donor patch, symmetry mirror, `google/GNM` v4 3D mesh Normal + Depth guide, and `Kandinsky ImageSR 2.0` 4× upscale). |
+| **Stage-Batched Portrait Prep** | **Generate → Batch photo prep** tab inside Vision Lab | Explicit consent gate (Colab Step 2 right after Drive mount or in-app checkbox), stage-batched VRAM release (`YOLO26` → `Face age` → anatomy review queue → `SAM 3` segmentation → non-generative `400×514` Singapore ICA framing crop → optional face-protected attire/multi-view generation). |
+| **Dated/UUID Outputs & Sidecars** | Automatic in `app.py`, `ideogram.py`, and `batch_photo_pipeline.py` | Every generated image saves inside its own `YYYY-MM-DD_HHMMSS_Day_<tool>_<uuid8>/` folder with `<stem>.png`, `<stem>.md`, and `<stem>.json` sidecars recording SHA-256, parameters, and consent confirmation metadata. |
+| **ComfyUI Node Library** | [`node_library/install.py`](node_library/README.md) | 117 local custom node types across seven groups (`encoding`, `language`, `generation`, `captioning`, `review`, `geometry`, `metadata`), with **Node details** inspection panel and Spark text-encoder offload. |
+| **Consolidated ComfyUI + Kandinsky Colab** | `notebooks/consolidated_comfy_colab.ipynb` | Single Drive-backed ComfyUI notebook with Kandinsky ImageSR 2.0 integration ([integration guide](docs/kandinsky-colab-integration.md)). |
+| **Durable Operator Workflows** | `scripts/dbos_workflows.py` | Self-hosted DBOS (local PostgreSQL or SQLite; no DBOS Cloud) for staged Colab runs, Drive tree migration, live ComfyUI windows, and Spark benchmarks. |
 
-[Seedream setup and example](docs/seedream.md) · [Node catalog](node_library/README.md) · [Native node survey](docs/native-node-survey.md) · [Spark setup](custom_nodes/spark_text_encoder/README.md) · [Ideogram llama.cpp guide](docs/ideogram-llama.md) · [Distributed encoding spec](specs/010-distributed-encoding/spec.md) · [Contribute](CONTRIBUTING.md)
+## Vision Lab quick start (Google Colab)
 
-## Install your first node
+1. Open [Vision_Lab_Full.ipynb](Vision_Lab_Full.ipynb) on a GPU runtime (L4 or A100 recommended) and configure Colab secrets `HF_TOKEN` and `QWEN_APP_PASSWORD`. For a CPU-only UI walkthrough with no downloads, open [Vision_Lab_166_Preview.ipynb](Vision_Lab_166_Preview.ipynb).
+2. **Step 0 — Release selector:** `Run all` picks the newest stable `release-v-*` tag (currently **`release-v-173`**). Frozen tags **`release-v-166`** through **`release-v-172`** remain available for rollback.
+3. **Step 2 — Mount Google Drive & optional consent:** Mounts `MyDrive/ComfyUI/`. Optionally set `CONSENT_OBTAINED = True` (plus `CONSENT_OPERATOR` and `CONSENT_NOTE`) to record `consent.md` + `consent.json` under `MyDrive/ComfyUI/outputs/_consent/`, pre-check consent in **Batch photo prep**, and attach the consent record to every generated image's `.md` + `.json` sidecars.
+4. **Step 9 — Launch Gradio:** Open the password-protected `gradio.live` link as user `qwen`. Generated images go to `MyDrive/ComfyUI/outputs/<YYYY-MM-DD_HHMMSS_Day_<tool>_<uuid8>>/` and upload/stage history goes to `MyDrive/ComfyUI/Photos/`.
+
+> **Singapore ICA Passport rule (Output 1):** Use **only** the non-generative `400×514` framing crop (`generative_face_edit: False`). Never submit AI-edited, upscaled, patched, mirrored, or mesh-reconstructed faces for official ICA passport submissions.
+
+## Install your first ComfyUI node
 
 You need ComfyUI, Git, and [uv](https://docs.astral.sh/uv/). The inventory covers ComfyUI 0.48.2 on Linux.
 
@@ -45,22 +59,16 @@ You need ComfyUI, Git, and [uv](https://docs.astral.sh/uv/). The inventory cover
    uv run --no-project python node_library/install.py "$COMFYUI_DIR/custom_nodes" spark_downscale_1536 --apply
    ```
 
-6. Restart ComfyUI.
-7. Search for **Downscale Longest Side to 1536**.
-8. Connect **Load Image** to the new node.
-9. Connect the output to **Preview Image**.
-10. Run the workflow.
+6. Restart ComfyUI, search for **Downscale Longest Side to 1536**, connect **Load Image** → **Downscale Longest Side to 1536** → **Preview Image**, and run the workflow.
 
-The node keeps the aspect ratio. It reduces the longest side to 1536 pixels if necessary.
-It does not enlarge smaller images.
+The node keeps the aspect ratio and reduces the longest side to 1536 pixels if necessary without enlarging smaller images.
 
-## Choose a package
+### Choose a package
 
-Replace `spark_downscale_1536` in both commands with a package name or a group name.
-The installer includes **Node details**. It does not install model weights or Python dependencies.
+Replace `spark_downscale_1536` in both commands with a package name or a group name. The installer includes **Node details**. It does not install model weights or Python dependencies.
 
 | Group | Tasks |
-|---|---|
+| --- | --- |
 | [encoding](node_library/README.md#encoding) | Encode prompts on Spark or load a local encoder. |
 | [language](node_library/README.md#language) | Rewrite prompts with llama.cpp and compare model times. |
 | [generation](node_library/README.md#generation) | Select a provider and prepare reference images for Seedream. |
@@ -69,52 +77,28 @@ The installer includes **Node details**. It does not install model weights or Py
 | [geometry](node_library/README.md#geometry) | Resize images, estimate depth, and prepare masks. |
 | [metadata](node_library/README.md#metadata) | Find models and save generation settings with images. |
 
-Some providers send images to external services and charge fees.
-Read the [package requirements](node_library/README.md#compatibility-and-consolidation) before you use a provider.
+Some providers send images to external services and charge fees. Read the [package requirements](node_library/README.md#compatibility-and-consolidation) before using an external provider.
 
 ## Inspect a node
 
-Right-click a library node. Select **Node details**.
-The panel shows settings, input connections, output types, and activity in the current browser tab.
-
-### Example with Spark Text Encode
-
-Spark runs the text encoder. ComfyUI runs the image sampler on the local computer.
-The encoder panel shows the device, the model files, and the last response for the selected profile.
+Right-click a library node and select **Node details**. The panel shows settings, input connections, output types, and activity in the current browser tab.
 
 ![Spark Text Encode shows the GB10 device, Magic Prompt adapter, processing time, tensor dimensions, and response size.](docs/images/spark-encoder.png)
 
-In this example, Spark returned 72.3 MiB of data. Other nodes can show transfer sizes only if they measure them.
+In this example, Spark returned 72.3 MiB of data. The Spark offload baseline uses standard upstream `llama.cpp` interfaces for planning/vision/chat and native `SparkTextEncode` (`custom_nodes/spark_text_encoder`, port `18246`) for conditioning. The patched `llama.cpp` Ideogram route is optional and experimental — see the [Ideogram llama.cpp guide](docs/ideogram-llama.md) and [distributed encoding spec](specs/010-distributed-encoding/spec.md).
 
-### Spark offload baseline
+## Documentation & storage
 
-The Spark offload baseline uses a hybrid split with minimal downstream patch maintenance.
-Standard upstream `llama.cpp` interfaces handle planning, vision, and chat.
-Native `SparkTextEncode` (`custom_nodes/spark_text_encoder`, port `18246`) handles conditioning.
+Start at the **[Documentation hub (`docs/README.md`)](docs/README.md)** for the full indexed map of Vision Lab guides, node library references, model/provider guides, and verification ledgers.
 
-The patched `llama.cpp` Ideogram route (`LlamaCppIdeogramEncode` and `patches/llama-ideogram.patch`) is optional and experimental.
-See the [Ideogram llama.cpp guide](docs/ideogram-llama.md) for protocol, patch, and test details.
-Future Dynamo adoption (`R11` in the [distributed encoding spec](specs/010-distributed-encoding/spec.md)) requires covering every Spark role with reproducible efficiency and reliability gains.
+- **Colab & Google Drive layout:** [docs/colab.md](docs/colab.md) (all writes stay under `MyDrive/ComfyUI/`; URL lists remain private)
+- **Visual operator guide & printable bundle:** [docs/home-staff-photo-guide.md](docs/home-staff-photo-guide.md) · [docs/home-staff-photo-guide.zip](docs/home-staff-photo-guide.zip)
+- **ComfyUI + Kandinsky Colab:** [docs/kandinsky-colab-integration.md](docs/kandinsky-colab-integration.md) (regenerate `notebooks/consolidated_comfy_colab.ipynb` with `scripts/build_consolidated_colab.py`)
+- **Optional CLI image generator:** [docs/cli-image.md](docs/cli-image.md) · **Seedream setup:** [docs/seedream.md](docs/seedream.md)
+- **Runtime modules & known limitations:** [docs/colab-runtime-modules.md](docs/colab-runtime-modules.md) · [docs/colab.md#known-failures](docs/colab.md#known-failures)
 
-## Colab workflow
+## Sources, licenses & notice
 
-The [Kandinsky Colab integration plan](docs/kandinsky-colab-integration.md) records the consolidated notebook design, the r5090 smoke test, and the Google Drive migration sequence.
-Use `notebooks/consolidated_comfy_colab.ipynb` as the single Colab entry point.
-Regenerate the notebook with `scripts/build_consolidated_colab.py`.
+See [UPSTREAMS.tsv](UPSTREAMS.tsv) for original projects and pinned revisions. Each component retains its own license (for example, the [Depth Anything V3 adapter license](node_library/geometry/spark_da3_nested/LICENSE)). This repository has no single license for all components.
 
-Start with [Colab setup and Drive storage](docs/colab.md). The notebooks write under `MyDrive/ComfyUI/`. Vision Lab saves uploads and image-stage history to `Photos/`. Read [existing library migration](docs/colab.md#existing-libraries) before switching an older installation.
-
-- [Known failures, current limitations and checks](docs/colab.md#known-failures)
-- [Runtime modules and character batch](docs/colab-runtime-modules.md)
-
-## Durable operator workflows
-
-Run repeatable operator tasks through `scripts/dbos_workflows.py`.
-The script uses self-hosted DBOS with local PostgreSQL or SQLite and does not connect to DBOS Cloud.
-It includes durable workflows for Colab staged runs, Drive tree migration, live ComfyUI windows, and Spark GPU benchmarks.
-
-## Sources and licenses
-
-See [UPSTREAMS.tsv](UPSTREAMS.tsv) for the original projects and revisions.
-Each component retains its own license. For example, see the [Depth Anything V3 adapter license](node_library/geometry/spark_da3_nested/LICENSE).
-This repository has no single license for all components.
+> **Provided "AS IS" — Not Legally Binding:** This repository, its notebooks, workflows, outputs, and documentation are provided **"AS IS"** and **"AS AVAILABLE"**, without warranty of any kind, express or implied. Users and organisations are solely responsible for obtaining valid consent, complying with applicable privacy/data-protection laws (including Singapore PDPA), checking official agency specifications, and inspecting every output before use.

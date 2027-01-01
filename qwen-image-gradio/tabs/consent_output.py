@@ -144,7 +144,7 @@ def consent_banner_html(consent: Mapping[str, Any] | None = None) -> str:
         return f'<div class="sl-consent-status sl-consent-ok"><strong>Consent:</strong> {text}</div>'
     text = html.escape(
         "Consent not submitted at Colab load — confirm in Colab Step 2 (after Google Drive mount) "
-        "or tick consent in Batch photo prep before processing resident photos.",
+        "or tick consent in Batch photo prep before running batch photo prep.",
         quote=True,
     )
     return f'<div class="sl-consent-status sl-consent-pending"><strong>Consent:</strong> {text}</div>'

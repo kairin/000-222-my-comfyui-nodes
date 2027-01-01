@@ -252,3 +252,52 @@ def test_staff_guide_zip_images_and_lists_valid():
         assert "home-staff-guide/" not in ref
         assert f"home-staff-photo-guide/{ref}" in names
     assert html_doc.count("<ol>") == 5
+
+
+def test_readme_and_docs_hub_links_and_neutral_wording():
+    import re
+
+    link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+    for doc in (REPO_ROOT / "README.md", REPO_ROOT / "docs" / "README.md"):
+        assert doc.is_file(), f"Missing {doc}"
+        text = doc.read_text(encoding="utf-8")
+        missing = []
+        for raw_target in link_re.findall(text):
+            target = raw_target.strip()
+            if not target or target.startswith(("#", "http://", "https://", "mailto:")):
+                continue
+            rel = target.split("#", 1)[0]
+            if rel and not (doc.parent / rel).resolve().exists():
+                missing.append(target)
+        assert not missing, f"Broken links in {doc.name}: {missing}"
+
+    disallowed = (
+        "care home",
+        "care-home",
+        "will, estate",
+        "will/estate",
+        "hospitalised",
+        "hospitalized",
+        "medical imagery",
+        "healthcare confidentiality",
+        "trauma",
+        "immobile",
+        "funeral",
+        "deceased",
+    )
+    checked_files = (
+        REPO_ROOT / "README.md",
+        REPO_ROOT / "docs" / "README.md",
+        REPO_ROOT / "docs" / "vision-lab.md",
+        REPO_ROOT / "docs" / "home-staff-photo-guide.md",
+        REPO_ROOT / "docs" / "reconstruction-alternatives.md",
+        REPO_ROOT / "qwen-image-gradio" / "tabs" / "staff_guide.py",
+        REPO_ROOT / "qwen-image-gradio" / "tabs" / "consent_output.py",
+    )
+    hits = []
+    for path in checked_files:
+        low = path.read_text(encoding="utf-8").lower()
+        for phrase in disallowed:
+            if phrase in low:
+                hits.append((path.name, phrase))
+    assert not hits, f"Unexpected sensitive wording found: {hits}"
