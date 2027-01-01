@@ -307,6 +307,11 @@ def _config_to_dict(config: Any) -> dict[str, Any]:
         "attire_prompt": str(config.attire_prompt),
         "generator_backend": str(config.generator_backend),
         "auto_generate_clean": bool(config.auto_generate_clean),
+        "consent_id": str(getattr(config, "consent_id", "") or ""),
+        "consent_timestamp": str(getattr(config, "consent_timestamp", "") or ""),
+        "consent_source": str(getattr(config, "consent_source", "") or ""),
+        "consent_operator": str(getattr(config, "consent_operator", "") or ""),
+        "consent_note": str(getattr(config, "consent_note", "") or ""),
     }
 
 
@@ -316,6 +321,12 @@ def _eligible_item_ids(items: Sequence[Any]) -> list[str]:
         if _is_approval_candidate(item):
             eligible.append(str(_get_field(item, "item_id", "id", default=f"item-{idx}")))
     return eligible
+
+
+def _load_consent_output():
+    from tabs import consent_output
+
+    return consent_output
 
 
 def patient_batch_pass(
@@ -355,6 +366,11 @@ def patient_batch_pass(
         raise gr.Error("Upload at least one patient photo before running the batch pass.")
 
     bpp = _load_pipeline()
+    consent_output = _load_consent_output()
+    consent_info = consent_output.current_consent(
+        override_confirmed=True,
+        override_source=None if consent_output.is_colab_consent_confirmed() else "gradio_batch_ui",
+    )
     min_age_val = max(MIN_AGE_FLOOR, round(float(min_age)))
     backend_val = str(generator_backend or "dry_run")
     prompt_val = str(attire_prompt or "").strip() or str(getattr(bpp, "DEFAULT_ATTIRE_PROMPT", _FALLBACK_ATTIRE_PROMPT))
@@ -371,9 +387,22 @@ def patient_batch_pass(
         attire_prompt=prompt_val,
         generator_backend=backend_val,
         auto_generate_clean=bool(auto_gen_clean),
+        consent_id=str(consent_info.get("consent_id") or ""),
+        consent_timestamp=str(consent_info.get("timestamp_utc") or ""),
+        consent_source=str(consent_info.get("source") or ""),
+        consent_operator=str(consent_info.get("operator") or ""),
+        consent_note=str(consent_info.get("note") or ""),
     )
 
-    output_dir = tempfile.mkdtemp(prefix="vl_patient_batch_")
+    env_out = os.environ.get("QWEN_OUTPUT_DIR", "").strip()
+    if env_out:
+        batch_dir, _batch_uuid, _batch_ts = consent_output.make_image_output_dir(
+            os.path.join(env_out, "batch_photo_prep"),
+            "batch",
+        )
+        output_dir = str(batch_dir)
+    else:
+        output_dir = tempfile.mkdtemp(prefix="vl_patient_batch_")
     backends = bpp.default_vision_lab_backends(generator_backend=backend_val)
     orchestrator = bpp.BatchPhotoOrchestrator(backends=backends)
     if config.auto_generate_clean:
@@ -421,6 +450,15 @@ def patient_generate_approved(
         raise gr.Error("Consent confirmation is missing from the active batch state. Re-run Pass 1 with consent checked.")
 
     bpp = _load_pipeline()
+    consent_output = _load_consent_output()
+    consent_info = consent_output.current_consent(
+        override_confirmed=True,
+        override_source=str(cfg_raw.get("consent_source") or "") or None,
+        override_operator=str(cfg_raw.get("consent_operator") or "") or None,
+        override_note=str(cfg_raw.get("consent_note") or "") or None,
+        override_id=str(cfg_raw.get("consent_id") or "") or None,
+        override_timestamp=str(cfg_raw.get("consent_timestamp") or "") or None,
+    )
     run_result = bpp.BatchRunResult.from_dict(run_state_dict)
     items = list(_get_field(run_result, "items", default=()) or ())
     if not items:
@@ -453,6 +491,11 @@ def patient_generate_approved(
         attire_prompt=prompt_val,
         generator_backend=backend_val,
         auto_generate_clean=bool(cfg_raw.get("auto_generate_clean", False)),
+        consent_id=str(consent_info.get("consent_id") or ""),
+        consent_timestamp=str(consent_info.get("timestamp_utc") or ""),
+        consent_source=str(consent_info.get("source") or ""),
+        consent_operator=str(consent_info.get("operator") or ""),
+        consent_note=str(consent_info.get("note") or ""),
     )
 
     backends = bpp.default_vision_lab_backends(generator_backend=backend_val)
@@ -488,10 +531,26 @@ def build() -> dict[str, Any]:
 
     with gr.Row():
         with gr.Column(scale=1):
+            consent_output = _load_consent_output()
+            consent_info = consent_output.current_consent()
             consent_cb = gr.Checkbox(
-                value=False,
+                value=bool(consent_info.get("confirmed")),
                 label="Patient consent confirmed for photo cropping and administrative editing",
             )
+            if consent_info.get("confirmed"):
+                cid = str(consent_info.get("consent_id") or "").strip()
+                cts = str(consent_info.get("timestamp_utc") or "").strip()
+                note_parts = ["Consent confirmed in Colab Step 2"]
+                if cid:
+                    note_parts.append(f"ID `{cid}`")
+                if cts:
+                    note_parts.append(cts)
+                ui.note(" · ".join(note_parts) + ". Sidecar `.md` + `.json` files will record it.")
+            else:
+                ui.note(
+                    "No consent submitted in Colab Step 2. Tick the box above before running; "
+                    "each output gets its own dated/UUID folder with `.md` + `.json` sidecars."
+                )
             files_in = gr.File(
                 label="Upload patient photos (batch)",
                 file_count="multiple",

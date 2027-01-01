@@ -14,20 +14,18 @@ auto), QWEN_OUTPUT_DIR (each image and a .json record are saved there too, like 
 """
 import gc
 import glob
-import json
 import math
 import os
 import random
 import threading
 import time
-from pathlib import Path
 
 import gradio as gr
 import torch
 import ui_style as ui
 from PIL import Image
 
-from tabs import generation, gpu, live_console, photo_history
+from tabs import consent_output, generation, gpu, live_console, photo_history
 from tabs.common import open_rgb, path_of, save_png
 
 TAB_ID = "ideogram"
@@ -350,14 +348,20 @@ def _times(timings: dict) -> str:
 
 
 def _keep(image: Image.Image, record: dict, target=None, refs=None) -> str:
-    """A temporary PNG for the UI; with QWEN_OUTPUT_DIR also a saved copy and its .json record (like Qwen-Image)."""
+    """A temporary PNG for the UI; with QWEN_OUTPUT_DIR also an isolated dated/UUID folder with .md and .json sidecars."""
     path = save_png(image, "ideogram46_")
     out = target or os.environ.get("QWEN_OUTPUT_DIR")
     if out:
-        Path(out).mkdir(parents=True, exist_ok=True)
-        saved = Path(out) / f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}-ideogram-s{record['seed']}.png"
+        item_dir, output_uuid, created_at = consent_output.make_image_output_dir(out, "ideogram")
+        saved = item_dir / f"{time.strftime('%Y%m%d-%H%M%S')}-{time.time_ns()}-ideogram-s{record['seed']}.png"
         image.save(saved)
-        saved.with_suffix(".json").write_text(json.dumps(record, indent=2))
+        consent_output.write_image_sidecars(
+            saved,
+            output_uuid=output_uuid,
+            created_at=created_at,
+            tool="Ideogram 4.6 dev",
+            metadata=record,
+        )
     photo_history.record("ideogram", refs or [], {"result.png": path},
                          {k: v for k, v in record.items() if k != "seconds"})
     return path

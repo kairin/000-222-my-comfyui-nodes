@@ -160,6 +160,9 @@ footer { opacity: .7; }
 .sl-as-is { margin: 8px 0 4px; padding: 8px 12px; border-left: 3px solid #b7791f;
             border-radius: 0 6px 6px 0; background: var(--background-fill-secondary);
             font-size: 13px; line-height: 1.45; color: var(--body-text-color); }
+.sl-consent-status { margin: 4px 0 0; padding: 4px 8px; border-radius: 4px; font-size: 12px; line-height: 1.4; }
+.sl-consent-ok { border-left: 3px solid #2f855a; background: rgba(47, 133, 90, 0.10); }
+.sl-consent-pending { border-left: 3px solid #b7791f; background: rgba(183, 121, 31, 0.08); }
 .sl-guide-fig { margin: 10px 0 14px; padding: 8px; border: 1px solid var(--border-color-primary);
                 border-radius: 6px; background: var(--background-fill-secondary); }
 .sl-guide-fig img { display: block; width: 100%; max-width: 1200px; height: auto; border-radius: 4px; }

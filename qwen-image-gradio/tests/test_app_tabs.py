@@ -167,7 +167,9 @@ def test_ideogram_generates_and_saves_like_qwen_image(no_heavy, tmp_path, monkey
     assert seen["width"] == 256 and seen["num_inference_steps"] == 12 and "reference_images" not in seen
     assert status.startswith("Stock | 256x320 | seed 7") and history[0][0] == path
     assert gpu.heavy_loaded() == ["Ideogram 4.6"]
-    record = json.loads(next(Path(tmp_path).glob("*-ideogram-s7.json")).read_text())
+    rec_path = next(Path(tmp_path).rglob("*-ideogram-s7.json"))
+    assert rec_path.with_suffix(".md").is_file()
+    record = json.loads(rec_path.read_text())
     assert record["prompt"] == "a red bicycle" and record["encoder"] == "Stock"
     assert "guidance_scale" not in seen and "negative_prompt" not in seen
     result = list(ideogram.ideogram_compare("a red bicycle", [], 256, 320, 1024, 12, 8, False, True, False,

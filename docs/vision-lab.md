@@ -26,10 +26,11 @@ Keep these paths under **My Drive/colab-data**. Move existing folders with their
 | Path | Contents |
 | --- | --- |
 | qwen-models/model_urls.txt | Model download list |
-| qwen-models/outputs | Generated images and settings |
+| qwen-models/outputs | Generated images — each in its own `YYYY-MM-DD_HHMMSS_Day_<tool>_<uuid8>/` subfolder with `.png`, `.md`, and `.json` sidecars (plus `_consent/` records from Colab Step 2) |
 | qwen-models/_logs | UTC run logs and verification ledger |
 | qwen-models/lab-models/gnm | Apache-2.0 `google/GNM` v4 shape `.npz` (`gnm_head`, `gnm_body`, `gnm_openxr_head`), `glr_edge_xxs` TFLite, OpenXR mapper (`~202 MB` total), and private `gnm_urls.txt` |
 | qwen-loras | Existing LoRA weights, lora_urls.txt and optional lora_manifest.json |
+| ComfyUI/outputs/_consent | Colab Step 2 consent records (`consent.md` + `consent.json`) under dated/UUID subfolders |
 | ComfyUI/output | ComfyUI results |
 | Ideogram/Results | Ideogram results |
 

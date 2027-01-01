@@ -121,14 +121,14 @@ TAB_GUIDES: dict[str, dict] = {
         "steps_md": """
 ### Processing multiple subjects in 1 stage-batched pass
 
-1. **Confirm consent first:** tick **Patient consent confirmed for photo cropping and administrative editing** (processing fails closed without it).
+1. **Confirm consent first:** you can submit consent once in **Colab Step 2** right after mounting Google Drive (this pre-checks the box here and writes a Drive consent record), or tick **Patient consent confirmed for photo cropping and administrative editing** manually (processing fails closed without it).
 2. **Upload photos:** drop one or more photos into **Upload patient photos (batch)**.
 3. **Check triage rules:**
    - **Minimum target age** (default `55`, hard safety floor `18`) ignores younger bystanders in group shots.
    - Keep **Isolate single qualifying elderly subject** unless you want all multi-person photos held for review.
    - Keep **Flag & segment unclothed/exposed anatomy for human review before editing** checked.
 4. **Pick outputs:** Output 1 (**SG ICA `400×514` passport**) is **strictly non-generative**. Low-resolution (`< 120 px`) or lower-face obstructed photos (like the calibration strap on the training crash-test dummy) are automatically flagged `ica_ready: False` and quarantined as `review_required`. Outputs 2–4 (upper-body attire cleanup, side views, full-body views) run only after triage/approval.
-5. **Run Pass 1:** click **Run batch pass (Triage → Segment → Passport)**. Each stage runs across the whole batch and releases its model before loading the next stage.
+5. **Run Pass 1:** click **Run batch pass (Triage → Segment → Passport)**. Each stage runs across the whole batch and releases its model before loading the next stage. Every output image is saved inside its own `YYYY-MM-DD_HHMMSS_Day_<stage>_<uuid8>/` folder with `.md` and `.json` sidecar files recording the consent confirmation.
 6. **Review flagged items:** inspect blurred/boxed previews in **Review queue**, or click **Open first flagged item in Prep & Mask →** to manually crop, 4× upscale, and repair non-passport copies in **Reconstruct & Patch**. Tick approved IDs and click **Generate outputs for approved items (Stage 3)**.
 """,
         "errors_md": """
@@ -136,7 +136,7 @@ TAB_GUIDES: dict[str, dict] = {
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| `Patient consent must be confirmed before running batch photo processing.` | Consent box unchecked. | Verify subject/representative consent, tick the box, and re-run. |
+| `Patient consent must be confirmed before running batch photo processing.` | Consent box unchecked. | Verify subject/representative consent, tick the box (or confirm in Colab Step 2 before launching), and re-run. |
 | `Face crop too small` / `Possible lower-face obstruction detected` | Subject is tiny in background or lower face is obstructed (e.g., dummy strap example). | Do **not** submit as an ICA passport photo. Open in **Prep & Mask** → manual crop → 4× upscale → **Reconstruct & Patch** for non-passport records only. |
 | `Exposed anatomy flagged for review` | Detector spotted exposed skin above threshold. | Inspect blurred/boxed preview in **Review queue**; approve for `attire_prepass` or adjust mask in **Prep & Mask**. |
 | `Select at least one item to approve for Stage 3` | No IDs ticked in approval list. | Tick the reviewed item ID(s) before clicking **Generate outputs for approved items (Stage 3)**. |
@@ -152,7 +152,7 @@ TAB_GUIDES: dict[str, dict] = {
 2. **Keep dimensions matched:** when editing a cropped patch, strap removal, or dent repair, click **Match Image 1 size (0×0)** inside **Settings** (or leave **Set Qwen output to 0×0** checked when sending from **Prep & Mask**).
 3. **Check mask recipe:** selective swap LoRAs expect a **magenta overlay** mask; removal LoRAs expect a **red inner outline** mask. Keep intact face regions unpainted (black) for clothing or patch edits.
 4. **Pick LoRAs carefully:** stacking more than 4 LoRAs often degrades quality. Switching models reloads weights (a couple of minutes).
-5. **Save & inspect:** each output is saved with a `.json` settings record (see the **Status** box for path). Use **Send this image to** below the result to pass it to **Prep & Mask**, **NSFW check**, or an optional **Kandinsky ImageSR 2.0** / `SparkReferenceSheet` workflow.
+5. **Save & inspect:** each output is saved inside its own `YYYY-MM-DD_HHMMSS_Day_qwen_<uuid8>/` folder with `.md` and `.json` sidecar files (including any Colab Step 2 consent record; see the **Status** box for path). Use **Send this image to** below the result to pass it to **Prep & Mask**, **NSFW check**, or an optional **Kandinsky ImageSR 2.0** / `SparkReferenceSheet` workflow.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -173,7 +173,7 @@ TAB_GUIDES: dict[str, dict] = {
 1. **Text-to-image:** write a clear prompt and click **Generate**. Leave **Guidance** at `1` unless adding a negative prompt.
 2. **Edits / identity consistency:** 1–5 clean head-and-shoulders refs on a plain backdrop work best (app caps at 6). Use **Prep & Mask** first to crop/pad Image 1 (min 256 px, max 6:1 ratio) or apply a donor/symmetry pre-patch (e.g., removing the strap on the crash-test dummy example).
 3. **Preserve identity:** keep **Snapback ON** for targeted edits and end your prompt with an explicit keep clause (e.g., *"keep exact head shape, markers, lighting, and background"*).
-4. **One big model at a time:** running Ideogram automatically unloads Qwen-Image from GPU memory (and vice versa).
+4. **One big model at a time & isolated outputs:** running Ideogram automatically unloads Qwen-Image from GPU memory (and vice versa). Every saved image goes into its own `YYYY-MM-DD_HHMMSS_Day_ideogram_<uuid8>/` folder with `.md` and `.json` sidecar files including the active consent record.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -429,9 +429,12 @@ def embed_webp_html(filename: str, alt: str, caption: str = "") -> str:
 
 def render_as_is_banner() -> None:
     """Render the persistent top AS-IS / non-binding notice and expandable full legal text."""
+    from tabs import consent_output
+
     summary_html = html.escape(AS_IS_SUMMARY, quote=True)
+    consent_html = consent_output.consent_banner_html()
     gr.HTML(
-        f'<div class="sl-as-is" role="note"><strong>Notice:</strong> {summary_html}</div>',
+        f'<div class="sl-as-is" role="note"><strong>Notice:</strong> {summary_html}{consent_html}</div>',
         container=False,
         padding=False,
     )

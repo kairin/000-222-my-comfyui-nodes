@@ -57,7 +57,7 @@ Verified live on a Colab CPU runtime (`run-69fd12`, Python `3.13.18`, `2` CPUs, 
 
 ## 3. Insights from `gnm_prediction_demo.ipynb` & Reusable Models Already in This Repository
 
-### From `google/GNM` (`gnm_prediction_demo.ipynb`)
+### From `google/GNM` (`gnm_prediction_demo.ipynb`, `#scrollTo=b254ced7`)
 - **Multi-photo shared identity (`Scenario.SINGLE_PERSON_IMAGES`):** Google's demo jointly fits **one shared 3D identity vector** across several imperfect photos of the same subject while letting pose and expression vary per frame — ideal when you have multiple angled/partial snapshots.
 - **CPU sliding-window detector (`SlidingWindowDetector`):** uses the tiny `glr_edge_xxs` (**33.4 MB**) model on CPU to detect small faces inside crowded frames without heavy GPU memory.
 - **Optional JAX/Mitsuba split:** `FirstOrderFitter` (iterative multi-frame optimization) requires `jax`/`optax`, whereas feed-forward `GLR`, `GMR`, and `gnm_numpy` shape meshes run cleanly without Mitsuba, Dr.Jit, or LLVM.

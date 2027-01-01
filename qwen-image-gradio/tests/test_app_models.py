@@ -84,9 +84,13 @@ def run(variants, tmp_path, monkeypatch):
         seen.clear()
         _img, status = app.generate("a cat", "", None, 8, 8, 40, 1.0, 7, {}, "original", model,
                                     progress=lambda frac, desc="": seen.append(desc))
-        meta = json.loads(max(tmp_path.glob("*.json")).read_text())
-        for p in tmp_path.glob("*"):
-            p.unlink()
+        meta = json.loads(max(tmp_path.rglob("*.json")).read_text())
+        import shutil
+        for p in tmp_path.iterdir():
+            if p.is_dir():
+                shutil.rmtree(p)
+            else:
+                p.unlink()
         return status, meta, seen
 
     return go

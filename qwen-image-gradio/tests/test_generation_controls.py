@@ -91,8 +91,10 @@ def test_ideogram_batches_and_comparisons(tmp_path, monkeypatch):
         ideogram.compare_batch(*args, list(ideogram.ENCODERS)[:2], [], 1.0, "")
     )
     assert len(compare[-1][0]) == 4
-    files = list((tmp_path / "examples").glob("*.png"))
+    files = sorted((tmp_path / "examples").rglob("*.png"))
     assert len(files) == 6
+    assert len({f.parent for f in files}) == 6
+    assert all(f.with_suffix(".md").is_file() for f in files)
     assert (
         sorted(
             json.loads(Path(f).with_suffix(".json").read_text())["seed"] for f in files
