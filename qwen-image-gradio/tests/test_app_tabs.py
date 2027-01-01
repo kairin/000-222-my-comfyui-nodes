@@ -28,7 +28,7 @@ def test_tools_are_tabs_inside_groups_with_qwen_image_first():
              if b.id in {"qwen", *(t.TAB_ID for t in app.TOOLS)}]   # tools may have sub-tabs (Image / Video) of their own
     assert tools == ["Qwen-Image 2.1", *(t.TAB_LABEL for t in app.TOOLS)]
     for name in ("Ideogram 4.6", "YOLO26", "SAM 3 concepts", "SAM 3 classes", "Similarity", "Few-shot", "Culling",
-                 "Face age", "NSFW check"):
+                 "Face age", "Content & region check"):
         assert name in tools
 
 

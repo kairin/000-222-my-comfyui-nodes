@@ -33,7 +33,7 @@ from tabs.dinov3_model import open_images
 from tabs.gpu import GPU, on_gpu
 
 TAB_ID = "nsfw_check"
-TAB_LABEL = "NSFW check"
+TAB_LABEL = "Content & region check"
 TAKES_IMAGE = True   # a sent image goes to the single-image input
 
 CLASSIFIER = "Falconsai/nsfw_image_detection"
@@ -463,8 +463,8 @@ LearningnRunning/adult_image_detector, whose YOLOv9 detector loads from a pickle
 
 
 def build() -> dict:
-    """The NSFW check tab (called inside its gr.Tab). Returns {"image_in": ...} so other tabs can send images here."""
-    ui.tool_header("NSFW check", "Is an image safe for work, and which regions show? One image, or a batch to sort.",
+    """The Content & region check tab (called inside its gr.Tab). Returns {"image_in": ...} so other tabs can send images here."""
+    ui.tool_header("Content & region check", "Review whole-image content scores and body-region boxes. One image, or a batch to sort.",
                    chips=["Falconsai ViT · Apache-2.0", ("NudeNet · AGPL-3.0", "warn"), "ONNX · CPU"],
                    details=DETAILS)
     detector = gr.Dropdown([(label, key) for key, (label, *_) in DETECTORS.items()], value=DEFAULT_DETECTOR,
@@ -472,7 +472,7 @@ def build() -> dict:
     note = ui.note(detector_note(DEFAULT_DETECTOR))
     with gr.Accordion("Settings", open=False):
         with gr.Row():
-            threshold = gr.Slider(0.05, 0.95, value=0.5, step=0.05, label="NSFW threshold (whole image)")
+            threshold = gr.Slider(0.05, 0.95, value=0.5, step=0.05, label="Content score threshold (whole image)")
             region_threshold = gr.Slider(0.05, 0.95, value=0.25, step=0.05, label="Region threshold")
             overlap = gr.Slider(0.05, 0.95, value=NMS_IOU, step=0.05, label="Overlap threshold (IoU)")
         labels = gr.Radio([(text, key) for key, text in BOX_LABELS.items()], value="confidence",
@@ -501,7 +501,7 @@ def build() -> dict:
                     blur_gallery = gr.Checkbox(value=False, label="Blur the chosen regions in the gallery")
                     run_batch = ui.run_button("Check the batch")
                 with gr.Column():
-                    gallery = gr.Gallery(label="Sorted by nsfw score, highest first", columns=5, height=460,
+                    gallery = gr.Gallery(label="Sorted by content score, highest first", columns=5, height=460,
                                          object_fit="contain", interactive=False)
                     status_batch = ui.status()
                     table = gr.Dataframe(label="Results", interactive=False, max_height=360)

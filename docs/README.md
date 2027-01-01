@@ -22,9 +22,10 @@ flowchart LR
 
 | Document | Purpose |
 | --- | --- |
-| [vision-lab.md](vision-lab.md) | Full Colab launch, `release-v-166`..`release-v-173` version selection & rollback, Drive storage layout, and run verification. |
-| [home-staff-photo-guide.md](home-staff-photo-guide.md) | Step-by-step visual operator guide: Photo Tray, manual/auto masking, Crop & Stitch, crash-test dummy reconstruction strip (Section 3B), and Batch photo prep. |
-| [home-staff-photo-guide.zip](home-staff-photo-guide.zip) | Offline printable bundle (`DISCLAIMER.txt`, Markdown, printable HTML, and all 8 visual strips/screenshots). |
+| [vision-lab.md](vision-lab.md) | Full Colab launch, `release-v-166`..`release-v-174` version selection & rollback, Drive storage layout, and run verification. |
+| [vision-lab-tools-slides.html](vision-lab-tools-slides.html) | Interactive 12-slide keyboard-navigable & printable deck covering every Vision Lab tool tab with crash-test dummy references. |
+| [home-staff-photo-guide.md](home-staff-photo-guide.md) | Step-by-step visual operator guide: Photo Tray, manual/auto masking, Crop & Stitch, crash-test dummy visual strips, Batch photo prep, and exact-button tool tables. |
+| [home-staff-photo-guide.zip](home-staff-photo-guide.zip) | Offline printable bundle (`DISCLAIMER.txt`, Markdown, printable HTML, `vision-lab-tools-slides.html`, and all 8 visual strips/screenshots). |
 | [reconstruction-alternatives.md](reconstruction-alternatives.md) | 3D graph-mesh reconstruction (`google/GNM` v4 live CPU verification), Kandinsky ImageSR 2.0 4× upscale, `gnm_prediction_demo.ipynb` (`#scrollTo=b254ced7`) takeaways, and open-source alternatives. |
 | [colab.md](colab.md) | Google Drive folder map (`MyDrive/ComfyUI/`), SHA-256 photo history, existing library migration, known failures, and acceptance checks. |
 | [DESIGN.md](../qwen-image-gradio/DESIGN.md) | Safelight UI design conventions for Vision Lab Gradio tabs. |
@@ -63,7 +64,7 @@ flowchart LR
 
 | Document | Purpose |
 | --- | --- |
-| [requirements-ledger.md](requirements-ledger.md) | Authoritative requirement status ledger (`VL-166` through `VL-173`, verified links & statuses). |
+| [requirements-ledger.md](requirements-ledger.md) | Authoritative requirement status ledger (`VL-166` through `VL-174`, verified links & statuses). |
 | [vision-lab-166-validation.md](vision-lab-166-validation.md) | Validation record for the frozen `release-v-166` baseline. |
 | [vision-lab-167-handoff.md](vision-lab-167-handoff.md) | Engineering handoff record covering `VL-167` / `VL-168` milestones and live verification gates. |
 
