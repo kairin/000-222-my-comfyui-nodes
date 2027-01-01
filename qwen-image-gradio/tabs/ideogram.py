@@ -94,6 +94,13 @@ def unload() -> None:
 def _load():
     """The pipeline and the magic prompt (None if it cannot load), on the GPU or with CPU offload."""
     global _offload
+    if os.environ.get("IDEOGRAM_ALLOW_LOW_VRAM") != "1":
+        ok, total_gib = gpu.check_min_vram_gib(17.0)
+        if not ok:
+            raise gr.Error(
+                f"Ideogram 4.6 needs at least ~17 GiB VRAM for its text encoder (this GPU has {total_gib:.1f} GiB). "
+                "Use an L4 (24 GiB) or A100, or set IDEOGRAM_ALLOW_LOW_VRAM=1 to override."
+            )
     from diffusers import Ideogram46Pipeline
 
     _offload = offload_wanted()
@@ -138,7 +145,19 @@ def get_pipe():
     with _load_lock:
         if _pipe is None:
             gpu.claim_heavy(HEAVY_NAME, unload)
-            _pipe, _upsampler = _load()
+            try:
+                _pipe, _upsampler = _load()
+            except Exception as exc:
+                if gpu.is_oom_error(exc):
+                    try:
+                        unload()
+                    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+                        print(f"[{HEAVY_NAME}] unload after OOM failed: {cleanup_exc!r}", flush=True)
+                    try:
+                        gpu.release_all_heavy()
+                    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+                        print(f"[{HEAVY_NAME}] release_all_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+                raise
         return _pipe, _upsampler
 
 
@@ -224,51 +243,63 @@ def _run(prompt: str, refs: list, width: int, height: int, steps: int, seed: int
     """The chosen text encoder, the magic-prompt caption (if asked), then the image. Returns (image, caption, timings).
     Holds the big-model lock: Qwen-Image and Ideogram take turns."""
     with gpu.HEAVY_LOCK:
-        timings, caption = {}, ""
-        t = time.perf_counter()
-        pipe, upsampler = get_pipe()
-        if time.perf_counter() - t > 1:
-            timings["load"] = time.perf_counter() - t
-        files, fp = prepare_encoder(encoder)
-        switch = _use_encoder(pipe, files, fp)
-        if switch:
-            timings["encoder copy"] = switch
-        dev = "cuda" if torch.cuda.is_available() else "cpu"
-        if magic and upsampler is not None:
+        try:
+            timings, caption = {}, ""
             t = time.perf_counter()
-            kwargs = {"prompt": prompt, "generator": torch.Generator(device=dev).manual_seed(seed), "output": "prompt"}
+            pipe, upsampler = get_pipe()
+            if time.perf_counter() - t > 1:
+                timings["load"] = time.perf_counter() - t
+            files, fp = prepare_encoder(encoder)
+            switch = _use_encoder(pipe, files, fp)
+            if switch:
+                timings["encoder copy"] = switch
+            dev = "cuda" if torch.cuda.is_available() else "cpu"
+            if magic and upsampler is not None:
+                t = time.perf_counter()
+                kwargs = {"prompt": prompt, "generator": torch.Generator(device=dev).manual_seed(seed), "output": "prompt"}
+                if refs:
+                    kwargs["reference_images"] = refs
+                else:
+                    kwargs.update(width=width, height=height)
+                if _offload:
+                    upsampler.to(dev)   # the text encoder and the LM head, only while the caption is written
+                pipe.text_encoder.enable_adapters()
+                try:
+                    caption = upsampler(**kwargs)
+                finally:
+                    pipe.text_encoder.disable_adapters()   # the text encoder refuses to encode for images with the LoRA on
+                    if _offload:
+                        upsampler.to("cpu")
+                caption = caption[0] if isinstance(caption, (list, tuple)) else caption
+                prompt = caption
+                timings["magic prompt"] = time.perf_counter() - t
+            t = time.perf_counter()
+            kwargs = {"prompt": prompt, "num_inference_steps": steps, "generator": torch.Generator(device=dev).manual_seed(seed)}
             if refs:
-                kwargs["reference_images"] = refs
+                kwargs.update(reference_images=[refs], snapback=snapback)   # the output has the first image's size
             else:
                 kwargs.update(width=width, height=height)
-            if _offload:
-                upsampler.to(dev)   # the text encoder and the LM head, only while the caption is written
-            pipe.text_encoder.enable_adapters()
-            try:
-                caption = upsampler(**kwargs)
-            finally:
-                pipe.text_encoder.disable_adapters()   # the text encoder refuses to encode for images with the LoRA on
-                if _offload:
-                    upsampler.to("cpu")
-            caption = caption[0] if isinstance(caption, (list, tuple)) else caption
-            prompt = caption
-            timings["magic prompt"] = time.perf_counter() - t
-        t = time.perf_counter()
-        kwargs = {"prompt": prompt, "num_inference_steps": steps, "generator": torch.Generator(device=dev).manual_seed(seed)}
-        if refs:
-            kwargs.update(reference_images=[refs], snapback=snapback)   # the output has the first image's size
-        else:
-            kwargs.update(width=width, height=height)
-        if guidance > 1:
-            kwargs.update(guidance_scale=guidance, negative_prompt=negative or "")
-        image = pipe(**kwargs).images[0]
-        timings["image"] = time.perf_counter() - t
-        if torch.cuda.is_available():
-            print(f"[{HEAVY_NAME}] {image.size} refs={len(refs)} steps={steps} magic={bool(caption)}: "
-                  + ", ".join(f"{k} {v:.1f}s" for k, v in timings.items())
-                  + f" | GPU peak {torch.cuda.max_memory_allocated() / 1024**3:.1f} GB", flush=True)
-            torch.cuda.empty_cache()
-        return image, caption, timings
+            if guidance > 1:
+                kwargs.update(guidance_scale=guidance, negative_prompt=negative or "")
+            image = pipe(**kwargs).images[0]
+            timings["image"] = time.perf_counter() - t
+            if torch.cuda.is_available():
+                print(f"[{HEAVY_NAME}] {image.size} refs={len(refs)} steps={steps} magic={bool(caption)}: "
+                      + ", ".join(f"{k} {v:.1f}s" for k, v in timings.items())
+                      + f" | GPU peak {torch.cuda.max_memory_allocated() / 1024**3:.1f} GB", flush=True)
+                torch.cuda.empty_cache()
+            return image, caption, timings
+        except Exception as exc:
+            if gpu.is_oom_error(exc):
+                try:
+                    unload()
+                except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+                    print(f"[{HEAVY_NAME}] unload after OOM failed: {cleanup_exc!r}", flush=True)
+                try:
+                    gpu.release_all_heavy()
+                except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+                    print(f"[{HEAVY_NAME}] release_all_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+            raise
 
 
 def _open(item, max_side: int) -> Image.Image:

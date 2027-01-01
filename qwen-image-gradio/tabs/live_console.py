@@ -17,11 +17,48 @@ from gradio.context import LocalContext
 
 _lock = Lock()
 _logs = OrderedDict()
+_active: dict[str, list[tuple[str, float]]] = {}
+_SECRET_RE = re.compile(
+    r"hf_[A-Za-z0-9]{12,}|ghp_\S+|github_pat_\S+|https?://[A-Za-z0-9.-]+\.gradio\.live\S*"
+)
 
 
 def _session():
     request = LocalContext.request.get(None)
     return getattr(request, "session_hash", None)
+
+
+def _sanitize_error_text(text: str, limit: int = 160) -> str:
+    collapsed = " ".join(str(text).split())
+    redacted = _SECRET_RE.sub("[redacted]", collapsed)
+    if limit <= 0:
+        return ""
+    if len(redacted) > limit:
+        return redacted[: limit - 1] + "…"
+    return redacted
+
+
+def friendly_label(fn, fallback: str) -> str:
+    module = getattr(fn, "__module__", "") or ""
+    name = getattr(fn, "__name__", "") or ""
+    if module.endswith("ideogram") and name == "batch":
+        return "Ideogram 4.6"
+    if fallback in ("<lambda>", "lambda"):
+        return "action"
+    return fallback
+
+
+def active_summary(session_key=None) -> str:
+    key = _session() if session_key is None else session_key
+    if not key:
+        return ""
+    with _lock:
+        entries = list(_active.get(key, ()))
+    if not entries:
+        return ""
+    now = time.monotonic()
+    parts = [f"{name} ({int(max(0.0, now - started))}s)" for name, started in entries]
+    return "Running: " + ", ".join(parts)
 
 
 def log(message):
@@ -47,19 +84,58 @@ def _clear():
     return ""
 
 
+def _free_vram():
+    try:
+        from tabs import gpu as lab_gpu
+
+        freed = lab_gpu.release_all_heavy()
+    except Exception as exc:  # noqa: BLE001
+        log(f"✗ Free VRAM · {type(exc).__name__}")
+        return _read()
+    if freed:
+        log(f"✓ Freed VRAM ({', '.join(freed)})")
+    else:
+        log("✓ VRAM cache cleared (no heavy models loaded)")
+    return _read()
+
+
 def watch(fn, label):
     """Preserve generator streaming, Gradio signatures and cancellation."""
+    resolved_label = friendly_label(fn, label)
 
     @contextmanager
     def activity():
+        key = _session()
         start = time.monotonic()
-        log(f"▶ {label}")
+        entry = (resolved_label, start)
+        if key:
+            with _lock:
+                _active.setdefault(key, []).append(entry)
+        log(f"▶ {resolved_label}")
         try:
             yield
-        except Exception as exc:
-            log(f"✗ {label} · {type(exc).__name__} · see tool error")
+        except gr.Error as exc:
+            log(f"✗ {resolved_label} · Error · {_sanitize_error_text(str(exc))}")
             raise
-        log(f"✓ {label} · {time.monotonic() - start:.1f}s")
+        except Exception as exc:
+            log(f"✗ {resolved_label} · {type(exc).__name__} · see tool error")
+            raise
+        except BaseException:
+            log(f"⏹ {resolved_label} · cancelled · {time.monotonic() - start:.1f}s")
+            raise
+        else:
+            log(f"✓ {resolved_label} · {time.monotonic() - start:.1f}s")
+        finally:
+            if key:
+                with _lock:
+                    entries = _active.get(key)
+                    if entries is not None:
+                        for idx, item in enumerate(entries):
+                            if item is entry:
+                                entries.pop(idx)
+                                break
+                        if not entries:
+                            _active.pop(key, None)
 
     @wraps(fn)
     def stream(*args, **kwargs):
@@ -210,7 +286,7 @@ def panel(demo, repo, lora_summary):
 
     def refresh():
         lines = _read()
-        stats = []
+        stats = [active_summary()]
         if repo and model_source(repo).startswith("Hugging Face"):
             stats.append(cache_status(repo))
         else:
@@ -253,9 +329,13 @@ def panel(demo, repo, lora_summary):
             placeholder="Waiting for a tool to run…",
             elem_id="lab-console",
         )
-        gr.Button("Clear console", size="sm").click(
-            _clear, outputs=output, queue=False, api_visibility="private"
-        )
+        with gr.Row():
+            gr.Button("Clear console", size="sm").click(
+                _clear, outputs=output, queue=False, api_visibility="private"
+            )
+            gr.Button("Free VRAM", size="sm").click(
+                _free_vram, outputs=output, queue=False, api_visibility="private"
+            )
         gr.Timer(2).tick(
             refresh,
             outputs=[output, status],
