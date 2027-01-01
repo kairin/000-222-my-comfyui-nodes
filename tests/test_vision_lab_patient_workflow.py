@@ -6,6 +6,7 @@ import csv
 import importlib
 import json
 import sys
+import types
 from pathlib import Path
 
 import numpy as np
@@ -521,3 +522,102 @@ def test_default_dry_run_generator_backend_offline(monkeypatch):
     assert isinstance(card, Image.Image)
     assert card.size == tuple(recipe["aspect_size"])
     assert backends["release_generator"]() == []
+
+
+def test_live_qwen_backend_passes_temp_path_and_composites_mask(monkeypatch):
+    mod = _load_pipeline(monkeypatch)
+    seen: dict = {}
+
+    def _fake_generate(prompt, negative, refs, w, h, steps, cfg, seed, lora_state):
+        seen["refs"] = list(refs)
+        assert len(refs) == 1
+        assert isinstance(refs[0], str)
+        assert Path(refs[0]).is_file()
+        with Image.open(refs[0]) as opened:
+            assert opened.size == (80, 100)
+        # Return a solid green PIL image (matching live app.generate contract).
+        return Image.new("RGB", (w, h), (0, 220, 0)), "ok"
+
+    app_stub = types.ModuleType("app")
+    app_stub.generate = _fake_generate
+    monkeypatch.setitem(sys.modules, "app", app_stub)
+
+    base = Image.new("RGB", (80, 100), (200, 10, 10))
+    mask = Image.new("L", (80, 100), 0)
+    ImageDraw.Draw(mask).rectangle([10, 50, 70, 95], fill=255)
+    backends = mod.default_vision_lab_backends("qwen")
+    recipe = {
+        "prompt": "clean shirt",
+        "negative_prompt": "",
+        "aspect_size": (64, 80),
+        "uses_mask": True,
+    }
+
+    with pytest.raises(ValueError, match="mask_image"):
+        backends["generate_output"](base, recipe, mask_image=None, reference_image=base)
+
+    out = backends["generate_output"](
+        base, recipe, mask_image=mask, reference_image=base
+    )
+    assert out.size == base.size
+    # Protected upper/face pixel stays bit-identical to base.
+    assert out.getpixel((40, 20)) == (200, 10, 10)
+    # Masked lower/attire pixel reflects edited image.
+    assert out.getpixel((40, 70)) == (0, 220, 0)
+    # Temp ref file was removed in finally.
+    assert not Path(seen["refs"][0]).exists()
+
+
+def test_live_ideogram_backend_enforces_face_protected_mask(monkeypatch):
+    mod = _load_pipeline(monkeypatch)
+    ideogram_stub = types.ModuleType("tabs.ideogram")
+    ideogram_stub._run = lambda *args, **kwargs: (
+        Image.new("RGB", (64, 80), (0, 0, 230)),
+        "ok",
+    )
+    monkeypatch.setitem(sys.modules, "tabs.ideogram", ideogram_stub)
+
+    base = Image.new("RGB", (80, 100), (180, 40, 40))
+    mask = Image.new("L", (80, 100), 0)
+    ImageDraw.Draw(mask).rectangle([15, 55, 65, 95], fill=255)
+    backends = mod.default_vision_lab_backends("ideogram")
+    recipe = {"prompt": "clean shirt", "aspect_size": (64, 80), "uses_mask": True}
+
+    with pytest.raises(ValueError, match="mask_image"):
+        backends["generate_output"](base, recipe, mask_image=None, reference_image=base)
+
+    out = backends["generate_output"](
+        base, recipe, mask_image=mask, reference_image=base
+    )
+    assert out.size == base.size
+    assert out.getpixel((40, 20)) == (180, 40, 40)
+    assert out.getpixel((40, 75)) == (0, 0, 230)
+
+
+def test_segment_subject_scales_target_person_box_for_downscaled_sam3(monkeypatch):
+    mod = _load_pipeline(monkeypatch)
+    drawn = Image.new("RGB", (200, 100), (0, 0, 0))
+    labels = np.zeros((100, 200), dtype=np.int32)
+    labels[:, :80] = 1
+    labels[:, 120:] = 2
+    found = types.SimpleNamespace(
+        labels=labels,
+        boxes=[[0, 0, 80, 100], [120, 0, 200, 100]],
+    )
+    sam_stub = types.ModuleType("tabs.sam3_model")
+    sam_stub.load = lambda: None
+    sam_stub.segment_image = lambda *a, **kw: (drawn, found, "")
+    sam_stub.mask_image = lambda lbl: Image.fromarray(
+        np.where(lbl > 0, 255, 0).astype(np.uint8), mode="L"
+    )
+    monkeypatch.setitem(sys.modules, "tabs.sam3_model", sam_stub)
+
+    # Original image is 2x wider/taller than SAM3 drawn output.
+    big_img = Image.new("RGB", (400, 200), (10, 10, 10))
+    # Target box in original coordinates maps to [130, 10, 190, 90] in drawn space (label 2).
+    mask = mod.default_vision_lab_backends("dry_run")["segment_subject"](
+        big_img, [260, 20, 380, 180]
+    )
+    assert mask is not None
+    assert mask.getpixel((40, 50)) == 0
+    assert mask.getpixel((150, 50)) == 255

@@ -909,14 +909,19 @@ def default_vision_lab_backends(generator_backend: str = "dry_run") -> dict[str,
         from tabs import sam3_model
 
         sam3_model.load()
-        _drawn, found, _note = sam3_model.segment_image(
+        drawn, found, _note = sam3_model.segment_image(
             image, ["person"], threshold=0.35, mask_threshold=0.5, panorama=False
         )
         labels = found.labels
         if labels is None or labels.size == 0 or int(labels.max()) == 0:
             return None
         if target_person_box is not None and len(target_person_box) == 4:
-            px1, py1, px2, py2 = target_person_box
+            sx = drawn.width / max(1, image.width)
+            sy = drawn.height / max(1, image.height)
+            px1 = target_person_box[0] * sx
+            py1 = target_person_box[1] * sy
+            px2 = target_person_box[2] * sx
+            py2 = target_person_box[3] * sy
             best_id = 0
             best_overlap = -1
             for match_idx in range(len(found.boxes)):
@@ -952,6 +957,36 @@ def default_vision_lab_backends(generator_backend: str = "dry_run") -> dict[str,
         except Exception:  # noqa: BLE001 - offline / no torch fallback
             return []
 
+    def _apply_face_protected_composite(
+        base_image: Image.Image,
+        edited_image: Image.Image,
+        mask_image: Image.Image | None,
+    ) -> Image.Image:
+        """Keep every pixel outside *mask_image* bit-identical to *base_image*."""
+        if mask_image is None:
+            raise ValueError(
+                "Masked attire_prepass requires a non-empty mask_image to protect the face."
+            )
+        base_rgb = base_image.convert("RGB")
+        edited_rgb = edited_image.convert("RGB")
+        if edited_rgb.size != base_rgb.size:
+            edited_rgb = edited_rgb.resize(base_rgb.size, Image.Resampling.LANCZOS)
+        mask_l = mask_image.convert("L")
+        if mask_l.size != base_rgb.size:
+            mask_l = mask_l.resize(base_rgb.size, Image.Resampling.NEAREST)
+        mask_bin = mask_l.point(lambda p: 255 if p > 127 else 0)
+        return Image.composite(edited_rgb, base_rgb, mask_bin)
+
+    def _resolve_qwen_app():
+        import sys
+
+        main_mod = sys.modules.get("__main__")
+        if main_mod is not None and callable(getattr(main_mod, "generate", None)):
+            return main_mod
+        import app as qwen_app
+
+        return qwen_app
+
     def _generate_output(
         base_image: Image.Image,
         recipe: dict[str, Any],
@@ -961,32 +996,65 @@ def default_vision_lab_backends(generator_backend: str = "dry_run") -> dict[str,
     ) -> Image.Image:
         if generator_backend == "dry_run":
             return _dry_run_card(base_image, recipe, mask_image=mask_image)
-        if generator_backend == "qwen":
-            import app as qwen_app
-
-            w, h = recipe.get("aspect_size", (768, 960))
-            refs = [reference_image or base_image]
-            out_path, *_rest = qwen_app.generate(
-                recipe["prompt"],
-                recipe.get("negative_prompt", ""),
-                refs,
-                w,
-                h,
-                28,
-                4.0,
-                -1,
-                {},
+        uses_mask = bool(recipe.get("uses_mask"))
+        if uses_mask and mask_image is None:
+            raise ValueError(
+                "Masked attire_prepass requires a non-empty mask_image to protect the face."
             )
-            return _open_rgb_safe(out_path)
+        if generator_backend == "qwen":
+            import tempfile
+
+            qwen_app = _resolve_qwen_app()
+            w, h = recipe.get("aspect_size", (768, 960))
+            ref_img = (reference_image or base_image).convert("RGB")
+            tmp_path: str | None = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    prefix="vl_patient_ref_", suffix=".png", delete=False
+                ) as tmp_fh:
+                    tmp_path = tmp_fh.name
+                ref_img.save(tmp_path)
+                out_val, *_rest = qwen_app.generate(
+                    recipe["prompt"],
+                    recipe.get("negative_prompt", ""),
+                    [tmp_path],
+                    w,
+                    h,
+                    28,
+                    4.0,
+                    -1,
+                    {},
+                )
+            finally:
+                if tmp_path:
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+            out_img = (
+                out_val.convert("RGB")
+                if isinstance(out_val, Image.Image)
+                else _open_rgb_safe(out_val)
+            )
+            if uses_mask:
+                return _apply_face_protected_composite(base_image, out_img, mask_image)
+            return out_img
         if generator_backend == "ideogram":
             from tabs import ideogram
 
             w, h = recipe.get("aspect_size", (768, 960))
-            refs = [reference_image or base_image]
-            out_img, *_rest = ideogram._run(
+            refs = [(reference_image or base_image).convert("RGB")]
+            out_val, *_rest = ideogram._run(
                 recipe["prompt"], refs, w, h, 28, 42, False, False, "Stock"
             )
-            return out_img.convert("RGB")
+            out_img = (
+                out_val.convert("RGB")
+                if isinstance(out_val, Image.Image)
+                else _open_rgb_safe(out_val)
+            )
+            if uses_mask:
+                return _apply_face_protected_composite(base_image, out_img, mask_image)
+            return out_img
         raise ValueError(f"Unsupported generator_backend: {generator_backend!r}")
 
     def _release_generator() -> list[str]:
@@ -1132,67 +1200,126 @@ class BatchPhotoOrchestrator:
         # Stage 1A: People detection on ALL loaded items before release.
         t0 = time.perf_counter()
         processed_1a = 0
-        for item in items:
-            img = images.get(item.item_id)
-            if img is None:
-                continue
-            boxes = backends["detect_people"](img) or []
-            item.people_boxes = [
-                [round(float(v)) for v in b] for b in boxes if len(b) == 4
-            ]
-            processed_1a += 1
-        released_1a = _call_release(backends, "release_people")
-        stage_events.append(
-            StageMemoryEvent(
-                stage="people_detect",
-                items_processed=processed_1a,
-                models_released=released_1a,
-                seconds=time.perf_counter() - t0,
+        released_1a: list[str] = []
+        try:
+            for item in items:
+                img = images.get(item.item_id)
+                if img is None:
+                    continue
+                boxes = backends["detect_people"](img) or []
+                item.people_boxes = [
+                    [round(float(v)) for v in b] for b in boxes if len(b) == 4
+                ]
+                processed_1a += 1
+        finally:
+            released_1a = _call_release(backends, "release_people")
+            stage_events.append(
+                StageMemoryEvent(
+                    stage="people_detect",
+                    items_processed=processed_1a,
+                    models_released=released_1a,
+                    seconds=time.perf_counter() - t0,
+                )
             )
-        )
 
         # Stage 1B: Face + age triage on ALL loaded items before release.
         t0 = time.perf_counter()
         processed_1b = 0
-        for item in items:
-            img = images.get(item.item_id)
-            if img is None:
-                continue
-            age_out = backends["detect_faces_age"](img) or {}
-            raw_faces = list(age_out.get("faces", []))
-            triaged = triage_faces_and_age(
-                raw_faces,
-                people_count=len(item.people_boxes),
-                min_age=config.min_age,
-                max_age=config.max_age,
-                multi_person_policy=config.multi_person_policy,
-            )
-            item.status = triaged["status"]
-            item.reasons.extend(triaged["reasons"])
-            item.faces = triaged["faces"]
-            target_face = triaged["target_face"]
-            if target_face is not None and target_face.get("box") is not None:
-                item.target_face_box = [round(float(v)) for v in target_face["box"]]
-                item.target_person_box = _match_person_box(
-                    item.people_boxes, item.target_face_box
+        released_1b: list[str] = []
+        try:
+            for item in items:
+                img = images.get(item.item_id)
+                if img is None:
+                    continue
+                age_out = backends["detect_faces_age"](img) or {}
+                raw_faces = list(age_out.get("faces", []))
+                triaged = triage_faces_and_age(
+                    raw_faces,
+                    people_count=len(item.people_boxes),
+                    min_age=config.min_age,
+                    max_age=config.max_age,
+                    multi_person_policy=config.multi_person_policy,
                 )
-            processed_1b += 1
-        released_1b = _call_release(backends, "release_faces_age")
-        stage_events.append(
-            StageMemoryEvent(
-                stage="face_age_triage",
-                items_processed=processed_1b,
-                models_released=released_1b,
-                seconds=time.perf_counter() - t0,
+                item.status = triaged["status"]
+                item.reasons.extend(triaged["reasons"])
+                item.faces = triaged["faces"]
+                target_face = triaged["target_face"]
+                if target_face is not None and target_face.get("box") is not None:
+                    item.target_face_box = [round(float(v)) for v in target_face["box"]]
+                    item.target_person_box = _match_person_box(
+                        item.people_boxes, item.target_face_box
+                    )
+                processed_1b += 1
+        finally:
+            released_1b = _call_release(backends, "release_faces_age")
+            stage_events.append(
+                StageMemoryEvent(
+                    stage="face_age_triage",
+                    items_processed=processed_1b,
+                    models_released=released_1b,
+                    seconds=time.perf_counter() - t0,
+                )
             )
-        )
 
         # Stage 1C: Anatomy detection on ALL non-skipped items before release.
         t0 = time.perf_counter()
         processed_1c = 0
-        if config.flag_exposed_anatomy:
-            draw_fn = backends.get("draw_review_boxes") or _draw_boxes_pil
-            blur_fn = backends.get("blur_review_regions") or _blur_regions_pil
+        released_1c: list[str] = []
+        try:
+            if config.flag_exposed_anatomy:
+                draw_fn = backends.get("draw_review_boxes") or _draw_boxes_pil
+                blur_fn = backends.get("blur_review_regions") or _blur_regions_pil
+                for item in items:
+                    img = images.get(item.item_id)
+                    if img is None or item.status not in (
+                        "triage_pass",
+                        "review_required",
+                    ):
+                        continue
+                    detections = (
+                        backends["detect_anatomy"](img, config.exposed_threshold) or []
+                    )
+                    flagged, matched = triage_anatomy(
+                        detections, threshold=config.exposed_threshold
+                    )
+                    item.anatomy_detections = matched
+                    if flagged:
+                        item.status = "review_required"
+                        item.needs_attire_prepass = True
+                        labels = sorted({d["class"] for d in matched})
+                        item.reasons.append(
+                            f"Exposed anatomy flagged for review: {', '.join(labels)}"
+                        )
+                        boxed_img = draw_fn(img, matched)
+                        blurred_img = blur_fn(img, matched)
+                        boxed_path = _safe_output_path(
+                            out_root, item.item_id, "review_boxed.png"
+                        )
+                        blurred_path = _safe_output_path(
+                            out_root, item.item_id, "review_blurred.png"
+                        )
+                        boxed_img.save(boxed_path)
+                        blurred_img.save(blurred_path)
+                        item.review_boxed_path = str(boxed_path)
+                        item.review_blurred_path = str(blurred_path)
+                    processed_1c += 1
+        finally:
+            released_1c = _call_release(backends, "release_anatomy")
+            stage_events.append(
+                StageMemoryEvent(
+                    stage="anatomy_detect",
+                    items_processed=processed_1c,
+                    models_released=released_1c,
+                    seconds=time.perf_counter() - t0,
+                    note="" if config.flag_exposed_anatomy else "disabled",
+                )
+            )
+
+        # Stage 2: Subject segmentation, attire mask, and non-generative passport.
+        t0 = time.perf_counter()
+        processed_2 = 0
+        released_2: list[str] = []
+        try:
             for item in items:
                 img = images.get(item.item_id)
                 if img is None or item.status not in (
@@ -1200,101 +1327,55 @@ class BatchPhotoOrchestrator:
                     "review_required",
                 ):
                     continue
-                detections = (
-                    backends["detect_anatomy"](img, config.exposed_threshold) or []
-                )
-                flagged, matched = triage_anatomy(
-                    detections, threshold=config.exposed_threshold
-                )
-                item.anatomy_detections = matched
-                if flagged:
-                    item.status = "review_required"
-                    item.needs_attire_prepass = True
-                    labels = sorted({d["class"] for d in matched})
-                    item.reasons.append(
-                        f"Exposed anatomy flagged for review: {', '.join(labels)}"
+                subj_mask = backends["segment_subject"](img, item.target_person_box)
+                if subj_mask is not None:
+                    subj_mask = subj_mask.convert("L")
+                    mask_path = _safe_output_path(
+                        out_root, item.item_id, "subject_mask.png"
                     )
-                    boxed_img = draw_fn(img, matched)
-                    blurred_img = blur_fn(img, matched)
-                    boxed_path = _safe_output_path(
-                        out_root, item.item_id, "review_boxed.png"
-                    )
-                    blurred_path = _safe_output_path(
-                        out_root, item.item_id, "review_blurred.png"
-                    )
-                    boxed_img.save(boxed_path)
-                    blurred_img.save(blurred_path)
-                    item.review_boxed_path = str(boxed_path)
-                    item.review_blurred_path = str(blurred_path)
-                processed_1c += 1
-        released_1c = _call_release(backends, "release_anatomy")
-        stage_events.append(
-            StageMemoryEvent(
-                stage="anatomy_detect",
-                items_processed=processed_1c,
-                models_released=released_1c,
-                seconds=time.perf_counter() - t0,
-                note="" if config.flag_exposed_anatomy else "disabled",
-            )
-        )
+                    subj_mask.save(mask_path)
+                    item.subject_mask_path = str(mask_path)
 
-        # Stage 2: Subject segmentation, attire mask, and non-generative passport.
-        t0 = time.perf_counter()
-        processed_2 = 0
-        for item in items:
-            img = images.get(item.item_id)
-            if img is None or item.status not in (
-                "triage_pass",
-                "review_required",
-            ):
-                continue
-            subj_mask = backends["segment_subject"](img, item.target_person_box)
-            if subj_mask is not None:
-                subj_mask = subj_mask.convert("L")
-                mask_path = _safe_output_path(
-                    out_root, item.item_id, "subject_mask.png"
-                )
-                subj_mask.save(mask_path)
-                item.subject_mask_path = str(mask_path)
-
-            attire_mask = build_attire_transfer_mask(
-                img.size,
-                item.target_person_box,
-                item.target_face_box,
-                item.anatomy_detections,
-                subject_mask=subj_mask,
-            )
-            attire_path = _safe_output_path(out_root, item.item_id, "attire_mask.png")
-            attire_mask.save(attire_path)
-            item.attire_mask_path = str(attire_path)
-
-            if (
-                "passport_sg" in config.outputs_requested
-                and item.target_face_box is not None
-            ):
-                passport_img, check = make_sg_passport_photo(
-                    img,
-                    tuple(item.target_face_box),
+                attire_mask = build_attire_transfer_mask(
+                    img.size,
+                    item.target_person_box,
+                    item.target_face_box,
+                    item.anatomy_detections,
                     subject_mask=subj_mask,
                 )
-                passport_path = _safe_output_path(
-                    out_root, item.item_id, OUTPUT_FILENAMES["passport_sg"]
+                attire_path = _safe_output_path(
+                    out_root, item.item_id, "attire_mask.png"
                 )
-                passport_img.save(passport_path)
-                item.outputs["passport_sg"] = str(passport_path)
-                item.passport_check = check
-            processed_2 += 1
+                attire_mask.save(attire_path)
+                item.attire_mask_path = str(attire_path)
 
-        released_2 = _call_release(backends, "release_segment")
-        released_2.extend(_call_release(backends, "free_vram"))
-        stage_events.append(
-            StageMemoryEvent(
-                stage="segment_and_passport",
-                items_processed=processed_2,
-                models_released=released_2,
-                seconds=time.perf_counter() - t0,
+                if (
+                    "passport_sg" in config.outputs_requested
+                    and item.target_face_box is not None
+                ):
+                    passport_img, check = make_sg_passport_photo(
+                        img,
+                        tuple(item.target_face_box),
+                        subject_mask=subj_mask,
+                    )
+                    passport_path = _safe_output_path(
+                        out_root, item.item_id, OUTPUT_FILENAMES["passport_sg"]
+                    )
+                    passport_img.save(passport_path)
+                    item.outputs["passport_sg"] = str(passport_path)
+                    item.passport_check = check
+                processed_2 += 1
+        finally:
+            released_2 = _call_release(backends, "release_segment")
+            released_2.extend(_call_release(backends, "free_vram"))
+            stage_events.append(
+                StageMemoryEvent(
+                    stage="segment_and_passport",
+                    items_processed=processed_2,
+                    models_released=released_2,
+                    seconds=time.perf_counter() - t0,
+                )
             )
-        )
 
         result = BatchRunResult(
             run_id=run_id,
@@ -1341,66 +1422,67 @@ class BatchPhotoOrchestrator:
 
         t0 = time.perf_counter()
         processed_3 = 0
-        for item in eligible:
-            try:
-                source_img = _open_rgb_safe(item.source_path)
-                attire_mask = (
-                    _open_rgb_safe(item.attire_mask_path).convert("L")
-                    if item.attire_mask_path
-                    else None
+        try:
+            for item in eligible:
+                try:
+                    source_img = _open_rgb_safe(item.source_path)
+                    attire_mask = (
+                        _open_rgb_safe(item.attire_mask_path).convert("L")
+                        if item.attire_mask_path
+                        else None
+                    )
+                    recipes = build_generation_prompts(config, item)
+                    base_img = source_img
+
+                    # Always run attire_prepass FIRST when flagged.
+                    if item.needs_attire_prepass and "attire_prepass" in recipes:
+                        pre_recipe = recipes["attire_prepass"]
+                        pre_img = backends["generate_output"](
+                            source_img,
+                            pre_recipe,
+                            mask_image=attire_mask,
+                            reference_image=source_img,
+                        )
+                        pre_path = _safe_output_path(
+                            out_root, item.item_id, pre_recipe["filename"]
+                        )
+                        pre_path.parent.mkdir(parents=True, exist_ok=True)
+                        pre_img.save(pre_path)
+                        item.outputs["attire_prepass"] = str(pre_path)
+                        base_img = pre_img
+
+                    for key, recipe in recipes.items():
+                        if key == "attire_prepass":
+                            continue
+                        gen_img = backends["generate_output"](
+                            base_img,
+                            recipe,
+                            mask_image=None,
+                            reference_image=base_img,
+                        )
+                        gen_path = _safe_output_path(
+                            out_root, item.item_id, recipe["filename"]
+                        )
+                        gen_path.parent.mkdir(parents=True, exist_ok=True)
+                        gen_img.save(gen_path)
+                        item.outputs[key] = str(gen_path)
+
+                    item.status = "completed"
+                    processed_3 += 1
+                except Exception as exc:  # noqa: BLE001 - isolate item failure
+                    item.status = "failed"
+                    item.reasons.append(f"Generation failed: {exc}")
+        finally:
+            released_3 = _call_release(backends, "release_generator")
+            released_3.extend(_call_release(backends, "free_vram"))
+            run_result.stage_events.append(
+                StageMemoryEvent(
+                    stage="generate_outputs",
+                    items_processed=processed_3,
+                    models_released=released_3,
+                    seconds=time.perf_counter() - t0,
                 )
-                recipes = build_generation_prompts(config, item)
-                base_img = source_img
-
-                # Always run attire_prepass FIRST when flagged.
-                if item.needs_attire_prepass and "attire_prepass" in recipes:
-                    pre_recipe = recipes["attire_prepass"]
-                    pre_img = backends["generate_output"](
-                        source_img,
-                        pre_recipe,
-                        mask_image=attire_mask,
-                        reference_image=source_img,
-                    )
-                    pre_path = _safe_output_path(
-                        out_root, item.item_id, pre_recipe["filename"]
-                    )
-                    pre_path.parent.mkdir(parents=True, exist_ok=True)
-                    pre_img.save(pre_path)
-                    item.outputs["attire_prepass"] = str(pre_path)
-                    base_img = pre_img
-
-                for key, recipe in recipes.items():
-                    if key == "attire_prepass":
-                        continue
-                    gen_img = backends["generate_output"](
-                        base_img,
-                        recipe,
-                        mask_image=None,
-                        reference_image=base_img,
-                    )
-                    gen_path = _safe_output_path(
-                        out_root, item.item_id, recipe["filename"]
-                    )
-                    gen_path.parent.mkdir(parents=True, exist_ok=True)
-                    gen_img.save(gen_path)
-                    item.outputs[key] = str(gen_path)
-
-                item.status = "completed"
-                processed_3 += 1
-            except Exception as exc:  # noqa: BLE001 - isolate item failure
-                item.status = "failed"
-                item.reasons.append(f"Generation failed: {exc}")
-
-        released_3 = _call_release(backends, "release_generator")
-        released_3.extend(_call_release(backends, "free_vram"))
-        run_result.stage_events.append(
-            StageMemoryEvent(
-                stage="generate_outputs",
-                items_processed=processed_3,
-                models_released=released_3,
-                seconds=time.perf_counter() - t0,
             )
-        )
         run_result.config = config.to_dict()
         _write_reports(run_result)
         return run_result
