@@ -49,7 +49,8 @@ Use the LoRA downloader to populate weights before launch. A URL list alone does
 - **Documentation hub:** [`README.md`](README.md) (consolidated index of every Vision Lab, ComfyUI, model, and verification doc)
 - **In-app guide (`release-v-169`+):** Every Vision Lab page includes a persistent **"AS IS — Not Legally Binding"** banner under the brand bar (with live Colab Step 2 consent status in `release-v-172`+) and a collapsible **"How to use this page · Guide & troubleshooting"** drawer with embedded visual masking strips and error fixes (`qwen-image-gradio/tabs/staff_guide.py`).
 - **Reconstruction, Kandinsky 4× upscale & open-source alternatives (`release-v-170`+):** [`reconstruction-alternatives.md`](reconstruction-alternatives.md)
-- **Illustrated operator guide (`release-v-173`):** [`home-staff-photo-guide.md`](home-staff-photo-guide.md)
-- **Offline printable bundle (Markdown, printable HTML, disclaimer, and images):** [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip)
+- **Interactive 12-slide tools deck (`release-v-174`):** [`vision-lab-tools-slides.html`](vision-lab-tools-slides.html)
+- **Illustrated operator guide (`release-v-174`):** [`home-staff-photo-guide.md`](home-staff-photo-guide.md)
+- **Offline printable bundle (Markdown, printable HTML, interactive slides, disclaimer, and images):** [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip)
 
 **AS IS notice:** Vision Lab, its notebooks, workflows, outputs, and documentation are provided **"AS IS"** and **"AS AVAILABLE"**, without warranty of any kind, express or implied. Nothing in the tool or its documentation creates any legally binding obligation, duty, endorsement, or warranty to any user or organisation. Users remain solely responsible for consent, privacy/data-protection compliance (including PDPA), checking official agency rules (including ICA Singapore passport requirements), and reviewing every output before use or submission.

@@ -35,7 +35,7 @@ ALL_TAB_TITLES = (
     "Few-shot classify",
     "Photo culling",
     "Face age",
-    "NSFW check",
+    "Content & region check",
     "Dataset",
     "Train",
 )
@@ -150,7 +150,10 @@ def test_tab_guides_cover_all_16_vision_lab_tabs(monkeypatch):
     assert not missing, f"Missing TAB_GUIDES entries: {missing}"
     for title in ALL_TAB_TITLES:
         entry = sg.TAB_GUIDES[title]
-        assert str(entry.get("steps_md") or "").strip(), f"Empty steps_md for {title}"
+        steps_md = str(entry.get("steps_md") or "").strip()
+        assert steps_md, f"Empty steps_md for {title}"
+        assert "**When to use:**" in steps_md, f"Missing 'When to use' for {title}"
+        assert "1. " in steps_md, f"Missing numbered steps for {title}"
         assert str(entry.get("errors_md") or "").strip(), f"Empty errors_md for {title}"
         for filename, alt, caption in entry.get("images", ()):
             assert (GUIDE_ASSETS_DIR / filename).is_file(), (
@@ -158,9 +161,27 @@ def test_tab_guides_cover_all_16_vision_lab_tabs(monkeypatch):
             )
             assert alt.strip()
             assert caption.strip()
+    assert sg.guide_for_title("NSFW check") is sg.TAB_GUIDES["Content & region check"]
     assert sg.TAB_GUIDES["Prep & Mask"]["images"]
     assert sg.TAB_GUIDES["Batch photo prep"]["images"]
     assert sg.TAB_GUIDES["Qwen-Image 2.1"]["images"]
+
+
+def test_full_width_css_and_gradio_fill_width(monkeypatch):
+    _load_staff_guide(monkeypatch)
+    ui_style = importlib.import_module("ui_style")
+    for selector in (
+        ".gradio-container",
+        ".gradio-container .main",
+        ".gradio-container .main > .wrap",
+        ".gradio-container .app",
+        ".gradio-container .contain",
+        "main.fillable",
+    ):
+        assert selector in ui_style.CSS, f"Missing full-width selector {selector}"
+    assert "max-width: 100%" in ui_style.CSS
+    app_src = (APP_DIR / "app.py").read_text(encoding="utf-8")
+    assert "fill_width=True" in app_src
 
 
 @pytest.mark.parametrize(
@@ -236,22 +257,30 @@ def test_staff_guide_zip_images_and_lists_valid():
     with zipfile.ZipFile(zip_path, "r") as zf:
         assert zf.testzip() is None
         names = set(zf.namelist())
+        assert len(names) == 12
         assert "home-staff-photo-guide/DISCLAIMER.txt" in names
+        assert "home-staff-photo-guide/vision-lab-tools-slides.html" in names
         html_doc = zf.read("home-staff-photo-guide/home-staff-photo-guide.html").decode(
             "utf-8"
         )
         md_doc = zf.read("home-staff-photo-guide/home-staff-photo-guide.md").decode(
             "utf-8"
         )
+        slides_doc = zf.read(
+            "home-staff-photo-guide/vision-lab-tools-slides.html"
+        ).decode("utf-8")
     html_imgs = re.findall(r'<img\s+src="([^"]+)"', html_doc)
     md_imgs = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", md_doc)
+    slides_imgs = re.findall(r'<img\s+src="([^"]+)"', slides_doc)
     assert len(html_imgs) == 8
     assert len(md_imgs) == 8
-    for ref in set(html_imgs + md_imgs):
+    assert len(slides_imgs) >= 5
+    assert slides_doc.count('<section class="slide') == 12
+    for ref in set(html_imgs + md_imgs + slides_imgs):
         assert ref.startswith("images/")
         assert "home-staff-guide/" not in ref
         assert f"home-staff-photo-guide/{ref}" in names
-    assert html_doc.count("<ol>") == 5
+    assert html_doc.count("<ol>") >= 5
 
 
 def test_readme_and_docs_hub_links_and_neutral_wording():
@@ -289,6 +318,7 @@ def test_readme_and_docs_hub_links_and_neutral_wording():
         REPO_ROOT / "README.md",
         REPO_ROOT / "docs" / "README.md",
         REPO_ROOT / "docs" / "vision-lab.md",
+        REPO_ROOT / "docs" / "vision-lab-tools-slides.html",
         REPO_ROOT / "docs" / "home-staff-photo-guide.md",
         REPO_ROOT / "docs" / "reconstruction-alternatives.md",
         REPO_ROOT / "qwen-image-gradio" / "tabs" / "staff_guide.py",

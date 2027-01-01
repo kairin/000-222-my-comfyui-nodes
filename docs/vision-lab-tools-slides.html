@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Vision Lab Tools &amp; Workflow Guide (release-v-174) — 12 Slides</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #f8fafc;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --accent: #cf441b;
+    --accent-soft: #fff3ee;
+    --warn: #b7791f;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  .deck {
+    position: relative; width: 100vw; height: 100vh; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px 20px 64px;
+  }
+  .slide {
+    display: none; width: 100%; max-width: 1320px; height: 100%; max-height: 760px;
+    background: var(--surface); border-radius: 12px; padding: 28px 34px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.45);
+    overflow-y: auto; flex-direction: column; gap: 14px;
+  }
+  .slide.active { display: flex; }
+  .eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--accent);
+  }
+  h1 { margin: 0; font-size: clamp(28px, 3.6vw, 48px); line-height: 1.08; letter-spacing: -.02em; }
+  h2 { margin: 0; font-size: clamp(20px, 2.3vw, 30px); line-height: 1.15; letter-spacing: -.015em; }
+  h3 { margin: 0 0 6px; font-size: 16px; }
+  .accent { color: var(--accent); }
+  .lead { margin: 0; font-size: 17px; color: var(--muted); max-width: 72ch; line-height: 1.45; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .88em; background: #e2e8f0; padding: 1px 5px; border-radius: 4px;
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .split { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; align-items: start; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    padding: 13px 15px; font-size: 14px; line-height: 1.45;
+  }
+  .card.warn-card { border-left: 4px solid var(--warn); background: #fffbeb; }
+  .compact .card { padding: 10px 12px; font-size: 13px; }
+  .card ul, .card ol, .steps ol { margin: 6px 0 0; padding-left: 20px; }
+  .card li, .steps li { margin-bottom: 5px; line-height: 1.4; }
+  .callout {
+    padding: 11px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft);
+    border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.45;
+  }
+  .meta { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+  .hint { margin: auto 0 0; font-size: 12.5px; color: var(--muted); }
+  .footer-strip {
+    margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--muted);
+  }
+  figure {
+    margin: 0; background: #fff; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px; display: flex; flex-direction: column; gap: 4px;
+  }
+  figure img { width: 100%; height: auto; border-radius: 4px; display: block; object-fit: contain; }
+  .wide-fig img { max-height: 365px; margin: 0 auto; }
+  figcaption { font-size: 11.5px; color: var(--muted); text-align: center; }
+  .steps-row {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+    font-size: 13px; background: #fff; border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px; line-height: 1.38;
+  }
+  .tbl {
+    width: 100%; border-collapse: collapse; font-size: 13px; background: #fff;
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  }
+  .tbl th, .tbl td {
+    padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top;
+    line-height: 1.38;
+  }
+  .tbl th { background: #0f172a; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .nav {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 52px;
+    background: rgba(15, 23, 42, .96); border-top: 1px solid rgba(255,255,255,.12);
+    color: #e2e8f0; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; font-size: 13px; gap: 12px;
+  }
+  .nav-btns { display: flex; gap: 8px; align-items: center; }
+  button {
+    background: #1e293b; color: #fff; border: 1px solid #334155;
+    border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; font-weight: 600;
+  }
+  button:hover { background: var(--accent); border-color: var(--accent); }
+  .progress { flex: 1; max-width: 360px; height: 5px; background: #334155; border-radius: 99px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); width: 8.33%; transition: width .2s ease; }
+  @media (max-width: 900px) {
+    .grid2, .grid3, .split, .steps-row { grid-template-columns: 1fr; }
+    .slide { padding: 18px; }
+  }
+  @media print {
+    @page { size: landscape; margin: 0.3in; }
+    html, body { background: #fff; height: auto; }
+    .deck { display: block; width: auto; height: auto; padding: 0; overflow: visible; }
+    .nav { display: none !important; }
+    .slide {
+      display: flex !important; width: 100%; max-width: none; height: auto; max-height: none;
+      box-shadow: none; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 12px;
+      page-break-after: always; break-after: page; overflow: visible;
+    }
+    .slide:last-child { page-break-after: auto; break-after: auto; }
+  }
+</style>
+</head>
+<body>
+<main class="deck" aria-label="Vision Lab Tools Slide Deck">
+
+<section class="slide active" data-title="Cover &amp; Notice">
+  <div class="eyebrow">Vision Lab · release-v-174 · 12-Slide Operator Deck</div>
+  <h1>Tools &amp; Workflow Guide<br/><span class="accent">Crash-Test Dummy Reference</span></h1>
+  <p class="lead">Clear, exact-button instructions for every Vision Lab Gradio tab—from Colab Step 0 launch and consent sidecars to masking, Crop &amp; Stitch, batch photo prep, detection, content review, and dataset training.</p>
+  <div class="grid2">
+    <div class="card warn-card">
+      <h3>Notice: Provided &ldquo;AS IS&rdquo; &mdash; Not Legally Binding</h3>
+      <p>No warranty of any kind. Users and organisations remain solely responsible for subject consent, privacy/PDPA compliance, official agency checks, and inspecting every output before use.</p>
+    </div>
+    <div class="card">
+      <h3>What&rsquo;s New in <code>release-v-174</code></h3>
+      <ul>
+        <li><strong>All 4 visual strips</strong> use synthetic crash-test dummies (zero real people).</li>
+        <li><strong>Full-width Gradio UI</strong> expanded across Gradio 6 inner wrappers.</li>
+        <li><strong>Neutral label:</strong> <code>Content &amp; region check</code> (previously <em>NSFW check</em>).</li>
+        <li><strong>Exact-button guides</strong> built into all 16 tab drawers &amp; this 12-slide deck.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="hint">Navigate: <code>&larr;</code> / <code>&rarr;</code> or <code>Space</code> &middot; Print all slides: <code>Ctrl+P</code> / <code>Cmd+P</code> (Landscape) &middot; Fullscreen: <code>F</code></p>
+</section>
+
+<section class="slide" data-title="Colab Launch &amp; Consent">
+  <div class="eyebrow">Slide 2 · Launch &amp; Traceability</div>
+  <h2>Colab Steps 0, 2 &amp; 9 &middot; Consent &amp; Isolated Sidecars</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>Step 0 &middot; Release Selector</h3>
+      <ul>
+        <li><code>Run all</code> picks newest stable tag: <strong><code>release-v-174</code></strong>.</li>
+        <li>Frozen rollback pins: <code>release-v-166</code> through <code>release-v-173</code> remain selectable.</li>
+        <li>Restart runtime before switching pins.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Step 2 &middot; Drive &amp; Consent</h3>
+      <ul>
+        <li>Mounts <code>MyDrive/ComfyUI/</code> (and checks <code>colab-data</code>).</li>
+        <li>Set <code>CONSENT_OBTAINED = True</code> (+ optional operator &amp; note).</li>
+        <li>Writes <code>consent.md</code> &amp; <code>consent.json</code> under <code>outputs/_consent/</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Step 9 &middot; Gradio UI</h3>
+      <ul>
+        <li>Password-protected <code>gradio.live</code> link (user <code>qwen</code>).</li>
+        <li>7 <code>LAB_CONSENT_*</code> env vars pre-fill Gradio status banner &amp; batch checkbox.</li>
+        <li>Full-width viewport layout automatically applied.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout">
+    <strong>Isolated per-image output folders:</strong> Every generated image saves inside <code>YYYY-MM-DD_HHMMSS_Day_&lt;tool&gt;_&lt;uuid8&gt;/</code> alongside <code>&lt;stem&gt;.png</code>, <code>&lt;stem&gt;.md</code>, and <code>&lt;stem&gt;.json</code> sidecars recording SHA-256, settings, and active consent confirmation.
+  </div>
+</section>
+
+<section class="slide" data-title="Photo Tray &amp; Crop">
+  <div class="eyebrow">Slide 3 · Upload Once, Use Anywhere</div>
+  <h2>Photo Tray &amp; <code>Prep &amp; Mask &rarr; Crop &amp; Face Frame</code></h2>
+  <div class="split">
+    <div class="steps">
+      <ol>
+        <li>Open <strong>Photo tray &middot; upload once, use anywhere</strong> and drop files into <strong>Upload photos</strong>.</li>
+        <li>Click a thumbnail, then pick: <strong>Open in Prep &amp; Mask</strong>, <strong>Set Qwen Scene</strong>, <strong>Set Qwen Ref #2</strong>, or <strong>Set Ideogram Base</strong>.</li>
+        <li>In <strong>Crop &amp; Face Frame</strong>, click <strong>Auto-crop face (min 256 px)</strong>, or drag <strong>Left / Top / Right / Bottom %</strong> &rarr; <strong>Apply crop</strong>.</li>
+        <li>Select <strong>Target ratio</strong> + <strong>Pad / Crop</strong> &rarr; <strong>Apply aspect</strong> until the status bar reads <code>Qwen: OK (&times;32) | Ideogram: OK</code>.</li>
+        <li>Use <strong>Apply gray borders</strong> only to expand canvas space around a subject.</li>
+      </ol>
+    </div>
+    <figure><img src="images/home-staff-guide/guide_ui_01_prep_crop.png" alt="Photo Tray and Prep &amp; Mask UI screenshot" /><figcaption>Vision Lab UI: Photo tray &amp; Crop &amp; Face Frame panel.</figcaption></figure>
+  </div>
+</section>
+
+<section class="slide" data-title="Masking Guide">
+  <div class="eyebrow">Slide 4 · Prep &amp; Mask &middot; Paint Mask &amp; Model Preview</div>
+  <h2>Build Replacement Masks (Crash-Test Dummy Reference)</h2>
+  <figure class="wide-fig"><img src="images/home-staff-guide/guide_visual_masks.png" alt="Crash-test dummy mask guide strip" /><figcaption>Synthetic crash-test dummy: White = edit/replace &middot; Black = protect head &middot; Magenta = attire swap overlay &middot; Red outline = lanyard/badge removal.</figcaption></figure>
+  <div class="grid2 compact">
+    <div class="card">
+      <h3>Manual Brush Steps</h3>
+      <ol>
+        <li>Click <strong>Load prepared image into mask canvas</strong>.</li>
+        <li>Brush <strong>only</strong> the shirt, strap, or badge (keep head black).</li>
+        <li>Click <strong>Apply painted mask</strong> &rarr; check <code>Mask: X.X% selected</code>.</li>
+        <li>Set <strong>Expand/Shrink px</strong> (<code>+8</code> to <code>+16</code>) &rarr; <strong>Refine mask</strong>.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Verify in <code>Model Preview</code></h3>
+      <ul>
+        <li><strong>Magenta overlay:</strong> clothing / selective swaps.</li>
+        <li><strong>Red outline:</strong> remove straps, badges, marks, clutter.</li>
+        <li><strong>Mask only:</strong> fast binary black/white check.</li>
+        <li>Click <strong>Update preview</strong> &middot; Fix mistakes with <strong>Invert mask</strong> / <strong>Clear mask</strong>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="Crop &amp; Stitch">
+  <div class="eyebrow">Slide 5 · Prep &amp; Mask &middot; High-Detail Local Edits</div>
+  <h2>Body Parts &amp; Crop-Stitch (Zero Drift Outside Mask)</h2>
+  <figure class="wide-fig"><img src="images/home-staff-guide/guide_visual_crop_stitch.png" alt="Crash-test dummy Crop &amp; Stitch strip" /><figcaption>Generated via real <code>tabs/crop_stitch.py</code>: zoomed <code>640&times;448</code> &times;32 patch &rarr; navy attire refinement &rarr; <code>head pixel diff = 0</code>.</figcaption></figure>
+  <div class="steps-row">
+    <div><strong>1.</strong> Paint mask or click <strong>Isolate body part</strong> (optional SAM 3 / GNM refinement).</div>
+    <div><strong>2.</strong> Click <strong>Crop for refinement</strong> (keep tab open to retain coordinates).</div>
+    <div><strong>3.</strong> Keep <strong>Set Qwen output to 0&times;0</strong> checked &rarr; <strong>Send to Qwen (Scene + Mask)</strong>.</div>
+    <div><strong>4.</strong> Upload result into <strong>Refined patch</strong> &rarr; choose <strong>Feather</strong> / <strong>Poisson</strong> &rarr; <strong>Stitch refined back</strong>.</div>
+  </div>
+</section>
+
+<section class="slide" data-title="Reconstruct &amp; Patch">
+  <div class="eyebrow">Slide 6 · Prep &amp; Mask &middot; Non-Passport Only</div>
+  <h2>Obstructed or Surface-Dented Photos (Dummy Example)</h2>
+  <figure class="wide-fig"><img src="images/home-staff-guide/guide_visual_reconstruct_dummy.png" alt="Surface-dented crash-test dummy reconstruction strip" /><figcaption>Synthetic crash-test dummy: 1. Manual crop skipping foreground dummy &middot; 2. 4&times; upscale + magenta mask &middot; 3. Symmetry mirror (outside diff = 0) &middot; 4. 3D Normal + Depth guide.</figcaption></figure>
+  <div class="grid3 compact">
+    <div class="card"><strong>Skip Auto-Crop</strong><br/>On crowded selfies, crop manually with <strong>Left / Top / Right / Bottom %</strong> first, then upscale <strong>2&times; / 4&times;</strong> (CPU Lanczos or Kandinsky ImageSR 2.0 JSON).</div>
+    <div class="card"><strong>Donor / Mirror Patch</strong><br/>Use <strong>Apply donor patch inside mask</strong> for crossing straps, or <strong>Mirror healthy side inside mask</strong> (tune <strong>Midline X %</strong> &amp; <strong>Head tilt deg</strong>).</div>
+    <div class="card"><strong>3D Structural Guide</strong><br/>Click <strong>Generate 3D mesh guide (Normal + Depth)</strong> (<code>google/GNM</code> v4 or canonical fallback). <em>Never use for ICA passport Output 1.</em></div>
+  </div>
+</section>
+
+<section class="slide" data-title="Batch Photo Prep">
+  <div class="eyebrow">Slide 7 · Generate &middot; Stage-Batched VRAM Release</div>
+  <h2>Batch Photo Prep &amp; Non-Generative <code>400&times;514</code> Output 1</h2>
+  <figure class="wide-fig"><img src="images/home-staff-guide/guide_visual_passport_attire.png" alt="Crash-test dummy batch photo prep strip" /><figcaption>Real <code>tabs/batch_photo_pipeline.py</code> Output 1 (<code>400&times;514</code>, <code>ica_ready=True</code>), boxed/blurred Review queue demo, and head-protected attire mask (head = 0).</figcaption></figure>
+  <div class="steps-row">
+    <div><strong>1. Consent:</strong> Pre-checked from Colab Step 2, or tick checkbox manually.</div>
+    <div><strong>2. Triage:</strong> Set <strong>Minimum target age</strong> (floor <code>18</code>) &amp; multi-person rule.</div>
+    <div><strong>3. Run Pass 1:</strong> Click <strong>Run batch pass (Triage &rarr; Segment &rarr; Passport)</strong>.</div>
+    <div><strong>4. Review:</strong> Inspect boxed/blurred queue &rarr; <strong>Open first flagged item in Prep &amp; Mask &rarr;</strong> &rarr; <strong>Generate outputs for approved items (Stage 3)</strong>.</div>
+  </div>
+</section>
+
+<section class="slide" data-title="Generation Tabs">
+  <div class="eyebrow">Slide 8 · Generate Group</div>
+  <h2><code>Qwen-Image 2.1</code> &amp; <code>Ideogram 4.6 dev</code></h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Qwen-Image 2.1</h3>
+      <p><strong>When to use:</strong> Prompted edits, attire swaps, object removal, LoRA stacks, or Crop &amp; Stitch patches.</p>
+      <ol>
+        <li>Upload via <strong>Photo tray</strong> or send from <strong>Prep &amp; Mask</strong>.</li>
+        <li>Open <strong>Settings &#9662;</strong> &rarr; click <strong>Match Image 1 size (0&times;0)</strong> for patch edits.</li>
+        <li>Use <strong>Magenta overlay</strong> (swap) or <strong>Red outline</strong> (removal); keep head black.</li>
+        <li>Click <strong>Rescan LoRAs</strong> after adding adapters (avoid &gt; 4 stacked LoRAs).</li>
+        <li>Set batch count &rarr; click <strong>Generate</strong>.</li>
+      </ol>
+      <p class="meta">Outputs save in dated/UUID folders with <code>.md</code> + <code>.json</code> sidecars. Hand off via <strong>Send this image to</strong>.</p>
+    </div>
+    <div class="card">
+      <h3>Ideogram 4.6 dev</h3>
+      <p><strong>When to use:</strong> Crisp typography/layouts or identity-consistent edits with 1&ndash;5 clean refs (app max: 6).</p>
+      <ol>
+        <li>Write a clear prompt; leave <strong>Guidance</strong> at <code>1</code> unless using a negative prompt.</li>
+        <li>Keep <strong>Snapback ON</strong> for targeted edits and add an explicit keep clause.</li>
+        <li>Prepare Image 1 in <strong>Prep &amp; Mask</strong> (min 256 px, max 6:1 ratio).</li>
+        <li>Click <strong>Generate</strong> (auto-unloads Qwen-Image from VRAM).</li>
+      </ol>
+      <p class="meta">Requires &ge; 17 GiB VRAM (L4 24 GiB / A100 recommended). Saves dated/UUID folder + sidecars.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="Detect &amp; Segment">
+  <div class="eyebrow">Slide 9 · Detect &amp; Segment Group (5 Tools)</div>
+  <h2>Exact Controls for Detection, Segmentation &amp; Relations</h2>
+  <table class="tbl">
+    <thead><tr><th>Tab</th><th>When to use</th><th>Exact buttons &amp; key controls</th></tr></thead>
+    <tbody>
+      <tr><td><strong>YOLO26</strong></td><td>Fast detect, segment, 17-pt pose, OBB, classify (image/video).</td><td><strong>Refresh</strong>, <strong>Run YOLO26 on the image</strong>, <strong>Run YOLO26 on the video</strong> &middot; <em>What to find, Size, Confidence threshold, IoU threshold (NMS), End-to-end head (no NMS)</em>.</td></tr>
+      <tr><td><strong>SAM 3 &middot; Ultralytics</strong></td><td>Interactive outlines via text, boxes, clicks, or YOLO26 boxes.</td><td><strong>Find and outline</strong>, <strong>Undo</strong> / <strong>Clear boxes</strong> / <strong>Find similar objects</strong>, <strong>Clear prompts</strong> / <strong>Outline this object</strong>, <strong>Detect, then outline each box</strong>.</td></tr>
+      <tr><td><strong>Concept segmentation</strong></td><td>Open-vocabulary phrase matching &amp; panoramic tiling.</td><td><strong>Find and outline</strong>, <strong>One result per phrase</strong>, <strong>Reset</strong>, <strong>Clear the recent results</strong> &middot; <em>Example prompts, Detection/Mask threshold, Panoramas</em>.</td></tr>
+      <tr><td><strong>Multiclass segmentation</strong></td><td>Outline multiple comma-separated classes in one pass.</td><td><strong>Outline the classes</strong> &middot; <em>Classes, Detection threshold</em> &rarr; <strong>Summary per class</strong>.</td></tr>
+      <tr><td><strong>Relations</strong></td><td>Scene graph of object interactions (wearing, holding, near).</td><td><strong>Find relations</strong> &middot; <em>Objects to find, Relations to choose from, Most objects, Top-k relations, Graph decode</em> &rarr; <strong>Scene graph (JSON)</strong>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="slide" data-title="Sort &amp; Check">
+  <div class="eyebrow">Slide 10 · Sort &amp; Check Group (5 Tools)</div>
+  <h2>Curation, Similarity, Face Age &amp; <code>Content &amp; region check</code></h2>
+  <table class="tbl">
+    <thead><tr><th>Tab</th><th>When to use</th><th>Exact buttons &amp; key controls</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Image similarity</strong></td><td>Spot duplicates with DINOv3 embeddings.</td><td><strong>Compare the images</strong> &middot; <em>Backbone, Rank by, Most similar first</em> &rarr; heatmap, pairs &amp; <strong>Matrix as CSV</strong>.</td></tr>
+      <tr><td><strong>Few-shot classify</strong></td><td>Sort images into custom labels from examples.</td><td><strong>Classify</strong> &middot; <em>Backbone, Image to classify, Classes to show for the image, More images, by class</em>.</td></tr>
+      <tr><td><strong>Photo culling</strong></td><td>Group bursts, score sharpness/eyes, export zip.</td><td><strong>Group and pick keepers</strong>, <strong>Apply the prompt</strong>, <strong>Previous/Next burst</strong>, <strong>Keep this frame instead</strong>, <strong>Undo</strong>, <strong>Draw the map</strong>, <strong>Caption the keepers</strong>, <strong>Prepare the report and the zip of keepers</strong>.</td></tr>
+      <tr><td><strong>Face age</strong></td><td>CPU-only ONNX apparent-age triage check.</td><td><strong>Estimate the ages</strong> &middot; <em>Margin around each face, Whole image is one face (...)</em> &rarr; <strong>Faces and ages</strong>.</td></tr>
+      <tr><td><strong>Content &amp; region check</strong></td><td>Whole-image score + 18-class NudeNet boxes &amp; optional blur.</td><td><strong>Check the image</strong>, <strong>Check the batch</strong> &middot; <em>Region detector (640m/320n/Off), Content score threshold (whole image), Regions to blur, Blur the chosen regions in the gallery</em> &rarr; <strong>Sorted by content score, highest first</strong> + <strong>Results (CSV)</strong>.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="slide" data-title="Dataset &amp; Train">
+  <div class="eyebrow">Slide 11 · Dataset &amp; Train Group (2 Tools)</div>
+  <h2>Build, Verify &amp; Fine-Tune Custom YOLO26 Models</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Dataset</h3>
+      <p><strong>When to use:</strong> Prepare a validated YOLO-format dataset before training.</p>
+      <ol>
+        <li>Click <strong>Refresh</strong>, or enter a name &rarr; <strong>Create</strong> &rarr; <strong>Save classes</strong>.</li>
+        <li>Load images with <strong>Add to the dataset</strong> or <strong>Import and check</strong>.</li>
+        <li>Click <strong>Auto-label</strong> &rarr; review frames with <strong>Previous</strong> / <strong>Next</strong>.</li>
+        <li>Click <strong>Split train/val</strong> &rarr; <strong>Check with Ultralytics</strong> &rarr; <strong>Export zip</strong>.</li>
+      </ol>
+      <p class="meta">Keep consent records separate—never commit private photos to public repos.</p>
+    </div>
+    <div class="card">
+      <h3>Train</h3>
+      <p><strong>When to use:</strong> Fine-tune YOLO26 on your checked dataset with live metrics.</p>
+      <ol>
+        <li>Click <strong>Refresh</strong> (or <strong>Import</strong> a saved dataset zip).</li>
+        <li>Set <strong>Start from</strong>, <strong>Size</strong>, <strong>Epochs</strong>, <strong>Image size</strong>, <strong>Batch (0 = auto)</strong>, <strong>Patience (epochs)</strong>, <strong>Freeze first layers</strong>, <strong>Optimizer</strong>, <strong>Time limit</strong>.</li>
+        <li>Click <strong>Train</strong> (monitor via <strong>Show the running job</strong>; halt cleanly with <strong>Stop after this epoch</strong>).</li>
+        <li>Click <strong>Validate</strong> &rarr; <strong>Export</strong>, then pick it via <strong>Refresh</strong> in <strong>YOLO26</strong>.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-title="Troubleshooting &amp; Rollback">
+  <div class="eyebrow">Slide 12 · Safety, Fixes &amp; Rollback</div>
+  <h2>Quick Fixes, ICA Passport Rule &amp; Frozen Releases</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Common Messages &rarr; Fix</h3>
+      <ul>
+        <li><code>Patient consent must be confirmed</code> &rarr; Confirm in Colab Step 2 or tick the checkbox.</li>
+        <li><code>Brush over the target area first</code> &rarr; Click <strong>Load prepared image into mask canvas</strong> first.</li>
+        <li><code>Run 'Crop for refinement' first</code> &rarr; Click <strong>Crop for refinement</strong> before stitching.</li>
+        <li><code>OutOfMemoryError</code> &rarr; Click <strong>Free VRAM</strong> in Live Console, lower batch/size, retry.</li>
+        <li><code>COMFY_URL is not configured</code> &rarr; Use <strong>CPU Lanczos</strong> or export Kandinsky JSON.</li>
+        <li><code>Haar face detector unavailable</code> &rarr; Tick <strong>Whole image is one face</strong> or install <code>opencv-python&lt;5</code>.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Rules &amp; Release Rollback</h3>
+      <ul>
+        <li><strong>Singapore ICA Passport (Output 1):</strong> Non-generative <code>400&times;514</code> crop <strong>only</strong> (<code>generative_face_edit: False</code>). Never submit AI-edited/patched/mirrored faces.</li>
+        <li><strong>Current default:</strong> <code>release-v-174</code></li>
+        <li><strong>Frozen pins intact:</strong> <code>166</code> &middot; <code>167</code> &middot; <code>168</code> &middot; <code>169</code> &middot; <code>170</code> &middot; <code>171</code> &middot; <code>172</code> &middot; <code>173</code></li>
+        <li><strong>Legal notice:</strong> Provided <strong>&ldquo;AS IS&rdquo;</strong> &mdash; not legally binding; no warranty.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-strip">Vision Lab <code>release-v-174</code> &middot; 12-slide operator deck &middot; Synthetic crash-test dummy references only (no real people)</div>
+</section>
+
+</main>
+<nav class="nav" aria-label="Slide navigation">
+  <div class="nav-btns">
+    <button type="button" id="prevBtn">&larr; Prev</button>
+    <button type="button" id="nextBtn">Next &rarr;</button>
+    <span id="counter">1 / 12</span>
+  </div>
+  <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+  <div class="nav-btns">
+    <span id="slideTitle">Cover &amp; Notice</span>
+    <button type="button" id="fsBtn" title="Fullscreen (F)">Fullscreen</button>
+    <button type="button" id="printBtn" title="Print / Save PDF">Print PDF</button>
+  </div>
+</nav>
+<script>
+(() => {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const counter = document.getElementById('counter');
+  const titleEl = document.getElementById('slideTitle');
+  const bar = document.getElementById('bar');
+  let idx = 0;
+  function show(n) {
+    idx = (n + slides.length) % slides.length;
+    slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+    counter.textContent = `${idx + 1} / ${slides.length}`;
+    titleEl.textContent = slides[idx].dataset.title || '';
+    bar.style.width = `${((idx + 1) / slides.length) * 100}%`;
+  }
+  document.getElementById('prevBtn').addEventListener('click', () => show(idx - 1));
+  document.getElementById('nextBtn').addEventListener('click', () => show(idx + 1));
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  document.getElementById('fsBtn').addEventListener('click', () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); show(idx + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(idx - 1); }
+    else if (e.key === 'Home') { e.preventDefault(); show(0); }
+    else if (e.key === 'End') { e.preventDefault(); show(slides.length - 1); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    }
+  });
+  show(0);
+})();
+</script>
+</body>
+</html>

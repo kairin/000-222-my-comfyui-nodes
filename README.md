@@ -1,16 +1,16 @@
 # Vision Lab & ComfyUI Node Library
 
-Colab-ready Gradio studio (**Vision Lab**, latest: `release-v-173`) and modular **ComfyUI node library** (117 node types in seven groups) for image generation, precision masking, crop-and-stitch editing, 3D mesh/upscale reconstruction, stage-batched portrait preparation, detection/segmentation, photo culling, and dataset training.
+Colab-ready Gradio studio (**Vision Lab**, latest: `release-v-174`) and modular **ComfyUI node library** (117 node types in seven groups) for image generation, precision masking, crop-and-stitch editing, 3D mesh/upscale reconstruction, stage-batched portrait preparation, detection/segmentation, photo culling, and dataset training.
 
-[Documentation hub](docs/README.md) · [Vision Lab Colab guide](docs/vision-lab.md) · [Visual operator guide](docs/home-staff-photo-guide.md) · [Reconstruction & alternatives](docs/reconstruction-alternatives.md) · [ComfyUI node catalog](node_library/README.md) · [Requirements ledger](docs/requirements-ledger.md) · [Contribute](CONTRIBUTING.md)
+[Documentation hub](docs/README.md) · [Vision Lab Colab guide](docs/vision-lab.md) · [12-slide tools deck](docs/vision-lab-tools-slides.html) · [Visual operator guide](docs/home-staff-photo-guide.md) · [Reconstruction & alternatives](docs/reconstruction-alternatives.md) · [ComfyUI node catalog](node_library/README.md) · [Requirements ledger](docs/requirements-ledger.md) · [Contribute](CONTRIBUTING.md)
 
 ## Workflows at a glance
 
 | Workflow | Entry point | What it does |
 | --- | --- | --- |
-| **Vision Lab (Colab Gradio UI)** | [`Vision_Lab_Full.ipynb`](Vision_Lab_Full.ipynb) / [`Vision_Lab_166_Preview.ipynb`](Vision_Lab_166_Preview.ipynb) | Password-protected Gradio 6 studio with `Qwen-Image 2.1`, `Ideogram 4.6 dev`, `YOLO26`, `SAM 3`, similarity/culling, face-age check, anatomy detector, dataset builder, and training tabs. |
+| **Vision Lab (Colab Gradio UI)** | [`Vision_Lab_Full.ipynb`](Vision_Lab_Full.ipynb) / [`Vision_Lab_166_Preview.ipynb`](Vision_Lab_166_Preview.ipynb) | Full-width, password-protected Gradio 6 studio with `Qwen-Image 2.1`, `Ideogram 4.6 dev`, `YOLO26`, `SAM 3`, similarity/culling, face-age check, `Content & region check`, dataset builder, and training tabs. |
 | **Prep, Masking & Reconstruction** | **Photo tray** + **Prep & Mask** tab inside Vision Lab | Upload once and send anywhere: `Crop & Face Frame`, `Paint Mask`, `SAM 3 Auto-Mask`, `Model Preview`, `Body Parts & Crop-Stitch` (zero drift outside mask), and `Reconstruct & Patch` (donor patch, symmetry mirror, `google/GNM` v4 3D mesh Normal + Depth guide, and `Kandinsky ImageSR 2.0` 4× upscale). |
-| **Stage-Batched Portrait Prep** | **Generate → Batch photo prep** tab inside Vision Lab | Explicit consent gate (Colab Step 2 right after Drive mount or in-app checkbox), stage-batched VRAM release (`YOLO26` → `Face age` → anatomy review queue → `SAM 3` segmentation → non-generative `400×514` Singapore ICA framing crop → optional face-protected attire/multi-view generation). |
+| **Stage-Batched Portrait Prep** | **Generate → Batch photo prep** tab inside Vision Lab | Explicit consent gate (Colab Step 2 right after Drive mount or in-app checkbox), stage-batched VRAM release (`YOLO26` → `Face age` → `Content & region check` review queue → `SAM 3` segmentation → non-generative `400×514` Singapore ICA framing crop → optional face-protected attire/multi-view generation). |
 | **Dated/UUID Outputs & Sidecars** | Automatic in `app.py`, `ideogram.py`, and `batch_photo_pipeline.py` | Every generated image saves inside its own `YYYY-MM-DD_HHMMSS_Day_<tool>_<uuid8>/` folder with `<stem>.png`, `<stem>.md`, and `<stem>.json` sidecars recording SHA-256, parameters, and consent confirmation metadata. |
 | **ComfyUI Node Library** | [`node_library/install.py`](node_library/README.md) | 117 local custom node types across seven groups (`encoding`, `language`, `generation`, `captioning`, `review`, `geometry`, `metadata`), with **Node details** inspection panel and Spark text-encoder offload. |
 | **Consolidated ComfyUI + Kandinsky Colab** | `notebooks/consolidated_comfy_colab.ipynb` | Single Drive-backed ComfyUI notebook with Kandinsky ImageSR 2.0 integration ([integration guide](docs/kandinsky-colab-integration.md)). |
@@ -19,7 +19,7 @@ Colab-ready Gradio studio (**Vision Lab**, latest: `release-v-173`) and modular 
 ## Vision Lab quick start (Google Colab)
 
 1. Open [Vision_Lab_Full.ipynb](Vision_Lab_Full.ipynb) on a GPU runtime (L4 or A100 recommended) and configure Colab secrets `HF_TOKEN` and `QWEN_APP_PASSWORD`. For a CPU-only UI walkthrough with no downloads, open [Vision_Lab_166_Preview.ipynb](Vision_Lab_166_Preview.ipynb).
-2. **Step 0 — Release selector:** `Run all` picks the newest stable `release-v-*` tag (currently **`release-v-173`**). Frozen tags **`release-v-166`** through **`release-v-172`** remain available for rollback.
+2. **Step 0 — Release selector:** `Run all` picks the newest stable `release-v-*` tag (currently **`release-v-174`**). Frozen tags **`release-v-166`** through **`release-v-173`** remain available for rollback.
 3. **Step 2 — Mount Google Drive & optional consent:** Mounts `MyDrive/ComfyUI/`. Optionally set `CONSENT_OBTAINED = True` (plus `CONSENT_OPERATOR` and `CONSENT_NOTE`) to record `consent.md` + `consent.json` under `MyDrive/ComfyUI/outputs/_consent/`, pre-check consent in **Batch photo prep**, and attach the consent record to every generated image's `.md` + `.json` sidecars.
 4. **Step 9 — Launch Gradio:** Open the password-protected `gradio.live` link as user `qwen`. Generated images go to `MyDrive/ComfyUI/outputs/<YYYY-MM-DD_HHMMSS_Day_<tool>_<uuid8>>/` and upload/stage history goes to `MyDrive/ComfyUI/Photos/`.
 

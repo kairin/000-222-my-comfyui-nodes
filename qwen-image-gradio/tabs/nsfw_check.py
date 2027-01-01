@@ -33,7 +33,7 @@ from tabs.dinov3_model import open_images
 from tabs.gpu import GPU, on_gpu
 
 TAB_ID = "nsfw_check"
-TAB_LABEL = "NSFW check"
+TAB_LABEL = "Content & region check"
 TAKES_IMAGE = True   # a sent image goes to the single-image input
 
 CLASSIFIER = "Falconsai/nsfw_image_detection"
@@ -128,7 +128,7 @@ def classify(images: list[Image.Image]) -> np.ndarray:
 def detector_note(key: str) -> str:
     """The line under the detector choice."""
     if key == "off":
-        return "No boxes and no censored copy: only the whole-image nsfw score."
+        return "No boxes and no censored copy: only the whole-image content score."
     if key not in DETECTORS:
         return ""
     return (f"`{key}.onnx` from the NudeNet v3.4 release ({DETECTORS[key][2] / 1e6:.0f} MB, downloaded on first use), "
@@ -306,7 +306,7 @@ def _check(threshold, detector: str, region_threshold, blur, overlap=NMS_IOU) ->
     if not 0.05 <= overlap <= 1.0:
         raise gr.Error("The overlap threshold must be between 0.05 and 1.")
     if not 0.0 <= threshold <= 1.0:
-        raise gr.Error("The NSFW threshold must be between 0 and 1.")
+        raise gr.Error("The content score threshold must be between 0 and 1.")
     if not 0.01 <= region_threshold <= 1.0:
         raise gr.Error("The region threshold must be between 0.01 and 1.")
     if detector not in DETECTORS:
@@ -443,7 +443,7 @@ def nsfw_batch(files: list[str] | None, threshold: float = 0.5, detector: str = 
 DETAILS = f"""
 For curating photo sets: label, sort and review. **Whole image:**
 [Falconsai/nsfw_image_detection](https://huggingface.co/{CLASSIFIER}), a ViT-base fine-tuned to tell *normal* from
-*nsfw* (343 MB, safetensors, Apache-2.0), gives each image an nsfw score from 0 to 1; at or above the **NSFW threshold**
+*nsfw* (343 MB, safetensors, Apache-2.0), gives each image a content score from 0 to 1; at or above the **Content score threshold (whole image)**
 the image is labelled nsfw. **Regions:** [NudeNet](https://github.com/notAI-tech/NudeNet) v3.4 by notAI-tech (YOLOv8
 models exported to ONNX; code and weights under the AGPL-3.0, like Ultralytics YOLOv8 that trained them) draws a box on
 each body part it finds: 18 classes, exposed or covered, and male and female faces. The five explicit classes
@@ -454,7 +454,7 @@ Face copy of it, checked by SHA-256). The **overlap threshold** decides when two
 confident is kept); **On the boxes** chooses what is written on them.
 
 **Batch:** up to {MAX_IMAGES} images, opened at {BATCH_EDGE} px on the long edge (JPEGs are decoded at reduced size).
-The gallery is sorted by nsfw score, highest first; the table and the CSV give each file's label, score and regions (the
+The gallery is sorted by content score, highest first; the table and the CSV give each file's label, score and regions (the
 CSV also each region's class, score and box). Nothing is moved or deleted: act on the CSV. Files Pillow cannot read
 (HEIC, RAW) are skipped and named in the result line. Scores are a model's guess and can be wrong both ways (art,
 swimwear, medical images): review what matters by eye. This tab replaces the Space
@@ -463,8 +463,8 @@ LearningnRunning/adult_image_detector, whose YOLOv9 detector loads from a pickle
 
 
 def build() -> dict:
-    """The NSFW check tab (called inside its gr.Tab). Returns {"image_in": ...} so other tabs can send images here."""
-    ui.tool_header("NSFW check", "Is an image safe for work, and which regions show? One image, or a batch to sort.",
+    """The Content & region check tab (called inside its gr.Tab). Returns {"image_in": ...} so other tabs can send images here."""
+    ui.tool_header("Content & region check", "Review whole-image content scores and body-region boxes. One image, or a batch to sort.",
                    chips=["Falconsai ViT · Apache-2.0", ("NudeNet · AGPL-3.0", "warn"), "ONNX · CPU"],
                    details=DETAILS)
     detector = gr.Dropdown([(label, key) for key, (label, *_) in DETECTORS.items()], value=DEFAULT_DETECTOR,
@@ -472,7 +472,7 @@ def build() -> dict:
     note = ui.note(detector_note(DEFAULT_DETECTOR))
     with gr.Accordion("Settings", open=False):
         with gr.Row():
-            threshold = gr.Slider(0.05, 0.95, value=0.5, step=0.05, label="NSFW threshold (whole image)")
+            threshold = gr.Slider(0.05, 0.95, value=0.5, step=0.05, label="Content score threshold (whole image)")
             region_threshold = gr.Slider(0.05, 0.95, value=0.25, step=0.05, label="Region threshold")
             overlap = gr.Slider(0.05, 0.95, value=NMS_IOU, step=0.05, label="Overlap threshold (IoU)")
         labels = gr.Radio([(text, key) for key, text in BOX_LABELS.items()], value="confidence",
@@ -501,7 +501,7 @@ def build() -> dict:
                     blur_gallery = gr.Checkbox(value=False, label="Blur the chosen regions in the gallery")
                     run_batch = ui.run_button("Check the batch")
                 with gr.Column():
-                    gallery = gr.Gallery(label="Sorted by nsfw score, highest first", columns=5, height=460,
+                    gallery = gr.Gallery(label="Sorted by content score, highest first", columns=5, height=460,
                                          object_fit="contain", interactive=False)
                     status_batch = ui.status()
                     table = gr.Dataframe(label="Results", interactive=False, max_height=360)

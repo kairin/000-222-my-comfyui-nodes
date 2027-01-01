@@ -56,52 +56,55 @@ _AS_IS_FOOTER_MD = (
 
 _MASK_STRIP = (
     "guide_visual_masks.webp",
-    "Visual mask guide showing white replace regions, black protected face region, magenta overlay, and red removal outline",
-    "White = replace / edit · Black = protect / keep safe (always keep the face black for attire swaps) · Magenta = swap overlay · Red = removal outline.",
+    "Crash-test dummy mask guide showing white replace regions, black protected head region, magenta overlay, and red removal outline",
+    "Synthetic crash-test dummy reference (no real people): White = replace / edit · Black = protect / keep safe (always keep the head black for attire swaps) · Magenta = swap overlay · Red = removal outline.",
 )
 
 _CROP_STITCH_STRIP = (
     "guide_visual_crop_stitch.webp",
-    "Crop and stitch sequence zooming into the masked patch and stitching back with zero pixel change on the subject's face",
-    "Crop & Stitch zooms into the masked patch (×32 aligned) and stitches the refined result back while keeping pixels outside the mask untouched (face diff = 0).",
+    "Crash-test dummy crop and stitch sequence zooming into the masked patch and stitching back with zero pixel change on the dummy head",
+    "Crash-test dummy reference via tabs/crop_stitch.py: zooms into the masked patch (×32 aligned) and stitches the refined result back while keeping pixels outside the mask untouched (head pixel diff = 0).",
 )
 
 _PASSPORT_ATTIRE_STRIP = (
     "guide_visual_passport_attire.webp",
-    "Batch photo prep visual example showing non-generative 400x514 ICA passport crop, boxed review preview, and face-protected attire mask",
-    "Output 1 is strictly non-generative (ICA 400×514 crop). Flagged photos wait blurred/boxed in the Review queue with a face-protected attire mask.",
+    "Crash-test dummy batch photo prep example showing non-generative 400x514 crop, boxed region-check preview, and head-protected attire mask",
+    "Crash-test dummy reference: Output 1 is strictly non-generative (400×514). Flagged items wait boxed/blurred in the Review queue with a head-protected attire mask (head stays black = 0).",
 )
 
 _RECONSTRUCT_DUMMY_STRIP = (
     "guide_visual_reconstruct_dummy.webp",
     "Four-panel surface-dented crash-test dummy example showing manual crop skipping a foreground selfie dummy, 4x upscale with magenta mask on dent and strap, symmetry mirror with zero diff outside mask, and 3D mesh normal and depth guide",
-    "Synthetic test mannequin example (no real people): 1. Manual crop skipping foreground dummy · 2. 4× upscale + mask dent/strap · 3. Symmetry mirror / donor patch (outside diff = 0) · 4. 3D mesh Normal + Depth guide.",
+    "Synthetic crash-test dummy example (no real people): 1. Manual crop skipping foreground dummy · 2. 4× upscale + mask dent/strap · 3. Symmetry mirror / donor patch (outside diff = 0) · 4. 3D mesh Normal + Depth guide.",
 )
 
 TAB_GUIDES: dict[str, dict] = {
     "Prep & Mask": {
         "images": [_MASK_STRIP, _CROP_STITCH_STRIP, _RECONSTRUCT_DUMMY_STRIP],
         "steps_md": """
-### How to select an area & build a replacement mask
+**When to use:** Before editing any photo—frame the subject, paint a replacement mask, zoom-edit a small area with Crop & Stitch, or patch/mirror surface defects on non-passport copies.
+
+### Step-by-step method
 
 | Mask / overlay | Meaning | When to use |
 | --- | --- | --- |
 | **White** (binary mask) | **Replace / Edit** | Shirt, jacket, background, calibration strap, dent, tattoo, or clutter |
-| **Black** (binary mask) | **Protect / Keep safe** | Always keep the subject's **face & head black** during attire edits |
+| **Black** (binary mask) | **Protect / Keep safe** | Always keep the dummy/subject **head & face black** during attire edits |
 | **Magenta overlay** (`Model Preview`) | Exact swap region | Clothing swaps, face/head swaps, selective edits |
 | **Red inner outline** (`Model Preview`) | Exact removal outline | Removing straps, stickers, necklaces, watches, dents, or objects |
 
-**Step-by-step workflow:**
 1. **Frame the photo (`Crop & Face Frame`):** click **Auto-crop face (min 256 px)**, or drag **Left / Top / Right / Bottom %** and click **Apply crop**. Use **Target ratio** + **Pad / Crop** → **Apply aspect** until the status bar shows `Qwen: OK (×32) | Ideogram: OK`.
 2. **Paint a mask (`Paint Mask`):** click **Load prepared image into mask canvas**, brush **only** over the area to replace (leave intact features unpainted), then click **Apply painted mask**.
 3. **Refine edges:** set **Expand/Shrink px** to `+8` to `+16` and click **Refine mask** for a smooth blending margin. Use **Invert mask** if you painted the area to *keep* by mistake, or **Clear mask** to restart.
 4. **Verify (`Model Preview`):** pick **Magenta overlay** (swap), **Red outline** (removal), or **Mask only**, then click **Update preview**.
-5. **Small-area edits (`Body Parts & Crop-Stitch`):** isolate a part or keep your painted mask → click **Crop for refinement** → keep **Set Qwen output to 0×0** checked → click **Send to Qwen (Scene + Mask)** → upload the edited patch into **Refined patch** → click **Stitch refined back**.
+5. **Small-area edits (`Body Parts & Crop-Stitch`):** isolate a part or keep your painted mask → click **Crop for refinement** → keep **Set Qwen output to 0×0 (match image size)** checked → click **Send to Qwen (Scene + Mask)** → upload the edited patch into **Refined patch** → click **Stitch refined back**.
 6. **Obstructed / tiny / surface-dented photos (`Reconstruct & Patch` — crash-test dummy example, non-passport only):**
    - When a **foreground dummy/person** dominates a selfie, **do not rely on Auto-crop face** — crop the target subject manually with **Left / Top / Right / Bottom %** first.
    - Enlarge the tiny crop **2× or 4×** (**CPU Lanczos** immediately, or **Kandinsky ImageSR 2.0** via `COMFY_URL` / **Export Kandinsky 4× ComfyUI JSON**).
    - Patch a crossing strap or surface obstruction with **Apply donor patch inside mask**, or mirror the intact cheek onto a dented panel with **Mirror healthy side inside mask** (adjust **Midline X %** and **Head tilt deg** for angled heads; unmasked pixels stay bit-identical).
-   - Generate a symmetrized **Normal + Depth** 3D graph-mesh guide (`google/GNM` v4 Head/Body when staged on Drive/Colab, or canonical 3D face fallback). Companion ComfyUI nodes in this repo (`DepthAnything V3`, `Florence-2`, `SinglePosePerson`, `SparkReferenceSheet`) can assist with depth isolation and multi-view prep.
+   - Generate a symmetrized **Normal + Depth** 3D graph-mesh guide (`google/GNM` v4 Head/Body when staged on Drive/Colab, or canonical 3D face fallback).
+
+**Outputs & hand-off:** Prepared image, binary mask, `Model Preview` overlay, stitched image (`head pixel diff = 0`), or 3D Normal/Depth guide. Send directly to **Qwen-Image 2.1**, **Ideogram 4.6 dev**, or **Content & region check**.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -119,17 +122,21 @@ TAB_GUIDES: dict[str, dict] = {
     "Batch photo prep": {
         "images": [_PASSPORT_ATTIRE_STRIP, _RECONSTRUCT_DUMMY_STRIP],
         "steps_md": """
-### Processing multiple subjects in 1 stage-batched pass
+**When to use:** Processing a batch of portrait photos in 1 stage-batched pass so each model loads, runs across the whole batch, and unloads before the next stage begins.
 
-1. **Confirm consent first:** you can submit consent once in **Colab Step 2** right after mounting Google Drive (this pre-checks the box here and writes a Drive consent record), or tick **Patient consent confirmed for photo cropping and administrative editing** manually (processing fails closed without it).
+### Step-by-step method
+
+1. **Confirm consent first:** submit consent once in **Colab Step 2** right after mounting Google Drive (this pre-checks the box here and writes a Drive consent record), or tick **Patient consent confirmed for photo cropping and administrative editing** manually (processing fails closed without it).
 2. **Upload photos:** drop one or more photos into **Upload patient photos (batch)**.
 3. **Check triage rules:**
    - **Minimum target age** (default `55`, hard safety floor `18`) ignores younger bystanders in group shots.
    - Keep **Isolate single qualifying elderly subject** unless you want all multi-person photos held for review.
    - Keep **Flag & segment unclothed/exposed anatomy for human review before editing** checked.
-4. **Pick outputs:** Output 1 (**SG ICA `400×514` passport**) is **strictly non-generative**. Low-resolution (`< 120 px`) or lower-face obstructed photos (like the calibration strap on the training crash-test dummy) are automatically flagged `ica_ready: False` and quarantined as `review_required`. Outputs 2–4 (upper-body attire cleanup, side views, full-body views) run only after triage/approval.
-5. **Run Pass 1:** click **Run batch pass (Triage → Segment → Passport)**. Each stage runs across the whole batch and releases its model before loading the next stage. Every output image is saved inside its own `YYYY-MM-DD_HHMMSS_Day_<stage>_<uuid8>/` folder with `.md` and `.json` sidecar files recording the consent confirmation.
-6. **Review flagged items:** inspect blurred/boxed previews in **Review queue**, or click **Open first flagged item in Prep & Mask →** to manually crop, 4× upscale, and repair non-passport copies in **Reconstruct & Patch**. Tick approved IDs and click **Generate outputs for approved items (Stage 3)**.
+4. **Pick outputs:** Output 1 (**SG ICA `400×514` passport**) is **strictly non-generative**. Low-resolution (`< 120 px`) or lower-face obstructed photos (like the calibration strap on the training crash-test dummy) are automatically flagged `ica_ready: False` and quarantined as `review_required`.
+5. **Run Pass 1:** click **Run batch pass (Triage → Segment → Passport)**. Each stage runs across the entire batch and releases its model before loading the next stage.
+6. **Review flagged items:** inspect boxed/blurred previews in **Review queue**, or click **Open first flagged item in Prep & Mask →** to manually crop, 4× upscale, and repair non-passport copies in **Reconstruct & Patch**. Tick approved IDs and click **Generate outputs for approved items (Stage 3)**.
+
+**Outputs & hand-off:** Every output image is saved in its own `YYYY-MM-DD_HHMMSS_Day_<stage>_<uuid8>/` folder with `.md` and `.json` sidecar files recording the active consent confirmation.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -138,7 +145,7 @@ TAB_GUIDES: dict[str, dict] = {
 | --- | --- | --- |
 | `Patient consent must be confirmed before running batch photo processing.` | Consent box unchecked. | Verify subject/representative consent, tick the box (or confirm in Colab Step 2 before launching), and re-run. |
 | `Face crop too small` / `Possible lower-face obstruction detected` | Subject is tiny in background or lower face is obstructed (e.g., dummy strap example). | Do **not** submit as an ICA passport photo. Open in **Prep & Mask** → manual crop → 4× upscale → **Reconstruct & Patch** for non-passport records only. |
-| `Exposed anatomy flagged for review` | Detector spotted exposed skin above threshold. | Inspect blurred/boxed preview in **Review queue**; approve for `attire_prepass` or adjust mask in **Prep & Mask**. |
+| `Exposed anatomy flagged for review` | Region detector spotted an area above threshold. | Inspect boxed/blurred preview in **Review queue**; approve for `attire_prepass` or adjust mask in **Prep & Mask**. |
 | `Select at least one item to approve for Stage 3` | No IDs ticked in approval list. | Tick the reviewed item ID(s) before clicking **Generate outputs for approved items (Stage 3)**. |
 | `Out of memory` / GPU busy | Another large model holds VRAM. | Run **Free VRAM** in the Live Console, leave dry-run on to check triage first, or reduce batch outputs. |
 """,
@@ -146,13 +153,17 @@ TAB_GUIDES: dict[str, dict] = {
     "Qwen-Image 2.1": {
         "images": [_MASK_STRIP],
         "steps_md": """
-### Editing with masks & references (Qwen-Image 2.1)
+**When to use:** Editing or generating images with prompt instructions, multiple references, LoRAs, or mask overlays (attire swap, removal, or Crop & Stitch patch refinement).
+
+### Step-by-step method
 
 1. **Upload once:** use **Photo tray** above or prepare the photo in **Prep & Mask** first (for multi-subject scenes like the crash-test dummy selfie, manually crop & 4× upscale first).
-2. **Keep dimensions matched:** when editing a cropped patch, strap removal, or dent repair, click **Match Image 1 size (0×0)** inside **Settings** (or leave **Set Qwen output to 0×0** checked when sending from **Prep & Mask**).
-3. **Check mask recipe:** selective swap LoRAs expect a **magenta overlay** mask; removal LoRAs expect a **red inner outline** mask. Keep intact face regions unpainted (black) for clothing or patch edits.
-4. **Pick LoRAs carefully:** stacking more than 4 LoRAs often degrades quality. Switching models reloads weights (a couple of minutes).
-5. **Save & inspect:** each output is saved inside its own `YYYY-MM-DD_HHMMSS_Day_qwen_<uuid8>/` folder with `.md` and `.json` sidecar files (including any Colab Step 2 consent record; see the **Status** box for path). Use **Send this image to** below the result to pass it to **Prep & Mask**, **NSFW check**, or an optional **Kandinsky ImageSR 2.0** / `SparkReferenceSheet` workflow.
+2. **Keep dimensions matched:** when editing a cropped patch, strap removal, or dent repair, open **Settings ▾** and click **Match Image 1 size (0×0)** (or leave **Set Qwen output to 0×0** checked when sending from **Prep & Mask**).
+3. **Check mask recipe:** selective swap LoRAs expect a **magenta overlay** mask; removal LoRAs expect a **red inner outline** mask. Keep intact head/face regions unpainted (black) for clothing or patch edits.
+4. **Pick LoRAs carefully:** click **Rescan LoRAs** if newly added; stacking more than 4 LoRAs often degrades quality. Switching models reloads weights (a couple of minutes).
+5. **Run:** set the batch count beside the button and click **Generate**.
+
+**Outputs & hand-off:** Each output is saved inside its own `YYYY-MM-DD_HHMMSS_Day_qwen_<uuid8>/` folder with `.md` and `.json` sidecar files (including any Colab Step 2 consent record). Use **Send this image to** below the result to pass it to **Prep & Mask**, **Content & region check**, or another tab.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -168,12 +179,16 @@ TAB_GUIDES: dict[str, dict] = {
     "Ideogram 4.6 dev": {
         "images": [],
         "steps_md": """
-### Quick steps (Ideogram 4.6 dev)
+**When to use:** Typography-heavy layouts, clean text rendering, or identity-consistent edits with 1–5 head-and-shoulders reference images (max 6).
 
-1. **Text-to-image:** write a clear prompt and click **Generate**. Leave **Guidance** at `1` unless adding a negative prompt.
-2. **Edits / identity consistency:** 1–5 clean head-and-shoulders refs on a plain backdrop work best (app caps at 6). Use **Prep & Mask** first to crop/pad Image 1 (min 256 px, max 6:1 ratio) or apply a donor/symmetry pre-patch (e.g., removing the strap on the crash-test dummy example).
+### Step-by-step method
+
+1. **Text-to-image:** write a clear prompt, adjust **Settings ▾** if needed (leave **Guidance** at `1` unless adding a negative prompt), and click **Generate**.
+2. **Edits / identity consistency:** upload 1–5 clean references on a plain backdrop (app caps at 6). Use **Prep & Mask** first to crop/pad Image 1 (min 256 px, max 6:1 ratio) or pre-patch a strap on the crash-test dummy example.
 3. **Preserve identity:** keep **Snapback ON** for targeted edits and end your prompt with an explicit keep clause (e.g., *"keep exact head shape, markers, lighting, and background"*).
-4. **One big model at a time & isolated outputs:** running Ideogram automatically unloads Qwen-Image from GPU memory (and vice versa). Every saved image goes into its own `YYYY-MM-DD_HHMMSS_Day_ideogram_<uuid8>/` folder with `.md` and `.json` sidecar files including the active consent record.
+4. **Automatic VRAM swap:** running Ideogram automatically unloads Qwen-Image from GPU memory (and vice versa).
+
+**Outputs & hand-off:** Every saved image goes into its own `YYYY-MM-DD_HHMMSS_Day_ideogram_<uuid8>/` folder with `.md` and `.json` sidecar files including the active consent record. Use **Send this image to** below the result to inspect or mask it further.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -188,12 +203,15 @@ TAB_GUIDES: dict[str, dict] = {
     "YOLO26": {
         "images": [],
         "steps_md": """
-### Quick steps (YOLO26)
+**When to use:** Fast object detection, instance segmentation, 17-keypoint pose, oriented boxes (`obb`), or whole-image classification on a still image or video.
 
-1. Choose **Task** (`detect`, `segment`, `pose`, `obb`, `classify`) and model size (`n` fastest, `x` most accurate).
-2. Upload an image (or video in the Video tab) and click **Run**.
-3. Use `pose` to inspect 17 body keypoints before cropping hands/limbs in **Prep & Mask**. Companion ComfyUI node **`SinglePosePerson`** helps isolate one subject in multi-person scenes, and **`google/GNM` v4 Body** (`gnm_body.npz`) provides a 64-joint 3D scaffold.
-4. Click **Send this image to** under the result to continue in another tool.
+### Step-by-step method
+
+1. Choose **Weights** (click **Refresh** after adding custom `.pt` files), **What to find** (`detect`, `segment`, `pose`, `obb`, `classify`), and **Size** (`n` fastest → `x` most accurate).
+2. Tune **Image size the model works at**, **Confidence threshold**, **Most objects to keep**, **IoU threshold (NMS)**, or **End-to-end head (no NMS)** if needed.
+3. Upload an image and click **Run YOLO26 on the image** (or open the Video sub-tab and click **Run YOLO26 on the video**).
+
+**Outputs & hand-off:** Annotated image/video, detections table/summary, and counts. Use `pose` before cropping limbs in **Prep & Mask**, or click **Send this image to** to continue in another tab. Companion repo node **`SinglePosePerson`** helps isolate one subject in multi-person scenes, and **`google/GNM` v4 Body** (`gnm_body.npz`) provides a 64-joint 3D scaffold.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -201,17 +219,25 @@ TAB_GUIDES: dict[str, dict] = {
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
 | `Pick a task` | Invalid task/size combination. | Select a listed task and model size from the dropdowns. |
-| Missing weights download failure | Network or Drive path unavailable. | Verify internet access and `LAB_SMALL_MODELS_DIR` mount, then retry. |
+| Missing weights download failure | Network or Drive path unavailable. | Verify internet access and `LAB_SMALL_MODELS_DIR` mount, then click **Refresh** and retry. |
 """,
     },
     "SAM 3 · Ultralytics": {
         "images": [],
         "steps_md": """
-### Quick steps (SAM 3 · Ultralytics)
+**When to use:** Interactive segmentation with text phrases, example boxes, click points, or YOLO26 detections—especially when you want precise object outlines without painting by hand.
 
-1. Upload an image and pick prompt mode: text phrase (e.g., `shirt`, `strap`, `dent`, `hand`, `person`), example box, click point, or YOLO26 box.
-2. Adjust detection threshold if too much or too little is selected. Tip: companion repo node **`Florence-2`** / **`Locate SAM Boxes`** can auto-describe obstructions to generate prompts.
-3. For manual mask touch-ups (painting, expanding, inverting, or Crop & Stitch), open the image in **Prep & Mask**.
+### Step-by-step method
+
+1. Choose **Model**, **Confidence threshold**, and **Label format**.
+2. Pick the mode tab that matches your cue:
+   - **Text prompt:** enter a short noun phrase (e.g., `shirt`, `strap`, `dent`, `hand`, `person`) and click **Find and outline**.
+   - **Example box:** use **Click two opposite corners of each example** (fix mistakes with **Undo** or **Clear boxes**), then click **Find similar objects**.
+   - **Click point:** use **Click on the object** (reset with **Clear prompts**), then click **Outline this object**.
+   - **YOLO26 + SAM 3:** choose **YOLO26 detect model** and optional **Only these COCO classes (optional, commas)**, then click **Detect, then outline each box**.
+3. Tip: companion repo node **`Florence-2`** / **`Locate SAM Boxes`** can auto-describe obstructions to suggest short phrases.
+
+**Outputs & hand-off:** Outlined preview and segmentation masks. For manual brush touch-ups, expand/shrink, invert, or Crop & Stitch editing, switch to **Prep & Mask**.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -225,46 +251,59 @@ TAB_GUIDES: dict[str, dict] = {
     "Concept segmentation": {
         "images": [],
         "steps_md": """
-### Quick steps (Concept segmentation)
+**When to use:** Segmenting every instance of an open-vocabulary concept phrase (including panoramic or very wide/tall images via automatic tiling).
 
-1. Upload an image and type one concept phrase (e.g., `glasses`, `necklace`, `calibration strap`).
-2. Run segmentation to outline every matching region in the image.
-3. For face-protected attire masks or Crop & Stitch editing, switch to **Prep & Mask**.
+### Step-by-step method
+
+1. Upload an image and type a short concept phrase (or pick from **Example prompts**, e.g., `glasses`, `necklace`, `calibration strap`).
+2. Adjust **Detection threshold** and **Mask threshold** if too much or too little is selected. Enable **Panoramas: cut very wide or tall images into tiles** for ultra-wide frames.
+3. Click **Find and outline** (or **One result per phrase** when testing multiple phrases at once). Use **Reset** to clear inputs or **Clear the recent results** to tidy the history strip.
+
+**Outputs & hand-off:** Per-phrase outlined images and masks. Switch to **Prep & Mask** to refine edges, keep the head black (`0`), or run Crop & Stitch editing.
 """,
         "errors_md": """
 ### Common messages & fixes
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| Empty mask / no matches | Phrase too specific or threshold too high. | Simplify the phrase (e.g., `shirt`) and lower the confidence threshold. |
+| Empty mask / no matches | Phrase too specific or threshold too high. | Simplify the phrase (e.g., `shirt`) and lower **Detection threshold**. |
 | Missing SAM 3 weights | Model not downloaded or GPU unavailable. | Check `HF_TOKEN` / GPU session, or use **Prep & Mask → Paint Mask**. |
 """,
     },
     "Multiclass segmentation": {
         "images": [],
         "steps_md": """
-### Quick steps (Multiclass segmentation)
+**When to use:** Labelling and outlining several distinct object classes in one pass with a per-class count and coverage summary.
 
-1. Upload an image and enter comma-separated class names (e.g., `face, shirt, hand, background`).
-2. Run to preview each class outlined in its own colour.
-3. Switch to **Prep & Mask** when you need a single binary white/black replacement mask.
+### Step-by-step method
+
+1. Upload an image and enter comma-separated names in **Classes** (e.g., `face, shirt, hand, background`).
+2. Adjust **Detection threshold** (lower it if subtle classes are missed; raise it to reduce false positives).
+3. Click **Outline the classes**.
+
+**Outputs & hand-off:** Colour-coded multiclass overlay plus the **Summary per class** breakdown. Switch to **Prep & Mask** when you need a single binary white/black replacement mask.
 """,
         "errors_md": """
 ### Common messages & fixes
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| No classes detected | Blank class list or high threshold. | Enter 1–5 plain nouns separated by commas and lower threshold. |
+| No classes detected | Blank class list or high threshold. | Enter 1–5 plain nouns separated by commas in **Classes** and lower **Detection threshold**. |
 | Missing SAM 3 weights | Weights or GPU absent. | Switch to GPU session with SAM 3 access, or use **Paint Mask**. |
 """,
     },
     "Relations": {
         "images": [],
         "steps_md": """
-### Quick steps (Relations)
+**When to use:** Extracting an open-vocabulary scene graph showing how objects relate (e.g., who is wearing, holding, or standing next to what).
 
-1. Upload an image to detect objects and rank open-vocabulary relationships between them.
-2. Adjust object/relation limits to inspect who is holding, wearing, or next to what.
+### Step-by-step method
+
+1. Upload an image and list target labels in **Objects to find (separated by commas)** and predicates in **Relations to choose from (separated by commas)**.
+2. Set **Most objects**, **Top-k relations**, and **Graph decode** to control graph density.
+3. Click **Find relations**.
+
+**Outputs & hand-off:** Annotated relation overlay plus structured **Scene graph (JSON)** for auditing obstructions, held props, or multi-subject layouts before batching.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -272,47 +311,64 @@ TAB_GUIDES: dict[str, dict] = {
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
 | `OutOfMemoryError` | Heavy model still in VRAM. | Click **Free VRAM** in Live Console and rerun. |
+| Empty relation graph | Lists too narrow or ambiguous. | Use shorter plain nouns (e.g., `person, shirt, strap`) and common verbs (`wearing, holding, near`). |
 """,
     },
     "Image similarity": {
         "images": [],
         "steps_md": """
-### Quick steps (Image similarity)
+**When to use:** Finding duplicate or near-duplicate photos in a set using DINOv3 visual embeddings before running batch edits.
 
-1. Upload multiple photos to compare them using DINOv3 visual embeddings.
-2. Inspect the similarity matrix and closest pairs to spot duplicate or near-duplicate photos before batching.
+### Step-by-step method
+
+1. Pick a **Backbone** and upload 2 or more images.
+2. Adjust **Rank by** and **Most similar first** to control ordering.
+3. Click **Compare the images**.
+
+**Outputs & hand-off:** **Cosine similarity (1 = the same picture)** heatmap, **Most similar pairs** list, and downloadable **Matrix as CSV**. Send selected unique frames to **Prep & Mask** or **Batch photo prep**.
 """,
         "errors_md": """
 ### Common messages & fixes
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| Fewer than 2 images | Comparison needs at least two images. | Upload 2 or more images and click run again. |
+| Fewer than 2 images | Comparison needs at least two images. | Upload 2 or more images and click **Compare the images** again. |
 """,
     },
     "Few-shot classify": {
         "images": [],
         "steps_md": """
-### Quick steps (Few-shot classify)
+**When to use:** Sorting new photos into your own custom categories using just a few labeled reference images per class (no training run required).
 
-1. Provide a few labeled example photos per class (for example, `passport_ready` vs `needs_edit`).
-2. Upload new images to sort them automatically against your examples.
+### Step-by-step method
+
+1. Choose a **Backbone** and upload example photos per class under **More images, by class** (e.g., `clean_front` vs `needs_edit`).
+2. Drop the query photo into **Image to classify** and set **Classes to show for the image**.
+3. Click **Classify**.
+
+**Outputs & hand-off:** Top matching class labels and confidence scores so operators can route photos directly to **Prep & Mask** or **Batch photo prep**.
 """,
         "errors_md": """
 ### Common messages & fixes
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| Missing examples for a class | Class folder/input empty. | Add at least one clear reference photo per class label. |
+| Missing examples for a class | Class folder/input empty. | Add at least one clear reference photo per class label under **More images, by class**. |
 """,
     },
     "Photo culling": {
         "images": [],
         "steps_md": """
-### Quick steps (Photo culling)
+**When to use:** Grouping burst shots and near-duplicates, scoring sharpness/eyes-open, reviewing keepers, and exporting a curated zip archive.
 
-1. Upload a batch of burst or near-duplicate photos.
-2. Review the grouped frames, sharpness/quality scores, and suggested best pick before sending winners to **Prep & Mask** or **Batch photo prep**.
+### Step-by-step method
+
+1. Upload a batch of photos, tune **Grouping threshold (inside a time block)** and **Time gap (seconds)**, and click **Group and pick keepers**.
+2. Optionally enter a **Context prompt**, choose **Context method**, and click **Apply the prompt** to weight **Subject sharpness** and **Eyes open** scores.
+3. Step through bursts with **Previous burst** / **Next burst**; click **Keep this frame instead** (or **Undo**) to override the suggested pick.
+4. Click **Draw the map** to visualize clusters, **Caption the keepers** to draft descriptions, and **Prepare the report and the zip of keepers** to export.
+
+**Outputs & hand-off:** Curated keeper report and downloadable `.zip`. Send winners to **Batch photo prep** or **Prep & Mask**.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -326,28 +382,38 @@ TAB_GUIDES: dict[str, dict] = {
     "Face age": {
         "images": [],
         "steps_md": """
-### Quick steps (Face age)
+**When to use:** Fast CPU-only apparent-age estimation per detected face box (no GPU required) to help verify triage settings before batching.
 
-1. Upload a photo containing one or more upright faces (runs on CPU via ONNX, no GPU needed).
-2. Read the approximate apparent age per detected face box. Note: apparent age is a rough triage signal, **not** an identity or medical measurement.
+### Step-by-step method
+
+1. Upload a photo containing one or more upright faces.
+2. Adjust **Margin around each face** if crops feel too tight or loose. If the photo is already a tight close-up (or OpenCV Haar is unavailable), tick **Whole image is one face (no detection; for a close selfie)**.
+3. Click **Estimate the ages**.
+
+**Outputs & hand-off:** Annotated face boxes and **Faces and ages** table. Apparent age is a rough triage signal, **not** an identity or clinical measurement.
 """,
         "errors_md": """
 ### Common messages & fixes
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| `This OpenCV build (...) has no Haar face detector` | `opencv-python` 5+ installed. | Tick **Whole image is one face** in Settings for a close portrait, or install `opencv-python<5`. |
+| `This OpenCV build (...) has no Haar face detector` | `opencv-python` 5+ installed. | Tick **Whole image is one face (no detection; for a close selfie)**, or install `opencv-python<5`. |
 | `onnxruntime is not installed` | Missing CPU inference package. | Install `onnxruntime` and restart the app. |
 """,
     },
-    "NSFW check": {
+    "Content & region check": {
         "images": [],
         "steps_md": """
-### Quick steps (NSFW check)
+**When to use:** Scoring whole images for dataset review (`Falconsai ViT`) and locating 18 body-region bounding boxes (`NudeNet v3.4` ONNX on CPU) with optional selective blurring before human review.
 
-1. Upload one image or a batch (up to 200) to get both the whole-image score and **NudeNet v3.4 anatomy region boxes** (18 body-part classes).
-2. Choose **NudeNet 640m** for higher accuracy or **320n** for speed.
-3. Selected exposed regions can be blurred into a censored review copy before human review.
+### Step-by-step method
+
+1. Choose **Region detector** (`640m` for higher accuracy, `320n` for speed, or `Off` for whole-image score only).
+2. Open **Settings ▾** to tune **Content score threshold (whole image)**, **Region threshold**, **Overlap threshold (IoU)**, **On the boxes**, and **Regions to blur (censored copy and, if asked, the batch gallery)**.
+3. **Single image (`One image`):** upload an image and click **Check the image** to inspect the **Regions** and **Censored** tabs plus JSON output.
+4. **Batch (`Batch (up to 200)`):** upload up to 200 images, optionally tick **Blur the chosen regions in the gallery**, and click **Check the batch**.
+
+**Outputs & hand-off:** Boxed/blurred preview images, gallery **Sorted by content score, highest first**, results table, and downloadable **Results (CSV)**. Nothing is deleted automatically—review flagged items manually.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -355,41 +421,51 @@ TAB_GUIDES: dict[str, dict] = {
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
 | `OutOfMemoryError` | GPU classifier collided with Qwen/Ideogram. | Click **Free VRAM** in Live Console and re-run. |
-| Detector download failed | GitHub/mirror rate-limit or offline host. | Switch detector to **Off** for whole-image score only, or retry later. |
+| Detector download failed | GitHub/mirror rate-limit or offline host. | Switch **Region detector** to **Off** for whole-image score only, or retry later. |
 """,
     },
     "Dataset": {
         "images": [],
         "steps_md": """
-### Quick steps (Dataset)
+**When to use:** Creating, labeling, inspecting, splitting, validating, and exporting a YOLO-format dataset for custom fine-tuning in the **Train** tab.
 
-1. Add images to build a YOLO-format dataset.
-2. Auto-label with YOLO26 or SAM 3, review bounding boxes carefully, then split into train/val sets.
-3. Keep consent records separately — never commit private photos to public repos.
+### Step-by-step method
+
+1. Click **Refresh** to list existing datasets, or enter a name and click **Create**. Define class labels and click **Save classes**.
+2. Populate images via **Add to the dataset** or **Import and check** (existing YOLO archive).
+3. Click **Auto-label** to generate initial bounding boxes, step through frames using **Previous** / **Next** to review labels, then click **Split train/val**.
+4. Run **Check with Ultralytics** to verify folder structure and labels, then click **Export zip** to download.
+
+**Outputs & hand-off:** Verified YOLO dataset ready for **Train** (and optional `.zip` export). Keep consent records separately—never commit private photos to public repos.
 """,
         "errors_md": """
 ### Common messages & fixes
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| Empty dataset / missing labels | No annotated images yet. | Add images and generate or verify at least one label before exporting. |
+| Empty dataset / missing labels | No annotated images yet. | Add images, run **Auto-label** (or verify labels), then re-run **Check with Ultralytics**. |
 """,
     },
     "Train": {
         "images": [],
         "steps_md": """
-### Quick steps (Train)
+**When to use:** Fine-tuning a YOLO26 model on a validated dataset built in the **Dataset** tab, with live progress, validation metrics, and export.
 
-1. Select a prepared dataset from the **Dataset** tab.
-2. Pick base model size, epochs, and image size, then start fine-tuning with live progress.
-3. Stop early if loss diverges or GPU memory approaches capacity.
+### Step-by-step method
+
+1. Click **Refresh** to load datasets/runs (or **Import** a saved dataset zip).
+2. Configure **Start from**, **Size**, **Epochs**, **Image size**, **Batch (0 = auto)**, **Patience (epochs)**, **Freeze first layers**, **Optimizer**, and optional **Time limit (minutes, 0 = none)**.
+3. Click **Train** and monitor metrics (click **Show the running job** if reconnecting, or **Stop after this epoch** for a clean early stop).
+4. After training finishes, click **Validate** to evaluate metrics and **Export** to save the trained weights (then pick them via **Refresh** in **YOLO26**).
+
+**Outputs & hand-off:** Best checkpoint weights, validation charts, and exported artifact ready for **YOLO26**.
 """,
         "errors_md": """
 ### Common messages & fixes
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| `OutOfMemoryError` | Batch size or image size too large for GPU. | Lower batch size or image resolution, and click **Free VRAM** first. |
+| `OutOfMemoryError` | Batch size or image size too large for GPU. | Lower **Batch (0 = auto)** or **Image size**, and click **Free VRAM** first. |
 """,
     },
 }
@@ -445,9 +521,15 @@ def render_as_is_banner() -> None:
         gr.Markdown(AS_IS_FULL_MD)
 
 
+_LEGACY_TITLE_ALIASES = {
+    "NSFW check": "Content & region check",
+}
+
+
 def guide_for_title(title: str) -> dict | None:
     """Look up built-in guide content for a ``ui.tool_header`` tab title."""
-    return TAB_GUIDES.get(str(title or "").strip())
+    key = str(title or "").strip()
+    return TAB_GUIDES.get(_LEGACY_TITLE_ALIASES.get(key, key))
 
 
 def render_tab_guide(title: str, details: str | None = None) -> None:

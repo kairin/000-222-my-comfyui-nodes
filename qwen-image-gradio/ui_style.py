@@ -106,8 +106,21 @@ THEME = gr.themes.Base(
 )
 
 CSS = """
-/* Let every tab fill its host, including narrow embeds. */
-.gradio-container { width: 100% !important; max-width: none !important; box-sizing: border-box; padding-inline: clamp(8px, 1vw, 20px) !important; }
+/* Let every tab fill the full browser screen width, including Gradio 6 inner wrappers and narrow embeds. */
+html, body, gradio-app { width: 100% !important; max-width: 100% !important; margin: 0 !important; box-sizing: border-box !important; }
+.gradio-container,
+.gradio-container .main,
+.gradio-container .main > .wrap,
+.gradio-container .app,
+.gradio-container .contain,
+main.fillable {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    box-sizing: border-box !important;
+}
+.gradio-container { padding-inline: clamp(8px, 1vw, 20px) !important; }
 
 /* brand bar */
 .sl-brand { display: flex; align-items: center; gap: 14px; padding: 14px 2px 12px;
@@ -165,7 +178,7 @@ footer { opacity: .7; }
 .sl-consent-pending { border-left: 3px solid #b7791f; background: rgba(183, 121, 31, 0.08); }
 .sl-guide-fig { margin: 10px 0 14px; padding: 8px; border: 1px solid var(--border-color-primary);
                 border-radius: 6px; background: var(--background-fill-secondary); }
-.sl-guide-fig img { display: block; width: 100%; max-width: 1200px; height: auto; border-radius: 4px; }
+.sl-guide-fig img { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 4px; }
 .sl-guide-fig figcaption { margin-top: 6px; font-size: 12.5px; color: var(--body-text-color-subdued); }
 .sl-guide-missing { margin: 8px 0; padding: 8px 10px; border: 1px dashed var(--border-color-primary);
                     border-radius: 6px; font-size: 12.5px; color: var(--body-text-color-subdued); }
