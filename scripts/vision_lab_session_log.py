@@ -46,10 +46,29 @@ class SessionLogError(RuntimeError):
 def detect_short_secrets(secrets: Iterable[str]) -> bool:
     """Return True if any non-empty secret is shorter than four characters."""
 
-    return any(
-        isinstance(secret, str) and 0 < len(secret) < MIN_LITERAL_SECRET_LEN
-        for secret in secrets
-    )
+    for secret in secrets:
+        if isinstance(secret, str) and 0 < len(secret) < MIN_LITERAL_SECRET_LEN:
+            return True
+    return False
+
+
+def _redact_literal(text: str, needle: str) -> str:
+    """Replace all occurrences of needle with [REDACTED] using find/slice."""
+
+    if not needle:
+        return text
+    parts: list[str] = []
+    cursor = 0
+    needle_len = len(needle)
+    while True:
+        idx = text.find(needle, cursor)
+        if idx == -1:
+            parts.append(text[cursor:])
+            break
+        parts.append(text[cursor:idx])
+        parts.append("[REDACTED]")
+        cursor = idx + needle_len
+    return "".join(parts)
 
 
 def sanitize_text(text: str, secrets: Iterable[str] = ()) -> str:
@@ -64,7 +83,7 @@ def sanitize_text(text: str, secrets: Iterable[str] = ()) -> str:
     for pattern, replacement in _STRUCTURED_REDACTIONS:
         result = pattern.sub(replacement, result)
 
-    literal_secrets = sorted(
+    literal_terms = sorted(
         {
             secret
             for secret in secrets
@@ -73,8 +92,8 @@ def sanitize_text(text: str, secrets: Iterable[str] = ()) -> str:
         key=len,
         reverse=True,
     )
-    for secret in literal_secrets:
-        result = result.replace(secret, "[REDACTED]")
+    for needle in literal_terms:
+        result = _redact_literal(result, needle)
     return result
 
 
@@ -157,7 +176,7 @@ class SessionLogger:
         if mode not in VALID_MODES:
             raise SessionLogError(f"Invalid mode {mode!r}; expected 'cpu' or 'gpu'.")
 
-        self._secrets: tuple[str, ...] = tuple(
+        self._redaction_terms: tuple[str, ...] = tuple(
             secret for secret in secrets if isinstance(secret, str) and secret
         )
         self._now_fn = now_fn
@@ -170,30 +189,36 @@ class SessionLogger:
             self.local_log_path.write_bytes(b"")
 
         initial_bytes = self.local_log_path.read_bytes()
+        self._hasher = hashlib.sha256(initial_bytes)
+        self._log_bytes = len(initial_bytes)
         self._drive_logs_dir: Path | None = None
         self._last_synced_bytes = 0
 
         self._metadata: dict[str, Any] = {
             "run_id": self.run_id,
-            "launcher_fingerprint": sanitize_text(launcher_fingerprint, self._secrets),
-            "release": sanitize_text(release, self._secrets),
-            "commit": sanitize_text(commit, self._secrets),
+            "launcher_fingerprint": sanitize_text(
+                launcher_fingerprint, self._redaction_terms
+            ),
+            "release": sanitize_text(release, self._redaction_terms),
+            "commit": sanitize_text(commit, self._redaction_terms),
             "mode": mode,
             "expected_steps": [
-                sanitize_text(step, self._secrets) for step in expected_steps
+                sanitize_text(step, self._redaction_terms) for step in expected_steps
             ],
             "current_step": None,
             "steps": [],
             "heartbeat_utc": _format_utc(self._now_fn),
             "sync_status": "local_only",
-            "unsynced_bytes": len(initial_bytes),
+            "unsynced_bytes": self._log_bytes,
             "last_sync_utc": None,
             "first_failure": None,
             "shutdown_status": None,
             "log_file": self.log_file,
-            "log_sha256": _sha256_bytes(initial_bytes),
-            "log_bytes": len(initial_bytes),
-            "short_secret_warning": detect_short_secrets(self._secrets),
+            "log_sha256": self._hasher.hexdigest(),
+            "log_bytes": self._log_bytes,
+            "short_secret_warning": (
+                True if detect_short_secrets(self._redaction_terms) else False  # noqa: SIM210
+            ),
         }
 
     @property
@@ -204,20 +229,37 @@ class SessionLogger:
 
     def _refresh_local_digest(self) -> bytes:
         data = self.local_log_path.read_bytes()
-        self._metadata["log_bytes"] = len(data)
-        self._metadata["log_sha256"] = _sha256_bytes(data)
+        self._hasher = hashlib.sha256(data)
+        self._log_bytes = len(data)
+        self._metadata["log_bytes"] = self._log_bytes
+        self._metadata["log_sha256"] = self._hasher.hexdigest()
         return data
 
     def _append_line(self, kind: str, message: str, *, timestamp: str) -> None:
-        safe_kind = sanitize_text(kind, self._secrets)
-        safe_message = sanitize_text(message, self._secrets)
+        safe_kind = (
+            sanitize_text(kind, self._redaction_terms)
+            .replace("\r\n", " ")
+            .replace("\r", " ")
+            .replace("\n", " ")
+        )
+        safe_message = (
+            sanitize_text(message, self._redaction_terms)
+            .replace("\r\n", " ")
+            .replace("\r", " ")
+            .replace("\n", " ")
+        )
         line = f"{timestamp} [{safe_kind}] {safe_message}\n".encode()
         with open(self.local_log_path, "ab") as handle:
             handle.write(line)
             handle.flush()
-        data = self._refresh_local_digest()
+        self._hasher.update(line)
+        self._log_bytes += len(line)
+        self._metadata["log_bytes"] = self._log_bytes
+        self._metadata["log_sha256"] = self._hasher.hexdigest()
         self._metadata["heartbeat_utc"] = timestamp
-        self._metadata["unsynced_bytes"] = max(0, len(data) - self._last_synced_bytes)
+        self._metadata["unsynced_bytes"] = max(
+            0, self._log_bytes - self._last_synced_bytes
+        )
         if self._drive_logs_dir is not None and self._metadata["unsynced_bytes"] > 0:
             self._metadata["sync_status"] = "pending"
 
@@ -225,7 +267,7 @@ class SessionLogger:
         """Record the start of a named step."""
 
         ts = _format_utc(self._now_fn)
-        safe_name = sanitize_text(name, self._secrets)
+        safe_name = sanitize_text(name, self._redaction_terms)
         self._metadata["current_step"] = safe_name
         self._metadata["steps"].append(
             {
@@ -254,9 +296,9 @@ class SessionLogger:
                 f"{sorted(VALID_STEP_STATUSES)}."
             )
         ts = _format_utc(self._now_fn)
-        safe_name = sanitize_text(name, self._secrets)
-        safe_reason = _sanitize_optional(reason, self._secrets)
-        safe_error = _sanitize_optional(error, self._secrets)
+        safe_name = sanitize_text(name, self._redaction_terms)
+        safe_reason = _sanitize_optional(reason, self._redaction_terms)
+        safe_error = _sanitize_optional(error, self._redaction_terms)
 
         matched: dict[str, Any] | None = None
         for entry in reversed(self._metadata["steps"]):
@@ -299,8 +341,8 @@ class SessionLogger:
         """Append a sanitized event line and capture first error if applicable."""
 
         ts = _format_utc(self._now_fn)
-        safe_kind = sanitize_text(kind, self._secrets)
-        safe_message = sanitize_text(message, self._secrets)
+        safe_kind = sanitize_text(kind, self._redaction_terms)
+        safe_message = sanitize_text(message, self._redaction_terms)
         if safe_kind.lower() == "error" and self._metadata["first_failure"] is None:
             self._metadata["first_failure"] = {
                 "step": self._metadata["current_step"],

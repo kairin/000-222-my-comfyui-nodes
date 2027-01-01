@@ -19,7 +19,7 @@ _lock = Lock()
 _logs = OrderedDict()
 _active: dict[str, list[tuple[str, float]]] = {}
 _SECRET_RE = re.compile(
-    r"hf_[A-Za-z0-9]{12,}|ghp_\S+|github_pat_\S+|https?://[A-Za-z0-9.-]+\.gradio\.live\S*"
+    r"hf_[A-Za-z0-9]{12,}|ghp_\S+|github_pat_\S+|https?://[^\s/@]+:[^\s/@]+@[^\s]+|https?://[A-Za-z0-9.-]+\.gradio\.live\S*"
 )
 
 
@@ -41,8 +41,11 @@ def _sanitize_error_text(text: str, limit: int = 160) -> str:
 def friendly_label(fn, fallback: str) -> str:
     module = getattr(fn, "__module__", "") or ""
     name = getattr(fn, "__name__", "") or ""
-    if module.endswith("ideogram") and name == "batch":
-        return "Ideogram 4.6"
+    if module.endswith("ideogram"):
+        if name in ("batch", "batch_with_selection"):
+            return "Ideogram 4.6"
+        if name == "compare_batch":
+            return "Ideogram 4.6 compare"
     if fallback in ("<lambda>", "lambda"):
         return "action"
     return fallback
@@ -61,8 +64,7 @@ def active_summary(session_key=None) -> str:
     return "Running: " + ", ".join(parts)
 
 
-def log(message):
-    key = _session()
+def _log_for(key, message):
     if not key:
         return
     with _lock:
@@ -71,6 +73,10 @@ def log(message):
         if len(_logs) > 128:
             _logs.popitem(last=False)
         lines.append(f"{time.strftime('%H:%M:%S')}  {message}")
+
+
+def log(message):
+    _log_for(_session(), message)
 
 
 def _read():
@@ -88,11 +94,17 @@ def _free_vram():
     try:
         from tabs import gpu as lab_gpu
 
-        freed = lab_gpu.release_all_heavy()
+        try_release = getattr(lab_gpu, "try_release_all_heavy", None)
+        if try_release is not None:
+            acquired, freed = try_release()
+        else:
+            acquired, freed = True, lab_gpu.release_all_heavy()
     except Exception as exc:  # noqa: BLE001
         log(f"✗ Free VRAM · {type(exc).__name__}")
         return _read()
-    if freed:
+    if not acquired:
+        log("⏳ Free VRAM skipped · generation in progress")
+    elif freed:
         log(f"✓ Freed VRAM ({', '.join(freed)})")
     else:
         log("✓ VRAM cache cleared (no heavy models loaded)")
@@ -111,20 +123,32 @@ def watch(fn, label):
         if key:
             with _lock:
                 _active.setdefault(key, []).append(entry)
-        log(f"▶ {resolved_label}")
+        _log_for(key or _session(), f"▶ {resolved_label}")
         try:
             yield
         except gr.Error as exc:
-            log(f"✗ {resolved_label} · Error · {_sanitize_error_text(str(exc))}")
+            _log_for(
+                key or _session(),
+                f"✗ {resolved_label} · Error · {_sanitize_error_text(str(exc))}",
+            )
             raise
         except Exception as exc:
-            log(f"✗ {resolved_label} · {type(exc).__name__} · see tool error")
+            _log_for(
+                key or _session(),
+                f"✗ {resolved_label} · {type(exc).__name__} · see tool error",
+            )
             raise
         except BaseException:
-            log(f"⏹ {resolved_label} · cancelled · {time.monotonic() - start:.1f}s")
+            _log_for(
+                key or _session(),
+                f"⏹ {resolved_label} · cancelled · {time.monotonic() - start:.1f}s",
+            )
             raise
         else:
-            log(f"✓ {resolved_label} · {time.monotonic() - start:.1f}s")
+            _log_for(
+                key or _session(),
+                f"✓ {resolved_label} · {time.monotonic() - start:.1f}s",
+            )
         finally:
             if key:
                 with _lock:

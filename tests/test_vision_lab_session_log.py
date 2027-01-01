@@ -527,3 +527,151 @@ def test_validation_rejects_bad_mode_and_status(tmp_path: Path):
         logger.step_end("step0", status="unknown")
     with pytest.raises(session_log.SessionLogError, match="Invalid shutdown status"):
         logger.shutdown(status="maybe")
+
+
+def test_local_read_rejects_oversized_file_and_non_file(tmp_path: Path):
+    logs_dir = tmp_path / "logs"
+    logs_dir.mkdir()
+    big_file = logs_dir / "big.log"
+    big_file.write_bytes(b"a" * 32)
+    subdir = logs_dir / "subdir"
+    subdir.mkdir()
+
+    with pytest.raises(reader.ReaderError, match="maximum allowed size"):
+        reader._local_read(logs_dir, "big.log", max_bytes=16)
+
+    with pytest.raises(reader.ReaderError, match="missing or unreadable"):
+        reader._local_read(logs_dir, "subdir", max_bytes=1024)
+
+
+def test_active_session_returns_in_progress_and_exit_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+):
+    local_dir = tmp_path / "local"
+    drive_dir = tmp_path / "drive"
+    clock = _Clock(BASE_TIME)
+
+    logger = _make_logger(
+        local_dir,
+        run_id="run-active",
+        expected_steps=("step0", "step1", "step2"),
+        now_fn=clock,
+    )
+    logger.step_start("step0")
+    logger.step_end("step0", status="ok")
+    logger.step_start("step1")
+    logger.attach_drive(drive_dir)
+    assert logger.sync() is True
+
+    now_str = (BASE_TIME + timedelta(seconds=30)).isoformat().replace("+00:00", "Z")
+    code = reader.main(
+        [
+            "--logs-dir",
+            str(drive_dir),
+            "--run-id",
+            "run-active",
+            "--expected-release",
+            "release-v-167",
+            "--now-utc",
+            now_str,
+            "--json",
+        ]
+    )
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["verdict"] == "in_progress"
+    assert payload["gaps"] == []
+    assert payload["stale_heartbeat"] is False
+
+    # Unexpected unended step other than current_step still forces incomplete.
+    record = logger.metadata
+    record["steps"].append(
+        {
+            "name": "other_step",
+            "status": "running",
+            "started_utc": now_str,
+            "ended_utc": None,
+            "reason": None,
+            "error": None,
+        }
+    )
+    other_summary = reader.analyze_session(
+        record,
+        expected_release="release-v-167",
+        now_utc=now_str,
+    )
+    assert other_summary["verdict"] == "incomplete"
+    assert "unended:other_step" in other_summary["gaps"]
+
+    # Finished session (shutdown_status="ok") with unended/missing steps is incomplete.
+    logger.shutdown(status="ok")
+    done_code = reader.main(
+        [
+            "--logs-dir",
+            str(drive_dir),
+            "--run-id",
+            "run-active",
+            "--expected-release",
+            "release-v-167",
+            "--now-utc",
+            now_str,
+            "--json",
+        ]
+    )
+    assert done_code == 2
+    done_payload = json.loads(capsys.readouterr().out)
+    assert done_payload["verdict"] == "incomplete"
+    assert "unended:step1" in done_payload["gaps"]
+    assert "missing:step2" in done_payload["gaps"]
+
+
+def test_record_event_collapses_newlines_and_keeps_digest_in_sync(tmp_path: Path):
+    local_dir = tmp_path / "local"
+    logger = _make_logger(local_dir, run_id="run-lines")
+    logger.record_event("info\nkind", "line1\nline2\rline3\r\nline4")
+
+    raw_bytes = logger.local_log_path.read_bytes()
+    lines = raw_bytes.decode().splitlines()
+    assert len(lines) == 1
+    assert "[info kind]" in lines[0]
+    assert "line1 line2 line3 line4" in lines[0]
+
+    meta = logger.metadata
+    assert meta["log_bytes"] == len(raw_bytes)
+    assert meta["log_sha256"] == hashlib.sha256(raw_bytes).hexdigest()
+
+
+def test_format_report_renders_short_secret_warning_flag():
+    base = {
+        "run_id": "run-fmt",
+        "verdict": "pass",
+        "release": "release-v-167",
+        "release_match": True,
+        "mode": "gpu",
+        "launcher_fingerprint": "abc123",
+        "last_sync_utc": "2027-01-01T12:00:00Z",
+        "sync_status": "synced",
+        "unsynced_bytes": 0,
+        "stale_heartbeat": False,
+        "gaps": [],
+        "first_failure": None,
+        "log_integrity": True,
+    }
+    report_true = reader._format_report({**base, "short_secret_warning": True})
+    report_false = reader._format_report({**base, "short_secret_warning": False})
+    assert "Short secret warning: True" in report_true
+    assert "Short secret warning: False" in report_false
+
+
+def test_rclone_cat_uses_equals_drive_root_folder_id(monkeypatch: pytest.MonkeyPatch):
+    captured: list[list[str]] = []
+
+    def fake_run(argv, **kwargs):
+        captured.append(list(argv))
+        return subprocess.CompletedProcess(argv, 0, b"{}", b"")
+
+    monkeypatch.setattr(reader.subprocess, "run", fake_run)
+    data = reader._rclone_cat("private_alias", "folder-xyz", "session-index.json", 64)
+    assert data == b"{}"
+    assert "--drive-root-folder-id=folder-xyz" in captured[0]
+    assert "--drive-root-folder-id" not in captured[0]

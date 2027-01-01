@@ -312,3 +312,90 @@ def test_panel_places_buttons_in_row_and_includes_active_summary(monkeypatch):
     job.__name__ = "batch"
     job.__module__ = "tabs.ideogram"
     console.watch(job, "batch")()
+
+
+def test_friendly_label_ideogram_variants(monkeypatch):
+    console, _, _ = _load_live_console(monkeypatch)
+
+    def batch_with_selection():
+        return None
+
+    batch_with_selection.__module__ = "tabs.ideogram"
+    assert (
+        console.friendly_label(batch_with_selection, "batch with selection")
+        == "Ideogram 4.6"
+    )
+
+    def compare_batch():
+        return None
+
+    compare_batch.__module__ = "tabs.ideogram"
+    assert console.friendly_label(compare_batch, "compare batch") == (
+        "Ideogram 4.6 compare"
+    )
+
+
+def test_free_vram_skips_when_generation_in_progress(monkeypatch):
+    console, _, _ = _load_live_console(monkeypatch)
+
+    tabs_pkg = types.ModuleType("tabs")
+    gpu_stub = types.ModuleType("tabs.gpu")
+    calls = []
+
+    def try_release_busy():
+        calls.append("try_busy")
+        return False, []
+
+    def should_not_call_release():
+        calls.append("release")
+        return ["Qwen-Image"]
+
+    gpu_stub.try_release_all_heavy = try_release_busy
+    gpu_stub.release_all_heavy = should_not_call_release
+    tabs_pkg.gpu = gpu_stub
+    monkeypatch.setitem(sys.modules, "tabs", tabs_pkg)
+    monkeypatch.setitem(sys.modules, "tabs.gpu", gpu_stub)
+
+    output = console._free_vram()
+    assert calls == ["try_busy"]
+    assert "⏳ Free VRAM skipped · generation in progress" in output
+    assert "Freed VRAM" not in output
+
+
+def test_sanitize_error_text_redacts_authenticated_url(monkeypatch):
+    console, _, _ = _load_live_console(monkeypatch)
+
+    auth_url = "https://" + "user" + ":" + "pass" + "@example.com/secret"
+    sanitized = console._sanitize_error_text(f"Fetch failed at {auth_url} (status 401)")
+    assert auth_url not in sanitized
+    assert "user" not in sanitized
+    assert "pass" not in sanitized
+    assert "Fetch failed at [redacted] (status 401)" == sanitized
+
+
+def test_generator_close_after_request_context_cleared_logs_cancelled(monkeypatch):
+    console, _, _ = _load_live_console(monkeypatch)
+    current_req = [types.SimpleNamespace(session_hash="sess-1")]
+    monkeypatch.setattr(
+        sys.modules["gradio.context"].LocalContext,
+        "request",
+        types.SimpleNamespace(get=lambda default=None: current_req[0]),
+    )
+
+    def generate():
+        yield "part-1"
+        yield "part-2"
+
+    stream = console.watch(generate, "Ideogram")()
+    assert next(stream) == "part-1"
+
+    # Simulate Gradio clearing the request context before closing the generator.
+    current_req[0] = None
+    stream.close()
+
+    assert console._active == {}
+    current_req[0] = types.SimpleNamespace(session_hash="sess-1")
+    output = console._read()
+    assert "▶ Ideogram" in output
+    assert "⏹ Ideogram · cancelled · " in output
+    assert console.active_summary() == ""

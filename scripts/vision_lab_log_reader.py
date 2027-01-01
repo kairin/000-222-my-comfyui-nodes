@@ -82,8 +82,7 @@ def _rclone_cat(alias: str, folder_id: str, filename: str, max_bytes: int) -> by
         "rclone",
         "cat",
         f"{alias}:{filename}",
-        "--drive-root-folder-id",
-        folder_id,
+        f"--drive-root-folder-id={folder_id}",
         "--count",
         str(max_bytes + 1),
         "--max-transfer",
@@ -118,8 +117,11 @@ def _local_read(logs_dir: Path, filename: str, max_bytes: int) -> bytes:
     target = (root / filename).resolve()
     if target.parent != root:
         raise ReaderError("Invalid log file path.")
+    if not target.is_file():
+        raise ReaderError("Local log file is missing or unreadable.")
     try:
-        data = target.read_bytes()
+        with target.open("rb") as fh:
+            data = fh.read(max_bytes + 1)
     except OSError as exc:
         raise ReaderError("Local log file is missing or unreadable.") from exc
     if len(data) > max_bytes:
@@ -226,19 +228,6 @@ def analyze_session(
         else []
     )
 
-    seen_names: set[str] = set()
-    gaps: list[str] = []
-    for step in steps:
-        step_name = step.get("name")
-        if isinstance(step_name, str):
-            safe_name = sanitize_text(step_name)
-            seen_names.add(step_name)
-            if step.get("ended_utc") is None:
-                gaps.append(f"unended:{safe_name}")
-    for expected in expected_steps:
-        if expected not in seen_names:
-            gaps.append(f"missing:{sanitize_text(expected)}")
-
     shutdown_status = record.get("shutdown_status")
     now_dt = (
         datetime.now(UTC)
@@ -265,13 +254,32 @@ def analyze_session(
     else:
         stale_heartbeat = False
 
+    is_active = shutdown_status is None and not stale_heartbeat
+    current_step = _sanitize_opt_str(record.get("current_step"))
+
+    seen_names: set[str] = set()
+    gaps: list[str] = []
+    for step in steps:
+        step_name = step.get("name")
+        if isinstance(step_name, str):
+            safe_name = sanitize_text(step_name)
+            seen_names.add(step_name)
+            if step.get("ended_utc") is None:
+                if is_active and current_step is not None and safe_name == current_step:
+                    continue
+                gaps.append(f"unended:{safe_name}")
+    if not is_active:
+        for expected in expected_steps:
+            if expected not in seen_names:
+                gaps.append(f"missing:{sanitize_text(expected)}")
+
     exp_bytes = record.get("log_bytes")
     exp_sha = record.get("log_sha256")
     log_integrity: bool | None
     if log_bytes is not None:
         actual_sha = hashlib.sha256(log_bytes).hexdigest()
         checks: list[bool] = []
-        if isinstance(exp_bytes, int):
+        if isinstance(exp_bytes, int) and not isinstance(exp_bytes, bool):
             checks.append(len(log_bytes) == exp_bytes)
         if isinstance(exp_sha, str):
             checks.append(actual_sha == exp_sha)
@@ -287,7 +295,11 @@ def analyze_session(
 
     first_failure = _sanitize_failure(record.get("first_failure"))
     raw_unsynced = record.get("unsynced_bytes", 0)
-    unsynced_bytes = raw_unsynced if isinstance(raw_unsynced, int) else 0
+    unsynced_bytes = (
+        raw_unsynced
+        if isinstance(raw_unsynced, int) and not isinstance(raw_unsynced, bool)
+        else 0
+    )
     sync_status = _sanitize_opt_str(record.get("sync_status")) or "unknown"
 
     if first_failure is not None or shutdown_status == "failed":
@@ -307,6 +319,10 @@ def analyze_session(
     else:
         verdict = "in_progress"
 
+    short_secret_warning = (
+        True if record.get("short_secret_warning") else False  # noqa: SIM210
+    )
+
     return {
         "run_id": run_id,
         "verdict": verdict,
@@ -321,7 +337,7 @@ def analyze_session(
         "gaps": gaps,
         "first_failure": first_failure,
         "log_integrity": log_integrity,
-        "short_secret_warning": bool(record.get("short_secret_warning", False)),
+        "short_secret_warning": short_secret_warning,
     }
 
 
@@ -348,6 +364,7 @@ def _format_report(summary: Mapping[str, Any]) -> str:
         if integrity is True
         else ("mismatch" if integrity is False else "unchecked")
     )
+    short_warning_label = "True" if summary.get("short_secret_warning") else "False"
 
     lines = [
         f"Run: {summary['run_id'] or 'unknown'} | Verdict: {summary['verdict']}",
@@ -363,7 +380,7 @@ def _format_report(summary: Mapping[str, Any]) -> str:
         (
             f"Heartbeat stale: {summary['stale_heartbeat']} | "
             f"Log integrity: {integrity_label} | "
-            f"Short secret warning: {summary['short_secret_warning']}"
+            f"Short secret warning: {short_warning_label}"
         ),
         f"Gaps: {gaps_label}",
         f"First failure: {failure_label}",

@@ -91,9 +91,7 @@ def unload() -> None:
     print(f"[{HEAVY_NAME}] unloaded", flush=True)
 
 
-def _load():
-    """The pipeline and the magic prompt (None if it cannot load), on the GPU or with CPU offload."""
-    global _offload
+def _check_vram_guard() -> None:
     if os.environ.get("IDEOGRAM_ALLOW_LOW_VRAM") != "1":
         ok, total_gib = gpu.check_min_vram_gib(17.0)
         if not ok:
@@ -101,6 +99,27 @@ def _load():
                 f"Ideogram 4.6 needs at least ~17 GiB VRAM for its text encoder (this GPU has {total_gib:.1f} GiB). "
                 "Use an L4 (24 GiB) or A100, or set IDEOGRAM_ALLOW_LOW_VRAM=1 to override."
             )
+
+
+def _cleanup_after_oom() -> None:
+    try:
+        gpu.unclaim_heavy(HEAVY_NAME)
+    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+        print(f"[{HEAVY_NAME}] unclaim_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+    try:
+        unload()
+    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+        print(f"[{HEAVY_NAME}] unload after OOM failed: {cleanup_exc!r}", flush=True)
+    try:
+        gpu.release_all_heavy()
+    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+        print(f"[{HEAVY_NAME}] release_all_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+
+
+def _load():
+    """The pipeline and the magic prompt (None if it cannot load), on the GPU or with CPU offload."""
+    global _offload
+    _check_vram_guard()
     from diffusers import Ideogram46Pipeline
 
     _offload = offload_wanted()
@@ -133,9 +152,14 @@ def _load():
     if _offload:
         pipe.enable_model_cpu_offload()
     else:
-        pipe.to("cuda")
-        if upsampler is not None:
-            upsampler.to("cuda")
+        try:
+            pipe.to("cuda")
+            if upsampler is not None:
+                upsampler.to("cuda")
+        except Exception:
+            pipe = None
+            upsampler = None
+            raise
     return pipe, upsampler
 
 
@@ -144,19 +168,18 @@ def get_pipe():
     global _pipe, _upsampler
     with _load_lock:
         if _pipe is None:
+            _check_vram_guard()
             gpu.claim_heavy(HEAVY_NAME, unload)
             try:
                 _pipe, _upsampler = _load()
             except Exception as exc:
                 if gpu.is_oom_error(exc):
+                    _cleanup_after_oom()
+                else:
                     try:
-                        unload()
-                    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
-                        print(f"[{HEAVY_NAME}] unload after OOM failed: {cleanup_exc!r}", flush=True)
-                    try:
-                        gpu.release_all_heavy()
-                    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
-                        print(f"[{HEAVY_NAME}] release_all_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+                        gpu.unclaim_heavy(HEAVY_NAME)
+                    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original error
+                        print(f"[{HEAVY_NAME}] unclaim_heavy after load failure failed: {cleanup_exc!r}", flush=True)
                 raise
         return _pipe, _upsampler
 
@@ -243,12 +266,12 @@ def _run(prompt: str, refs: list, width: int, height: int, steps: int, seed: int
     """The chosen text encoder, the magic-prompt caption (if asked), then the image. Returns (image, caption, timings).
     Holds the big-model lock: Qwen-Image and Ideogram take turns."""
     with gpu.HEAVY_LOCK:
+        timings, caption = {}, ""
+        t = time.perf_counter()
+        pipe, upsampler = get_pipe()
+        if time.perf_counter() - t > 1:
+            timings["load"] = time.perf_counter() - t
         try:
-            timings, caption = {}, ""
-            t = time.perf_counter()
-            pipe, upsampler = get_pipe()
-            if time.perf_counter() - t > 1:
-                timings["load"] = time.perf_counter() - t
             files, fp = prepare_encoder(encoder)
             switch = _use_encoder(pipe, files, fp)
             if switch:
@@ -291,14 +314,7 @@ def _run(prompt: str, refs: list, width: int, height: int, steps: int, seed: int
             return image, caption, timings
         except Exception as exc:
             if gpu.is_oom_error(exc):
-                try:
-                    unload()
-                except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
-                    print(f"[{HEAVY_NAME}] unload after OOM failed: {cleanup_exc!r}", flush=True)
-                try:
-                    gpu.release_all_heavy()
-                except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
-                    print(f"[{HEAVY_NAME}] release_all_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+                _cleanup_after_oom()
             raise
 
 
