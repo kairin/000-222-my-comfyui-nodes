@@ -397,6 +397,10 @@ def build_tray(send_targets: list[tuple[str, str]]) -> dict:
         open=False,
         elem_id="lab-photo-tray",
     ):
+        ui.note(
+            "Upload once → click a thumbnail → choose **Open in Prep & Mask** (crop/mask first), "
+            "**Set Qwen Scene**, **Set Qwen Ref #2**, or **Set Ideogram Base**."
+        )
         upload_in = gr.File(
             label="Upload photos",
             file_count="multiple",
