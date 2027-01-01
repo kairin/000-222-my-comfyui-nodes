@@ -41,3 +41,10 @@ Use the LoRA downloader to populate weights before launch. A URL list alone does
 3. Generate a test image and verify the image and settings in qwen-models/outputs.
 4. Stop the app and check the latest run-*.log for the shutdown message. The logger copies captured text and tracebacks after cells and attempts a sync every 15 seconds. It checks the mounted copy by reading it back. An interrupted runtime can lose unsynced lines. A failure before Drive mounts leaves only /content/qwen_run.log.
 5. Keep logs private and inspect them for sensitive content before sharing. Display-only output and secrets are intentionally excluded from normal logging.
+
+## Staff guide and disclaimer
+
+- Illustrated guide: [`home-staff-photo-guide.md`](home-staff-photo-guide.md)
+- Offline printable bundle (Markdown, printable HTML, disclaimer, and images): [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip)
+
+**AS IS notice:** Vision Lab, its notebooks, workflows, outputs, and documentation are provided **"AS IS"** and **"AS AVAILABLE"**, without warranty of any kind, express or implied. Nothing in the tool or its documentation creates any legally binding obligation, duty, endorsement, or warranty to any user or organisation. Users remain solely responsible for consent, legal/privacy compliance (including PDPA), checking official agency rules (including ICA Singapore passport requirements), and reviewing every output before use or submission.
