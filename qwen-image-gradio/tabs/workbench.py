@@ -781,6 +781,142 @@ def _on_stitch_refined(refined_item, feather_px, color_match, blend_mode, state)
     return prep_path, st.get("mask"), compat, st
 
 
+def _load_reconstruction():
+    from tabs import reconstruction
+
+    return reconstruction
+
+
+def _on_upscale_crop(scale_val, backend_val, creativity_val, state):
+    recon = _load_reconstruction()
+    st = dict(state or _state_dict())
+    base = load_upright(_active_base_path(st))
+    upscaled, meta = recon.upscale_crop(
+        base,
+        scale=int(scale_val or 4),
+        backend=str(backend_val or "lanczos_cpu"),
+        creativity=int(creativity_val if creativity_val is not None else 1),
+    )
+    note = (
+        f"Upscaled {meta['scale']}× via {meta['backend']} "
+        f"({meta['orig_size'][0]}×{meta['orig_size'][1]} → "
+        f"{meta['out_size'][0]}×{meta['out_size'][1]}) · non-passport only"
+    )
+    return _commit_prepared(upscaled, st, keep_mask=False, note=note)
+
+
+def _on_export_kandinsky_json(scale_val, creativity_val, state):
+    import json
+
+    recon = _load_reconstruction()
+    st = dict(state or _state_dict())
+    active = _active_base_path(st)
+    filename = os.path.basename(active) if active else "resident_crop.png"
+    prompt = recon.build_kandinsky_upscale_prompt(
+        filename,
+        scale=int(scale_val or 4),
+        creativity=int(creativity_val if creativity_val is not None else 1),
+    )
+    return json.dumps(prompt, indent=2)
+
+
+def _on_donor_patch(
+    donor_item,
+    scale_val,
+    off_x,
+    off_y,
+    rot_deg,
+    flip_h,
+    color_match,
+    feather_px,
+    state,
+):
+    recon = _load_reconstruction()
+    st = dict(state or _state_dict())
+    base = load_upright(_active_base_path(st))
+    if not donor_item:
+        raise gr.Error("Upload a donor photo patch first.")
+    donor = load_upright(donor_item)
+    mask_path = _active_mask_path(st)
+    if not mask_path:
+        raise gr.Error("Create or paint a replacement mask first.")
+    mask_img = _load_mask_from_path(mask_path)
+    patched, meta = recon.apply_donor_patch(
+        base,
+        donor,
+        mask_img,
+        scale=float(scale_val if scale_val is not None else 1.0),
+        offset_x_pct=float(off_x or 0.0),
+        offset_y_pct=float(off_y or 0.0),
+        rotate_deg=float(rot_deg or 0.0),
+        flip_horizontal=bool(flip_h),
+        feather_px=int(feather_px if feather_px is not None else 12),
+        color_match=bool(color_match),
+    )
+    note = (
+        f"Donor patch applied ({meta['mask_coverage_pct']:.1f}% mask) · "
+        "non-passport only"
+    )
+    return _commit_prepared(patched, st, keep_mask=True, note=note)
+
+
+def _on_symmetry_mirror(
+    source_side, midline_pct, tilt_deg, feather_px, color_match, state
+):
+    recon = _load_reconstruction()
+    st = dict(state or _state_dict())
+    base = load_upright(_active_base_path(st))
+    mask_path = _active_mask_path(st)
+    if not mask_path:
+        raise gr.Error("Create or paint a mask over the damaged/obstructed side first.")
+    mask_img = _load_mask_from_path(mask_path)
+    mirrored, meta = recon.apply_symmetry_mirror(
+        base,
+        mask_img,
+        source_side=str(source_side or "left"),
+        midline_x_pct=float(midline_pct if midline_pct is not None else 50.0),
+        tilt_deg=float(tilt_deg or 0.0),
+        feather_px=int(feather_px if feather_px is not None else 12),
+        color_match=bool(color_match),
+    )
+    note = (
+        f"Symmetry mirror {meta['source_side']} → opposite "
+        f"({meta['mask_coverage_pct']:.1f}% mask) · non-passport only"
+    )
+    return _commit_prepared(mirrored, st, keep_mask=True, note=note)
+
+
+def _on_mesh_guide(source_side, blend_val, state):
+    from tabs import gnm_adapter
+
+    st = dict(state or _state_dict())
+    base = load_upright(_active_base_path(st))
+    mask_path = _active_mask_path(st)
+    mask_img = _load_mask_from_path(mask_path) if mask_path else None
+    face_box = None
+    try:
+        boxes = _detect_faces_cv2(base)
+        if boxes:
+            face_box = max(boxes, key=lambda b: b[2] * b[3])
+    except gr.Error:
+        face_box = None
+    normal_img, depth_img, meta = gnm_adapter.build_reconstruction_scaffold(
+        base,
+        mask=mask_img,
+        face_box_xywh=face_box,
+        source_side=str(source_side or "left"),
+        blend=float(blend_val if blend_val is not None else 1.0),
+    )
+    normal_path = photo_tray.save_staged_png(normal_img, prefix="wb_mesh_norm")
+    depth_path = photo_tray.save_staged_png(depth_img, prefix="wb_mesh_depth")
+    status = (
+        f"3D mesh guide ready ({meta['mode']}, {meta['vertex_count']} verts, "
+        f"{meta['face_count']} faces, source={meta['source_side']}, "
+        f"gnm_installed={meta['gnm_installed']}) · non-passport structural guide only"
+    )
+    return normal_path, depth_path, status
+
+
 DETAILS = """
 Prepare an image once before sending it to **Qwen** or **Ideogram**:
 
@@ -789,6 +925,7 @@ Prepare an image once before sending it to **Qwen** or **Ideogram**:
 - **SAM 3 Auto-Mask**: runs on GPU when `tabs.sam3_model` weights are installed.
 - **Model Preview**: inspect the exact magenta overlay (Qwen selective swap), red inner outline (Qwen object removal), or raw binary mask before running a generator.
 - **Body Parts & Crop-Stitch**: isolate hands/body regions (optionally refined with SAM 3), generate optional **GNM 729-pt** face-region masks (lips/mouth, eyes, nose, teeth), crop masked patches for focused refinement, and stitch refined candidates back at full resolution with feather or Poisson blending and color matching.
+- **Reconstruct & Patch (non-passport only)**: 2×/4× upscale tiny background crops (CPU Lanczos or Kandinsky ImageSR 2.0 via ComfyUI + JSON export), patch obstructions from a donor photo strictly inside the mask, mirror the healthy side for unilateral trauma, or build a symmetrized 3D graph-mesh normal/depth structural guide (`google/GNM` or canonical fallback).
 """
 
 
@@ -825,6 +962,10 @@ def build(send_to=None) -> dict:
                         auto_face_btn = gr.Button(
                             "Auto-crop face (min 256 px)", variant="secondary"
                         )
+                    ui.note(
+                        "Grabs the largest face — for family selfies with a foreground visitor, "
+                        "crop the resident manually with Left/Top/Right/Bottom % first, then 4× upscale in Reconstruct & Patch."
+                    )
                     ui.label("Aspect ratio (×32 aligned, min 256 px)")
                     with gr.Row(equal_height=True):
                         ratio_dd = gr.Dropdown(
@@ -1016,6 +1157,143 @@ def build(send_to=None) -> dict:
                         "Stitch refined back", variant="secondary"
                     )
 
+                with gr.Tab("Reconstruct & Patch"):
+                    ui.note(
+                        "Non-passport portraits only (will / estate / care records). "
+                        "Never use upscaled, patched, mirrored, or mesh-reconstructed faces "
+                        "for official Singapore ICA passport photos."
+                    )
+
+                    ui.label("A · Enlarge tiny crop (2× / 4× Upscale — Kandinsky / CPU)")
+                    with gr.Row():
+                        rc_scale = gr.Radio(
+                            choices=[("2×", 2), ("4×", 4)],
+                            value=4,
+                            label="Scale factor",
+                            scale=1,
+                        )
+                        rc_backend = gr.Radio(
+                            choices=[
+                                ("CPU Lanczos (immediate)", "lanczos_cpu"),
+                                ("Kandinsky ImageSR 2.0 (ComfyUI)", "kandinsky_comfy"),
+                            ],
+                            value="lanczos_cpu",
+                            label="Upscale backend",
+                            scale=2,
+                        )
+                    rc_creativity = gr.Slider(
+                        0,
+                        8,
+                        value=1,
+                        step=1,
+                        label="Kandinsky creativity (0 = faithful)",
+                    )
+                    rc_upscale_btn = gr.Button(
+                        "Upscale prepared crop", variant="secondary"
+                    )
+                    with gr.Accordion("Export Kandinsky 4× ComfyUI JSON", open=False):
+                        rc_export_btn = gr.Button(
+                            "Generate Kandinsky JSON", size="sm", variant="secondary"
+                        )
+                        rc_json_out = gr.Textbox(
+                            label="Kandinsky ImageSR 2.0 ComfyUI API prompt (JSON)",
+                            lines=10,
+                            interactive=False,
+                        )
+
+                    ui.label("B · Patch obstruction with donor photo")
+                    rc_donor_in = gr.Image(
+                        label="Donor patch image",
+                        type="filepath",
+                        height=160,
+                        image_mode="RGB",
+                    )
+                    with gr.Row():
+                        rc_donor_scale = gr.Slider(
+                            0.3, 2.5, value=1.0, step=0.05, label="Donor scale"
+                        )
+                        rc_donor_rot = gr.Slider(
+                            -45, 45, value=0, step=1, label="Rotate deg"
+                        )
+                    with gr.Row():
+                        rc_donor_off_x = gr.Slider(
+                            -50, 50, value=0, step=1, label="Offset X %"
+                        )
+                        rc_donor_off_y = gr.Slider(
+                            -50, 50, value=0, step=1, label="Offset Y %"
+                        )
+                    with gr.Row():
+                        rc_donor_flip = gr.Checkbox(
+                            value=False, label="Flip horizontally"
+                        )
+                        rc_donor_cm = gr.Checkbox(
+                            value=True, label="Color-match border"
+                        )
+                        rc_donor_feather = gr.Slider(
+                            0, 48, value=12, step=1, label="Feather px"
+                        )
+                    rc_donor_btn = gr.Button(
+                        "Apply donor patch inside mask", variant="secondary"
+                    )
+
+                    ui.label("C · Mirror healthy side (unilateral trauma / deformation)")
+                    with gr.Row():
+                        rc_sym_side = gr.Radio(
+                            choices=[
+                                ("Left → Right", "left"),
+                                ("Right → Left", "right"),
+                            ],
+                            value="left",
+                            label="Healthy side",
+                        )
+                        rc_sym_mid = gr.Slider(
+                            20, 80, value=50, step=1, label="Midline X %"
+                        )
+                    with gr.Row():
+                        rc_sym_tilt = gr.Slider(
+                            -25, 25, value=0, step=1, label="Head tilt deg"
+                        )
+                        rc_sym_feather = gr.Slider(
+                            0, 48, value=12, step=1, label="Feather px"
+                        )
+                        rc_sym_cm = gr.Checkbox(value=True, label="Color-match border")
+                    rc_sym_btn = gr.Button(
+                        "Mirror healthy side inside mask", variant="secondary"
+                    )
+
+                    ui.label("D · 3D Graph-Mesh Structural Guide (google/GNM / Canonical Fallback)")
+                    with gr.Row():
+                        rc_mesh_side = gr.Radio(
+                            choices=[
+                                ("Left → Right", "left"),
+                                ("Right → Left", "right"),
+                            ],
+                            value="left",
+                            label="Intact mesh side",
+                        )
+                        rc_mesh_blend = gr.Slider(
+                            0.0, 1.0, value=1.0, step=0.05, label="Symmetry blend"
+                        )
+                    rc_mesh_btn = gr.Button(
+                        "Generate 3D mesh guide (Normal + Depth)", variant="secondary"
+                    )
+                    with gr.Row():
+                        rc_mesh_normal = gr.Image(
+                            label="Normal map guide",
+                            type="filepath",
+                            height=200,
+                            interactive=False,
+                        )
+                        rc_mesh_depth = gr.Image(
+                            label="Depth map guide",
+                            type="filepath",
+                            height=200,
+                            interactive=False,
+                        )
+                    rc_mesh_status = ui.note(
+                        "Uses live google/GNM mesh vertices when available, otherwise a canonical 3D face mesh fallback."
+                    )
+
         with gr.Column(scale=5):
             prepared_out = gr.Image(
                 label="Prepared image",
@@ -1151,6 +1429,53 @@ def build(send_to=None) -> dict:
         _on_stitch_refined,
         inputs=[refined_in, cs_feather, cs_color_match, cs_blend_mode, wb_state],
         outputs=std_out,
+        api_visibility="private",
+    )
+    rc_upscale_btn.click(
+        _on_upscale_crop,
+        inputs=[rc_scale, rc_backend, rc_creativity, wb_state],
+        outputs=std_out,
+        api_visibility="private",
+    )
+    rc_export_btn.click(
+        _on_export_kandinsky_json,
+        inputs=[rc_scale, rc_creativity, wb_state],
+        outputs=rc_json_out,
+        api_visibility="private",
+    )
+    rc_donor_btn.click(
+        _on_donor_patch,
+        inputs=[
+            rc_donor_in,
+            rc_donor_scale,
+            rc_donor_off_x,
+            rc_donor_off_y,
+            rc_donor_rot,
+            rc_donor_flip,
+            rc_donor_cm,
+            rc_donor_feather,
+            wb_state,
+        ],
+        outputs=std_out,
+        api_visibility="private",
+    )
+    rc_sym_btn.click(
+        _on_symmetry_mirror,
+        inputs=[
+            rc_sym_side,
+            rc_sym_mid,
+            rc_sym_tilt,
+            rc_sym_feather,
+            rc_sym_cm,
+            wb_state,
+        ],
+        outputs=std_out,
+        api_visibility="private",
+    )
+    rc_mesh_btn.click(
+        _on_mesh_guide,
+        inputs=[rc_mesh_side, rc_mesh_blend, wb_state],
+        outputs=[rc_mesh_normal, rc_mesh_depth, rc_mesh_status],
         api_visibility="private",
     )
 

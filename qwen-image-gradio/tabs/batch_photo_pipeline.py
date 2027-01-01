@@ -553,12 +553,37 @@ def make_sg_passport_photo(
     if not background_replaced:
         notes.append("Original background kept (no subject_mask supplied).")
 
+    low_resolution_face = False
+    obstruction_suspected = False
+    recommended_action = ""
+    try:
+        from tabs import reconstruction as _recon
+
+        quality = _recon.assess_face_obstruction_and_resolution(
+            image, (round(fx), round(fy), round(fw), round(fh))
+        )
+        low_resolution_face = bool(quality.get("low_resolution"))
+        obstruction_suspected = bool(quality.get("obstruction_suspected"))
+        if low_resolution_face or obstruction_suspected:
+            ica_ready = False
+            notes.extend(quality.get("reasons") or [])
+            recommended_action = (
+                "Non-passport only: open in Prep & Mask → manually crop subject → "
+                "4× upscale (Kandinsky / CPU) → use Reconstruct & Patch "
+                "(donor patch, symmetry mirror, or 3D mesh guide)."
+            )
+    except ImportError:
+        pass
+
     check = {
         "size": [out_w, out_h],
         "generative_face_edit": False,
         "face_height_ratio": round(actual_ratio, 3),
         "centered_ok": centered_ok,
         "background_replaced": background_replaced,
+        "low_resolution_face": low_resolution_face,
+        "obstruction_suspected": obstruction_suspected,
+        "non_passport_recommended_action": recommended_action,
         "ica_ready": ica_ready,
         "notes": notes,
     }
@@ -1364,6 +1389,19 @@ class BatchPhotoOrchestrator:
                     passport_img.save(passport_path)
                     item.outputs["passport_sg"] = str(passport_path)
                     item.passport_check = check
+                    if check.get("obstruction_suspected") or check.get(
+                        "low_resolution_face"
+                    ):
+                        item.status = "review_required"
+                        for reason in check.get("notes") or []:
+                            if (
+                                (
+                                    "obstruction" in reason.lower()
+                                    or "too small" in reason.lower()
+                                )
+                                and reason not in item.reasons
+                            ):
+                                item.reasons.append(reason)
                 processed_2 += 1
         finally:
             released_2 = _call_release(backends, "release_segment")

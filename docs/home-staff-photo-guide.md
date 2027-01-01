@@ -1,6 +1,6 @@
-# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-169`)
+# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-170`)
 
-**Built directly into the app (`release-v-169`) + offline printable bundle:** Every Vision Lab page now includes a persistent **"AS IS — Not Legally Binding"** banner at the top and a collapsible **"How to use this page · Guide & troubleshooting"** drawer containing these steps, compact visual strips, and common error fixes. For offline reading or printing, download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
+**Built directly into the app (`release-v-170`) + offline printable bundle:** Every Vision Lab page includes a persistent **"AS IS — Not Legally Binding"** banner at the top and a collapsible **"How to use this page · Guide & troubleshooting"** drawer containing these steps, compact visual strips, and common error fixes. For obstructed, tiny, or accident-deformed photo workflows and open-source alternatives (including Kandinsky ImageSR 2.0 4× upscale & 3D graph mesh), see [`reconstruction-alternatives.md`](reconstruction-alternatives.md). For offline reading or printing, download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
 
 > [!CAUTION]
 > **Notice: Provided "AS IS" — Not Legally Binding**
@@ -18,10 +18,10 @@
 > [!IMPORTANT]
 > **Operational checks before editing any resident photo**
 > 1. **Consent first:** Confirm resident/representative approval before running any batch or manual edit.
-> 2. **Singapore Passport rule (Output 1):** Use **only** the non-generative `400×514` passport crop (`generative_face_edit: False`). **Never** use AI-edited faces, clothing swaps, or generated side/back views for official ICA passport submissions. AI attire/tattoo/jewelry/view edits are intended only for non-passport will, estate, or internal care records where permitted.
-> 3. **Version selector:** In Colab Step 0, choose **`release-v-169`** (default, includes built-in per-page visual guides and the persistent AS-IS banner). Frozen **`release-v-168`**, **`release-v-167`**, and **`release-v-166`** remain selectable if you ever need to fall back.
+> 2. **Singapore Passport rule (Output 1):** Use **only** the non-generative `400×514` passport crop (`generative_face_edit: False`). **Never** use AI-edited faces, upscaled/patched/mirrored/mesh-reconstructed faces, clothing swaps, or generated side/back views for official ICA passport submissions. AI edits are intended only for non-passport will, estate, or internal care records where permitted.
+> 3. **Version selector:** In Colab Step 0, choose **`release-v-170`** (default, adds `Reconstruct & Patch` with Kandinsky 4× upscale, donor patch, symmetry mirror, and 3D mesh guide + obstruction/low-res passport gate). Frozen **`release-v-169`**, **`release-v-168`**, **`release-v-167`**, and **`release-v-166`** remain selectable if you ever need to fall back.
 
-*Note: All visual examples in this guide use a **fictional synthetic portrait** generated for training, paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode. The same visual strips and instructions are built into `release-v-169`.*
+*Note: All visual examples in this guide use a **fictional synthetic portrait** generated for training, paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode. The same visual strips and updated `Reconstruct & Patch` instructions are built into `release-v-170`.*
 
 ---
 
