@@ -1,6 +1,6 @@
 # Vision Lab #167 | Design, verification and handoff
 
-**R1 is published. R2 live validation is pending.** The R3 local rclone resolver has offline coverage. Its private configuration still needs a live dry run. Read the [baseline validation](vision-lab-166-validation.md) alongside this handoff.
+**R1 is published (`d9342d9`). R2 passed a pre-Drive Colab CPU check (`cfb7be48d245`) with GPU Steps 0–9 still pending. R3 offline resolver merged in [PR #176](https://github.com/kairin/000-222-my-comfyui-nodes/pull/176) (`ec858fc`) with live dry-run still pending.** Track overall status in the [requirements ledger](requirements-ledger.md) and read the [baseline validation](vision-lab-166-validation.md) alongside this handoff.
 
 ## Start a new conversation
 
@@ -58,8 +58,8 @@ Test retrieval from a separate Drive client using the index and session ID. Matc
 | Round | Depends on | Deliverable and exit evidence |
 |---|---|---|
 | [x] R1 | None | Published the one-space correction in [PR #175](https://github.com/kairin/000-222-my-comfyui-nodes/pull/175). Both fingerprints, syntax, release pin and pre-Drive failure checks passed. |
-| [ ] R2 | R1 | Test the full launcher against its corresponding published candidate source without weakening checks. Record the source ref explicitly. A branch copy comparing against unchanged main should fail. On an authorized GPU run capture steps 0–9, actual release and hardware, Drive log readback, app checksums, model preparation, login and tabs. Stop before generation. Record first failure and resolve before broader changes. |
-| [ ] R3 | R2 | Define private configuration and path resolver. Dry-run existing folders, moved IDs, duplicates and denied access. Demonstrate no data moves or public personal paths. |
+| [ ] R2 | R1 | Test the full launcher against its corresponding published candidate source without weakening checks. Record the source ref explicitly. A branch copy comparing against unchanged main should fail. On an authorized GPU run capture steps 0–9, actual release and hardware, Drive log readback, app checksums, model preparation, login and tabs. Stop before generation. Record first failure and resolve before broader changes. (2027-01-01 Colab CPU pre-Drive check verified `cfb7be48d245` against `main`, `/content/qwen_run.log`, and `release-v-166` discovery; found 30s `get_ipynb` vs `colab exec` timeout gap. GPU Steps 0–9 and Drive log readback remain pending.) |
+| [ ] R3 | R2 | Define private configuration and path resolver. Dry-run existing folders, moved IDs, duplicates and denied access. Demonstrate no data moves or public personal paths. ([PR #176](https://github.com/kairin/000-222-my-comfyui-nodes/pull/176) (`ec858fc`) merged `scripts/vision_lab_drive_resolver.py` and 23 passing offline tests, including the fixed `fake_rclone` mock. Live dry-run with private `CONFIG_PARENT_ID` remains pending.) |
 | [ ] R4 | R3 | Add session index, sanitized logging and retrieval. Demonstrate pre-mount failure, Drive outage, retry, recovery, incomplete session detection and retrieval in another client. |
 | [ ] R5 | R3, R4 | Build read-only inventory and ledger reconciliation. Test every verification row above with fixtures, including over 100 files, separate visibility records and a same-size substitution. Report planned repairs without downloads. |
 | [ ] R6 | R5 | Integrate LoRA downloader and staged dependency repair. Test interrupted writes, low quota, denied models, pinned revisions and a second run with zero redundant downloads. Demonstrate #166 can still read its records. |
@@ -100,8 +100,9 @@ The command looks for one matching filename directly under the parent, reads at 
 
 ## Checkpoint to update after each round
 
-- R1 is complete. R2 still requires an authorized live run.
-- The local R3 resolver passed 23 offline tests in `tests/test_vision_lab_drive_resolver.py`.
+- R1 is complete (`d9342d9`). Track overall status in the [requirements ledger](requirements-ledger.md).
+- R2 passed a 2027-01-01 Colab CPU pre-Drive check (`vision-lab-r2-cpu`, Python `3.13.18`): `/content/qwen_run.log` active, Step 0 fingerprint `cfb7be48d245` matched `main`, and `release-v-166` was discovered. It exposed a 30s `blocking_request('get_ipynb')` vs `colab exec` timeout gap. Authorized GPU Steps 0–9 and Drive log readback remain pending.
+- [PR #176](https://github.com/kairin/000-222-my-comfyui-nodes/pull/176) (`ec858fc`) merged the R3 resolver and 23 passing offline tests in `tests/test_vision_lab_drive_resolver.py` (including the fixed `fake_rclone` mock).
 - Local rclone accepted the configured root and rejected a nonexistent ID. The legacy folder probes returned exit 3 (path not found). This does not establish that the folders were deleted.
 - Run the seven-folder check once the private configuration location is known. Record only sanitized results.
 - Rollback — preserve the original launcher snapshot and #166 tag. Keep private data compatible. Never move a published tag.
