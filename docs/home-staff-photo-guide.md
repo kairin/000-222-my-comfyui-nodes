@@ -1,6 +1,6 @@
-# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-171`)
+# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-172`)
 
-**Built directly into the app (`release-v-171`) + offline printable bundle:** Every Vision Lab page includes a persistent **"AS IS — Not Legally Binding"** banner at the top and a collapsible **"How to use this page · Guide & troubleshooting"** drawer containing these steps, compact visual strips, and common error fixes. For obstructed, tiny, or deformed-subject workflows, live `google/GNM` CPU verification, and open-source alternatives (including Kandinsky ImageSR 2.0 4× upscale & 3D graph mesh), see [`reconstruction-alternatives.md`](reconstruction-alternatives.md). For offline reading or printing, download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
+**Built directly into the app (`release-v-172`) + offline printable bundle:** Every Vision Lab page includes a persistent **"AS IS — Not Legally Binding"** banner at the top (plus live Colab Step 2 consent status) and a collapsible **"How to use this page · Guide & troubleshooting"** drawer containing these steps, compact visual strips, and common error fixes. For obstructed, tiny, or deformed-subject workflows, live `google/GNM` CPU verification, and open-source alternatives (including Kandinsky ImageSR 2.0 4× upscale & 3D graph mesh), see [`reconstruction-alternatives.md`](reconstruction-alternatives.md). For offline reading or printing, download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
 
 > [!CAUTION]
 > **Notice: Provided "AS IS" — Not Legally Binding**
@@ -17,11 +17,11 @@
 
 > [!IMPORTANT]
 > **Operational checks before editing any resident photo**
-> 1. **Consent first:** Confirm resident/representative approval before running any batch or manual edit.
+> 1. **Consent first (Colab Step 2 or in-app):** After mounting Google Drive in **Colab Step 2**, you can set `CONSENT_OBTAINED = True` (plus optional `CONSENT_OPERATOR` and `CONSENT_NOTE`) to record a dated/UUID consent file under `MyDrive/ComfyUI/outputs/_consent/`. This pre-checks consent inside Gradio **Batch photo prep** and attaches `.md` + `.json` sidecar files to **every generated image** inside its own `YYYY-MM-DD_HHMMSS_Day_<tool>_<uuid8>/` folder.
 > 2. **Singapore Passport rule (Output 1):** Use **only** the non-generative `400×514` passport crop (`generative_face_edit: False`). **Never** use AI-edited faces, upscaled/patched/mirrored/mesh-reconstructed faces, clothing swaps, or generated side/back views for official ICA passport submissions. AI edits are intended only for non-passport will, estate, or internal care records where permitted.
-> 3. **Version selector:** In Colab Step 0, choose **`release-v-171`** (default, updates in-app help and guide strips to the **deformed crash-test dummy** training example, records live `google/GNM` v4 CPU test results, and highlights reusable companion models). Frozen **`release-v-170`**, **`release-v-169`**, **`release-v-168`**, **`release-v-167`**, and **`release-v-166`** remain selectable if you ever need to fall back.
+> 3. **Version selector:** In Colab Step 0, choose **`release-v-172`** (default, adds Colab Step 2 consent submission, per-image dated/UUID output folders, and `.md` + `.json` sidecars for every generated image). Frozen **`release-v-171`**, **`release-v-170`**, **`release-v-169`**, **`release-v-168`**, **`release-v-167`**, and **`release-v-166`** remain selectable if you ever need to fall back.
 
-*Note: Visual examples in this guide use a **fictional synthetic portrait** and a **deformed crash-test dummy** test image (no real or hospitalised people) paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode. All four visual strips and updated `Reconstruct & Patch` instructions are built into `release-v-171`.*
+*Note: Visual examples in this guide use a **fictional synthetic portrait** and a **deformed crash-test dummy** test image (no real or hospitalised people) paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode. All four visual strips and updated `Reconstruct & Patch` / consent sidecar instructions are built into `release-v-172`.*
 
 ---
 
@@ -114,12 +114,12 @@ When a submitted photo shows a small background subject, an obstruction (strap, 
 ![Deformed crash-test dummy reconstruction workflow](images/home-staff-guide/guide_visual_reconstruct_dummy.png)
 
 ### Steps
-1. **Crop the target subject:** In **`Prep & Mask → Crop & Face Frame`**, isolate the small background dummy (away from the foreground subject) and run **`Reconstruct & Patch → Upscale crop`** (`Kandinsky ImageSR 2.0` 4× ComfyUI graph export on GPU, or CPU Lanczos fallback for preview).
+1. **Crop the target subject:** In **`Prep & Mask → Crop & Face Frame`**, isolate the small background dummy (away from the foreground subject) and run **`Reconstruct & Patch → Upscale prepared crop`** (`Kandinsky ImageSR 2.0` 4× ComfyUI graph export on GPU, or CPU Lanczos fallback for preview).
 2. **Mask only the damaged or obstructed area:** In **`Paint Mask`**, brush white over the dented cheek and blue calibration strap, leaving the intact side and background black (`0` pixel drift outside the mask).
 3. **Mirror or paste a donor patch:** Open **`Reconstruct & Patch`**:
-   - For **Symmetry mirror** (when one side is intact), adjust **`Midline X %`** (e.g., `64.0%` on our tilted dummy example) and **`Tilt deg`** (e.g., `-6.0°`) so the dashed orange midline runs cleanly down the center ridge before mirroring — avoid leaving the slider at `50%` on off-center or tilted subjects.
+   - For **Symmetry mirror** (when one side is intact), adjust **`Midline X %`** (e.g., `64.0%` on our tilted dummy example) and **`Head tilt deg`** (e.g., `-6.0°`) so the dashed orange midline runs cleanly down the center ridge before mirroring — avoid leaving the slider at `50%` on off-center or tilted subjects.
    - For **Donor patch**, upload a clean reference photo (or select a clean crop) and blend inside the mask. Both modes verify `outside_mask_max_diff = 0`.
-4. **Build the 3D structural guide (optional):** Click **`Build 3D reconstruction guide`** to produce a canonical or Apache-2.0 `google/GNM` mesh/depth/normal guide (see [`reconstruction-alternatives.md`](reconstruction-alternatives.md) for live CPU test results on `gnm_head.npz`, `gnm_body.npz`, `gnm_openxr_head.npz`, `glr_edge_xxs`, and `openxr_mapper`, plus companion repo tools such as `DepthAnything V3`, `SinglePosePerson`, and `SparkReferenceSheet`).
+4. **Build the 3D structural guide (optional):** Click **`Generate 3D mesh guide (Normal + Depth)`** to produce a canonical or Apache-2.0 `google/GNM` mesh/depth/normal guide (see [`reconstruction-alternatives.md`](reconstruction-alternatives.md) for live CPU test results on `gnm_head.npz`, `gnm_body.npz`, `gnm_openxr_head.npz`, `glr_edge_xxs`, and `openxr_mapper`, plus companion repo tools such as `DepthAnything V3`, `SinglePosePerson`, and `SparkReferenceSheet`).
 
 ---
 
@@ -132,7 +132,7 @@ Use **`Generate → Batch photo prep`** when processing a group of resident phot
 ![Batch photo prep outputs and safety gates generated from the fictional elderly portrait](images/home-staff-guide/guide_visual_passport_attire.png)
 
 ### Steps
-1. **Tick `Patient consent confirmed for photo cropping and administrative editing`.** (The app refuses to run without it.)
+1. **Confirm consent (Colab Step 2 or checkbox):** If you set `CONSENT_OBTAINED = True` after mounting Google Drive in **Colab Step 2**, **`Patient consent confirmed for photo cropping and administrative editing`** is pre-checked automatically; otherwise tick it here. (The app refuses to run without it.) Every output image is saved inside its own `YYYY-MM-DD_HHMMSS_Day_<stage>_<uuid8>/` folder alongside `.md` and `.json` sidecar files recording the consent confirmation.
 2. Upload one or more resident photos into **`Upload patient photos (batch)`**.
 3. Configure triage rules:
    - **`Minimum target age`** (default `55`, hard safety floor `18`): ignores younger family members or staff in group photos.

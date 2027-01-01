@@ -2,7 +2,7 @@
 
 Run:  uv run python app.py            (http://127.0.0.1:7860)
 Env:  QWEN_MODEL_DIR, QWEN_LORA_GLOBS, QWEN_OFFLOAD, QWEN_SHARE, GRADIO_SERVER_PORT, GRADIO_SERVER_NAME,
-      QWEN_OUTPUT_DIR  (where each image and its .json record are saved; default: outputs/ next to this file)
+      QWEN_OUTPUT_DIR  (where each image gets a dated/UUID folder with .png, .md, and .json sidecars; default: outputs/)
       QWEN_APP_PASSWORD, QWEN_APP_USER  (a login for the app; QWEN_SHARE=1 needs the password; user default qwen)
       QWEN_EXTRA_VAES  (JSON {label: diffusers VAE folder}; each one is offered next to the original VAE)
       QWEN_MODEL_VARIANTS  (JSON {label: pipeline folder}; each one, a [label] variant of the notebook's model list, is
@@ -28,6 +28,7 @@ import ui_style as ui
 from PIL import Image
 from tabs import common as tab_common
 from tabs import (
+    consent_output,
     drive_loras,
     inference_timing,
     layout,
@@ -500,7 +501,8 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
                 _cleanup_after_oom()
             raise
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    path = (target or OUT_DIR) / f"{stamp}-{time.time_ns()}-s{seed}.png"
+    item_dir, output_uuid, created_at = consent_output.make_image_output_dir(target or OUT_DIR, "qwen")
+    path = item_dir / f"{stamp}-{time.time_ns()}-s{seed}.png"
     img.save(path)
     meta = {
         "model": model,
@@ -520,12 +522,21 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
         "runtime": {**runtime, "model_reused": reused, "cpu_offload": OFFLOAD, "dtype": "bfloat16"},
     }
     vae_note = ""
+    extra_files: tuple[str, ...] = ()
     if original_img is not None:
         original_path = path.with_name(f"{path.stem}-original-vae.png")
         original_img.save(original_path)
         meta.update(vae_diff_vs_original=diff, original_vae_image=original_path.name)
         vae_note = "\n" + diff_note(vae, diff) + f"\noriginal VAE image: {original_path}"
-    path.with_suffix(".json").write_text(json.dumps(meta, indent=2))
+        extra_files = (original_path.name,)
+    md_path, _ = consent_output.write_image_sidecars(
+        path,
+        output_uuid=output_uuid,
+        created_at=created_at,
+        tool="Qwen-Image 2.1",
+        metadata=meta,
+        extra_files=extra_files,
+    )
     if photo_history.enabled():
         inputs = list(refs or []) + [item for item in (second, mask) if item is not None]
         files = {"result.png": path}
@@ -542,7 +553,7 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
     model_note = f"{model} | {steps} steps | " if MODEL_VARIANTS else ""
     te_note = f"TE: {encoder_name} | " if encoder_name != STOCK_ENCODER else ""
     status = (f"{model_note}{te_note}seed {seed} | {img.size[0]}x{img.size[1]} {img.mode} | {dt:.1f}s | {lora_note}{vae_note}"
-              f"\nsaved: {path}")
+              f"\nsaved: {path} (sidecar: {md_path.name})")
     status += "\n" + " | ".join(f"{name} {value:.2f}s" for name, value in timings.items() if name != "Generation total")
     if target is not None:
         return (str(path) if path.is_relative_to(Path.cwd()) else save_png(img, "qwen_")), status

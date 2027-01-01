@@ -196,6 +196,11 @@ class WorkflowConfig:
     attire_prompt: str = DEFAULT_ATTIRE_PROMPT
     generator_backend: str = "dry_run"
     auto_generate_clean: bool = False
+    consent_id: str = ""
+    consent_timestamp: str = ""
+    consent_source: str = ""
+    consent_operator: str = ""
+    consent_note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -216,7 +221,25 @@ class WorkflowConfig:
             attire_prompt=str(data.get("attire_prompt", DEFAULT_ATTIRE_PROMPT)),
             generator_backend=str(data.get("generator_backend", "dry_run")),
             auto_generate_clean=bool(data.get("auto_generate_clean", False)),
+            consent_id=str(data.get("consent_id", "") or ""),
+            consent_timestamp=str(data.get("consent_timestamp", "") or ""),
+            consent_source=str(data.get("consent_source", "") or ""),
+            consent_operator=str(data.get("consent_operator", "") or ""),
+            consent_note=str(data.get("consent_note", "") or ""),
         )
+
+
+def _consent_record_for_config(config: WorkflowConfig) -> dict[str, Any]:
+    from tabs import consent_output
+
+    return consent_output.current_consent(
+        override_confirmed=config.consent_confirmed,
+        override_source=config.consent_source or None,
+        override_operator=config.consent_operator or None,
+        override_note=config.consent_note or None,
+        override_id=config.consent_id or None,
+        override_timestamp=config.consent_timestamp or None,
+    )
 
 
 @dataclass
@@ -1378,15 +1401,36 @@ class BatchPhotoOrchestrator:
                     "passport_sg" in config.outputs_requested
                     and item.target_face_box is not None
                 ):
+                    from tabs import consent_output
+
                     passport_img, check = make_sg_passport_photo(
                         img,
                         tuple(item.target_face_box),
                         subject_mask=subj_mask,
                     )
-                    passport_path = _safe_output_path(
-                        out_root, item.item_id, OUTPUT_FILENAMES["passport_sg"]
+                    passport_dir, passport_uuid, passport_ts = (
+                        consent_output.make_image_output_dir(
+                            _safe_output_path(out_root, item.item_id),
+                            "passport_sg",
+                        )
                     )
+                    passport_path = passport_dir / OUTPUT_FILENAMES["passport_sg"]
                     passport_img.save(passport_path)
+                    consent_output.write_image_sidecars(
+                        passport_path,
+                        output_uuid=passport_uuid,
+                        created_at=passport_ts,
+                        tool="Batch photo prep · passport_sg",
+                        consent=_consent_record_for_config(config),
+                        metadata={
+                            "item_id": item.item_id,
+                            "source_name": item.source_name,
+                            "output_key": "passport_sg",
+                            "generative_face_edit": False,
+                            "ica_ready": bool(check.get("ica_ready", False)),
+                            "passport_check": check,
+                        },
+                    )
                     item.outputs["passport_sg"] = str(passport_path)
                     item.passport_check = check
                     if check.get("obstruction_suspected") or check.get(
@@ -1460,6 +1504,9 @@ class BatchPhotoOrchestrator:
 
         t0 = time.perf_counter()
         processed_3 = 0
+        from tabs import consent_output
+
+        consent_info = _consent_record_for_config(config)
         try:
             for item in eligible:
                 try:
@@ -1481,11 +1528,32 @@ class BatchPhotoOrchestrator:
                             mask_image=attire_mask,
                             reference_image=source_img,
                         )
-                        pre_path = _safe_output_path(
-                            out_root, item.item_id, pre_recipe["filename"]
+                        pre_dir, pre_uuid, pre_ts = (
+                            consent_output.make_image_output_dir(
+                                _safe_output_path(out_root, item.item_id),
+                                "attire_prepass",
+                            )
                         )
-                        pre_path.parent.mkdir(parents=True, exist_ok=True)
+                        pre_path = pre_dir / pre_recipe["filename"]
                         pre_img.save(pre_path)
+                        consent_output.write_image_sidecars(
+                            pre_path,
+                            output_uuid=pre_uuid,
+                            created_at=pre_ts,
+                            tool="Batch photo prep · attire_prepass",
+                            consent=consent_info,
+                            metadata={
+                                "item_id": item.item_id,
+                                "source_name": item.source_name,
+                                "output_key": "attire_prepass",
+                                "generator_backend": config.generator_backend,
+                                "generative_face_edit": True,
+                                "prompt": pre_recipe.get("prompt", ""),
+                                "negative_prompt": pre_recipe.get("negative_prompt", ""),
+                                "angle_hint": pre_recipe.get("angle_hint", ""),
+                                "uses_mask": bool(pre_recipe.get("uses_mask", False)),
+                            },
+                        )
                         item.outputs["attire_prepass"] = str(pre_path)
                         base_img = pre_img
 
@@ -1498,11 +1566,32 @@ class BatchPhotoOrchestrator:
                             mask_image=None,
                             reference_image=base_img,
                         )
-                        gen_path = _safe_output_path(
-                            out_root, item.item_id, recipe["filename"]
+                        gen_dir, gen_uuid, gen_ts = (
+                            consent_output.make_image_output_dir(
+                                _safe_output_path(out_root, item.item_id),
+                                key,
+                            )
                         )
-                        gen_path.parent.mkdir(parents=True, exist_ok=True)
+                        gen_path = gen_dir / recipe["filename"]
                         gen_img.save(gen_path)
+                        consent_output.write_image_sidecars(
+                            gen_path,
+                            output_uuid=gen_uuid,
+                            created_at=gen_ts,
+                            tool=f"Batch photo prep · {key}",
+                            consent=consent_info,
+                            metadata={
+                                "item_id": item.item_id,
+                                "source_name": item.source_name,
+                                "output_key": key,
+                                "generator_backend": config.generator_backend,
+                                "generative_face_edit": True,
+                                "prompt": recipe.get("prompt", ""),
+                                "negative_prompt": recipe.get("negative_prompt", ""),
+                                "angle_hint": recipe.get("angle_hint", ""),
+                                "uses_mask": bool(recipe.get("uses_mask", False)),
+                            },
+                        )
                         item.outputs[key] = str(gen_path)
 
                     item.status = "completed"

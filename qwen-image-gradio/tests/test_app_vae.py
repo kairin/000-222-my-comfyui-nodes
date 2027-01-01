@@ -90,7 +90,9 @@ def test_original_runs_as_before(fake_app):
     pipe, extra, out = fake_app
     _img, status = run("original")
     assert pipe.calls == 1 and not extra["same"].decoded and "VAE:" not in status
-    meta = json.loads(next(out.glob("*.json")).read_text())
+    meta_path = next(out.rglob("*.json"))
+    assert meta_path.with_suffix(".md").is_file()
+    meta = json.loads(meta_path.read_text())
     assert meta["vae"] == "original" and "vae_diff_vs_original" not in meta
 
 
@@ -100,8 +102,13 @@ def test_an_identical_vae_gives_identical_pixels_from_one_denoising_run(fake_app
     assert pipe.calls == 1, "one denoising run; both VAEs decode its latents"
     assert torch.equal(extra["same"].decoded[0], pipe.vae.decoded[0]), "the extra VAE got the very same latents"
     assert "identical to the original VAE" in status
-    assert len(list(out.glob("*-original-vae.png"))) == 1 and len(list(out.glob("*.png"))) == 2
-    meta = json.loads(next(out.glob("*.json")).read_text())
+    orig = list(out.rglob("*-original-vae.png"))
+    all_pngs = list(out.rglob("*.png"))
+    assert len(orig) == 1 and len(all_pngs) == 2
+    assert len({p.parent for p in all_pngs}) == 1
+    meta_path = next(out.rglob("*.json"))
+    assert meta_path.with_suffix(".md").is_file()
+    meta = json.loads(meta_path.read_text())
     assert meta["vae"] == "same" and meta["vae_diff_vs_original"]["identical"] is True
 
 
