@@ -403,6 +403,10 @@ export const catalog = {
     "geometry",
     "spark_da3_nested"
   ],
+  "GNMReconstruct": [
+    "geometry",
+    "spark_gnm_reconstruct"
+  ],
   "MagosOpenPoseSequence": [
     "geometry",
     "comfy_magos_photo_sequence"

@@ -105,6 +105,7 @@ def _install_stubs(monkeypatch, tmp_path: Path, session_hash: str | None = "sess
     gr_stub.Gallery = _RecordingComponent
     gr_stub.Dropdown = _RecordingComponent
     gr_stub.Radio = _RecordingComponent
+    gr_stub.Checkbox = _RecordingComponent
     gr_stub.Slider = _RecordingComponent
     gr_stub.Number = _RecordingComponent
     gr_stub.Textbox = _RecordingComponent
@@ -482,6 +483,9 @@ def test_build_contracts_and_design_rules(monkeypatch, tmp_path):
         "tray_refresh",
     ):
         assert key in tray
+    assert tray["send_qwen_scene_btn"].args[0] == "Set Qwen Scene"
+    assert tray["send_qwen_second_btn"].args[0] == "Set Qwen Ref #2"
+    assert tray["send_ideogram_btn"].args[0] == "Set Ideogram Base"
     assert callable(tray["tray_refresh"])
     # Tray has zero primary buttons and all tray events are queue=False + private.
     assert not any(b.kwargs.get("variant") == "primary" for b in env["buttons"])
@@ -507,6 +511,7 @@ def test_build_contracts_and_design_rules(monkeypatch, tmp_path):
         "send_ideogram_base",
         "add_ideogram_ref",
         "save_tray",
+        "auto_match_qwen_size",
     ):
         assert action_key in wb["wb_actions"]
     assert "sam3_concept" in wb["send"]
@@ -514,3 +519,191 @@ def test_build_contracts_and_design_rules(monkeypatch, tmp_path):
     primary = [b for b in env["buttons"] if b.kwargs.get("variant") == "primary"]
     assert len(primary) == 1
     assert env["group_markdowns"] == []
+
+
+def test_crop_for_refine_and_stitch_refined_state_flow(monkeypatch, tmp_path):
+    photo_tray, workbench, _ = _install_stubs(monkeypatch, tmp_path)
+    monkeypatch.setattr(photo_tray, "staging_dir", lambda: tmp_path / "stage")
+    (tmp_path / "stage").mkdir(exist_ok=True)
+
+    # Seed an active image and mask in workbench state.
+    orig_path = tmp_path / "orig.png"
+    mask_path = tmp_path / "mask.png"
+    Image.new("RGB", (200, 160), (40, 80, 120)).save(orig_path)
+    mask = Image.new("L", (200, 160), 0)
+    mask.paste(255, (50, 40, 110, 100))
+    mask.save(mask_path)
+
+    state_no_mask = workbench._state_dict(
+        source=str(orig_path), prepared=str(orig_path), mask=None
+    )
+
+    class _FakeRecord:
+        def __init__(self, data):
+            self._data = dict(data)
+
+        def to_dict(self):
+            return dict(self._data)
+
+        @classmethod
+        def from_dict(cls, data):
+            return cls(data)
+
+    stitch_calls = []
+    fake_cs = types.ModuleType("tabs.crop_stitch")
+    fake_cs.CropRecord = _FakeRecord
+
+    def _fake_crop(image, mask=None, *, margin_ratio=0.25, part_label="", **kw):
+        assert mask is not None
+        rec = _FakeRecord(
+            {
+                "box": (40, 30, 120, 110),
+                "margin_ratio": margin_ratio,
+                "part_label": part_label,
+                "orig_size": image.size,
+            }
+        )
+        return (
+            Image.new("RGB", (256, 256), (90, 90, 90)),
+            Image.new("L", (256, 256), 255),
+            rec,
+        )
+
+    def _fake_stitch(
+        original,
+        refined,
+        record,
+        *,
+        mask=None,
+        feather_px=12,
+        color_match=True,
+        blend_mode="feather",
+    ):
+        stitch_calls.append(
+            {
+                "orig_size": original.size,
+                "refined_color": refined.getpixel((10, 10)),
+                "mask_size": mask.size if mask is not None else None,
+                "feather_px": feather_px,
+                "color_match": color_match,
+                "blend_mode": blend_mode,
+                "record_box": record.to_dict()["box"]
+                if hasattr(record, "to_dict")
+                else record["box"],
+            }
+        )
+        out = original.copy()
+        out.paste(refined.resize((80, 80)), (40, 30))
+        return out
+
+    fake_cs.crop_for_refinement = _fake_crop
+    fake_cs.stitch_refined = _fake_stitch
+    monkeypatch.setitem(sys.modules, "tabs.crop_stitch", fake_cs)
+
+    # Missing mask raises gr.Error.
+    with pytest.raises(_StubError, match="mask"):
+        workbench._on_crop_for_refine(0.25, "left hand", state_no_mask)
+
+    # Valid crop records crop_source and crop_record.
+    state_with_mask = workbench._state_dict(
+        source=str(orig_path), prepared=str(orig_path), mask=str(mask_path)
+    )
+    crop_path, crop_mask_path, status_crop, cropped_state = (
+        workbench._on_crop_for_refine(0.30, "left hand", state_with_mask)
+    )
+    assert Path(crop_path).exists()
+    assert Path(crop_mask_path).exists()
+    assert "256×256" in status_crop
+    assert "(40, 30, 120, 110)" in status_crop
+    assert cropped_state["crop_source"] == str(orig_path)
+    assert cropped_state["crop_record"]["box"] == (40, 30, 120, 110)
+
+    # Missing crop record or missing refined image raises gr.Error.
+    cand1 = tmp_path / "cand1.png"
+    cand2 = tmp_path / "cand2.png"
+    Image.new("RGB", (256, 256), (220, 20, 30)).save(cand1)
+    Image.new("RGB", (256, 256), (20, 220, 30)).save(cand2)
+
+    with pytest.raises(_StubError, match="Crop for refinement"):
+        workbench._on_stitch_refined(str(cand1), 12, True, "feather", state_with_mask)
+    with pytest.raises(_StubError, match="refined patch"):
+        workbench._on_stitch_refined(None, 12, True, "feather", cropped_state)
+
+    # Stitching candidate 1 preserves crop_source, crop_record, and crop-sized mask.
+    out1_path, out1_mask, status1, state_after_1 = workbench._on_stitch_refined(
+        str(cand1), 16, True, "feather", cropped_state
+    )
+    with Image.open(out1_path) as img1:
+        assert img1.size == (200, 160)
+    assert "feather 16 px" in status1
+    assert state_after_1["crop_source"] == str(orig_path)
+    assert state_after_1["crop_record"] == cropped_state["crop_record"]
+    assert out1_mask == crop_mask_path
+
+    # Candidate 2 reuses the preserved crop_record & crop-sized mask cleanly.
+    out2_path, _, status2, state_after_2 = workbench._on_stitch_refined(
+        str(cand2), 8, False, "poisson", state_after_1
+    )
+    with Image.open(out2_path) as img2:
+        assert img2.size == (200, 160)
+    assert "poisson" in status2
+    assert state_after_2["crop_record"] == cropped_state["crop_record"]
+    assert len(stitch_calls) == 2
+    assert stitch_calls[0]["mask_size"] == (256, 256)
+    assert stitch_calls[1]["mask_size"] == (256, 256)
+    assert stitch_calls[0]["refined_color"] == (220, 20, 30)
+    assert stitch_calls[1]["refined_color"] == (20, 220, 30)
+
+
+def test_body_parts_and_gnm_handlers_with_stubs(monkeypatch, tmp_path):
+    photo_tray, workbench, _ = _install_stubs(monkeypatch, tmp_path)
+    monkeypatch.setattr(photo_tray, "staging_dir", lambda: tmp_path / "stage")
+    (tmp_path / "stage").mkdir(exist_ok=True)
+
+    img_path = tmp_path / "portrait.png"
+    Image.new("RGB", (128, 128), (100, 100, 100)).save(img_path)
+    state = workbench._state_dict(source=str(img_path), prepared=str(img_path))
+
+    bp_stub = types.ModuleType("tabs.body_parts")
+    bp_stub.BODY_PART_CHOICES = [
+        ("Left hand", "left_hand"),
+        ("Right hand", "right_hand"),
+    ]
+    bp_stub.isolate_body_part = (
+        lambda img, part, *, refine_with_sam3=False, threshold=0.4: (
+            Image.new("L", img.size, 255),
+            (10, 20, 60, 80),
+            f"Isolated {part} (sam3={refine_with_sam3})",
+        )
+    )
+    monkeypatch.setitem(sys.modules, "tabs.body_parts", bp_stub)
+
+    _, bp_mask, bp_status, bp_state = workbench._on_isolate_body_part(
+        "left_hand", True, state
+    )
+    assert Path(bp_mask).exists()
+    assert "Isolated left_hand (sam3=True)" in bp_status
+    assert bp_state["mask"] == bp_mask
+
+    gnm_stub = types.ModuleType("tabs.gnm_adapter")
+    gnm_stub.GNM_REGIONS = (
+        "face_oval",
+        "eyes",
+        "eyebrows",
+        "nose",
+        "lips_mouth",
+        "teeth_intraoral",
+    )
+    gnm_stub.run_gnm_region_mask = lambda img, region="lips_mouth", *, expand_px=4: (
+        Image.new("L", img.size, 255),
+        (30, 70, 90, 95),
+        f"GNM {region}",
+    )
+    monkeypatch.setitem(sys.modules, "tabs.gnm_adapter", gnm_stub)
+
+    _, gnm_mask, gnm_status, gnm_state = workbench._on_gnm_region_mask(
+        "lips_mouth", state
+    )
+    assert Path(gnm_mask).exists()
+    assert "GNM lips_mouth" in gnm_status
+    assert gnm_state["mask"] == gnm_mask

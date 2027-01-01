@@ -745,16 +745,29 @@ def build():
                     def update_inputs(picks):
                         return lora_inputs.updates(selected_picks(picks or {}, LORAS), LORAS)
 
+                    def _clear_stale_lora_inputs(picks):
+                        mode = lora_inputs.profile(selected_picks(picks or {}, LORAS), LORAS)
+                        needs_second = mode != "" and lora_inputs.ROLES.get(mode, ("", "", ""))[1] != ""
+                        needs_mask = mode in ("selective", "remove")
+                        return (
+                            gr.update() if needs_second else None,
+                            gr.update() if needs_mask else None,
+                            gr.update() if needs_mask else None,
+                        )
+
                     def _has_input(val):
                         return val is not None and (not isinstance(val, (list, tuple)) or len(val) > 0)
 
-                    def update_recipe(picks, ref_items, second_ref, mask_img):
+                    def update_recipe(picks, ref_items, second_ref, mask_img, editor_val):
                         mode = lora_inputs.profile(selected_picks(picks or {}, LORAS), LORAS)
+                        has_mask = _has_input(mask_img) or (
+                            lora_inputs.painted_mask(editor_val) is not None
+                        )
                         return lora_inputs.recipe_summary(
                             mode,
                             ref_count=len(ref_items or []),
                             has_second=_has_input(second_ref),
-                            has_mask=_has_input(mask_img),
+                            has_mask=has_mask,
                         )
 
                     def set_weight(picks, strength, name):
@@ -767,10 +780,18 @@ def build():
                                   concurrency_id="lora-picks", concurrency_limit=1)
                     picks_state.change(update_inputs, picks_state, [refs, active_note, second, masking, padding],
                                        show_progress="hidden", api_visibility="private")
+                    picks_state.change(
+                        _clear_stale_lora_inputs,
+                        picks_state,
+                        [second, mask, editor],
+                        queue=False,
+                        show_progress="hidden",
+                        api_visibility="private",
+                    )
                     gr.on(
-                        [picks_state.change, refs.change, second.change, mask.change],
+                        [picks_state.change, refs.change, second.change, mask.change, editor.change],
                         update_recipe,
-                        [picks_state, refs, second, mask],
+                        [picks_state, refs, second, mask, editor],
                         recipe_note,
                         queue=False,
                         show_progress="hidden",
@@ -837,6 +858,8 @@ def build():
                 "image_out": out,
                 "second_in": second,
                 "mask_in": mask,
+                "width_in": width,
+                "height_in": height,
                 "open_wb_btn": open_wb_btn,
                 "send": qwen_send,
                 "selection": selection_state,
@@ -992,24 +1015,57 @@ def build():
                 and qwen_part.get("image_in") is not None
                 and qwen_part.get("mask_in") is not None
             ):
+                auto_match_cb = wb_actions.get("auto_match_qwen_size")
+                qwen_w = qwen_part.get("width_in")
+                qwen_h = qwen_part.get("height_in")
+                use_auto_size = (
+                    auto_match_cb is not None
+                    and qwen_w is not None
+                    and qwen_h is not None
+                )
                 sm_inputs = [wb_img_out]
                 if wb_mask_out is not None:
                     sm_inputs.append(wb_mask_out)
                 if wb_state is not None:
                     sm_inputs.append(wb_state)
+                if use_auto_size:
+                    sm_inputs.append(auto_match_cb)
+                sm_outputs = [qwen_part["image_in"], qwen_part["mask_in"]]
+                if use_auto_size:
+                    sm_outputs.extend([qwen_w, qwen_h])
+                sm_outputs.extend(lay.tabs_for(QWEN_TAB[0]))
 
                 def _wb_to_qwen_scene_mask(*vals):
-                    img_val = vals[0]
-                    mask_val = vals[1] if wb_mask_out is not None else None
-                    state_val = vals[-1] if wb_state is not None else None
+                    idx = 0
+                    img_val = vals[idx]
+                    idx += 1
+                    mask_val = None
+                    if wb_mask_out is not None:
+                        mask_val = vals[idx]
+                        idx += 1
+                    state_val = None
+                    if wb_state is not None:
+                        state_val = vals[idx]
+                        idx += 1
+                    match_size = bool(vals[idx]) if use_auto_size else False
                     prepared = _wb_prepared(img_val, state_val)
                     mask_path = _wb_mask(mask_val, state_val)
-                    return [prepared], (mask_path if mask_path is not None else gr.update()), *lay.select(QWEN_TAB[0])
+                    size_updates = (
+                        ((0, 0) if match_size else (gr.update(), gr.update()))
+                        if use_auto_size
+                        else ()
+                    )
+                    return (
+                        [prepared],
+                        (mask_path if mask_path is not None else gr.update()),
+                        *size_updates,
+                        *lay.select(QWEN_TAB[0]),
+                    )
 
                 wb_actions["send_qwen_scene_mask"].click(
                     _wb_to_qwen_scene_mask,
                     inputs=sm_inputs,
-                    outputs=[qwen_part["image_in"], qwen_part["mask_in"], *lay.tabs_for(QWEN_TAB[0])],
+                    outputs=sm_outputs,
                     **_route_kw,
                 )
 
@@ -1090,9 +1146,9 @@ def build():
                     state_val = vals[-1] if wb_state is not None else None
                     prepared = _wb_prepared(img_val, state_val)
                     mask_path = _wb_mask(mask_val, state_val)
-                    photo_tray.ingest_files(None, [prepared], kind="crop")
                     if mask_path is not None:
                         photo_tray.ingest_files(None, [mask_path], kind="mask")
+                    photo_tray.ingest_files(None, [prepared], kind="crop")
                     return photo_tray.snapshot(None)
 
                 wb_actions["save_tray"].click(

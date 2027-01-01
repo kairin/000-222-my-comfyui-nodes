@@ -418,13 +418,13 @@ def build_tray(send_targets: list[tuple[str, str]]) -> dict:
                 "Open in Prep & Mask", size="sm", variant="secondary"
             )
             send_qwen_scene_btn = gr.Button(
-                "Add to Qwen (Scene)", size="sm", variant="secondary"
+                "Set Qwen Scene", size="sm", variant="secondary"
             )
             send_qwen_second_btn = gr.Button(
-                "Add to Qwen (Ref #2)", size="sm", variant="secondary"
+                "Set Qwen Ref #2", size="sm", variant="secondary"
             )
             send_ideogram_btn = gr.Button(
-                "Add to Ideogram", size="sm", variant="secondary"
+                "Set Ideogram Base", size="sm", variant="secondary"
             )
             target_dd = gr.Dropdown(
                 choices=choices,

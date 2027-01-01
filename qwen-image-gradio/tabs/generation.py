@@ -94,6 +94,17 @@ def size_controls(maximum, reference=False):
     with gr.Row():
         width = number("Width", 1024, 0 if reference else 256, maximum, 32)
         height = number("Height", 1024, 0 if reference else 256, maximum, 32)
+    if reference:
+        match_ref = gr.Button(
+            "Match Image 1 size (0×0)", size="sm", variant="secondary"
+        )
+        match_ref.click(
+            lambda: (0, 0),
+            outputs=[width, height],
+            queue=False,
+            show_progress="hidden",
+            api_visibility="private",
+        )
     preview = gr.HTML(frame_preview(1024, 1024))
     apply = gr.Button("Custom dimensions · restore preset", visible=False, size="sm")
 

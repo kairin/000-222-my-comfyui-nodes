@@ -427,8 +427,20 @@ def run_sam3_automask(
     return mask, summary
 
 
-def _state_dict(source=None, prepared=None, mask=None) -> dict:
-    return {"source": source, "prepared": prepared, "mask": mask}
+def _state_dict(
+    source=None,
+    prepared=None,
+    mask=None,
+    crop_record=None,
+    crop_source=None,
+) -> dict:
+    return {
+        "source": source,
+        "prepared": prepared,
+        "mask": mask,
+        "crop_record": crop_record,
+        "crop_source": crop_source,
+    }
 
 
 def _active_base_path(state: dict | None) -> str | None:
@@ -610,6 +622,165 @@ def workbench_sam3_mask(
     return _commit_prepared(base, st, mask_img=mask_img, keep_mask=True, note=summary)
 
 
+_FALLBACK_BODY_PART_CHOICES = [
+    ("Left hand", "left_hand"),
+    ("Right hand", "right_hand"),
+    ("Face", "face"),
+]
+_FALLBACK_GNM_REGIONS = (
+    "face_oval",
+    "eyes",
+    "eyebrows",
+    "nose",
+    "lips_mouth",
+    "teeth_intraoral",
+)
+
+
+def _body_part_choices() -> list[tuple[str, str]]:
+    try:
+        from tabs import body_parts
+
+        return list(body_parts.BODY_PART_CHOICES)
+    except ImportError:
+        return list(_FALLBACK_BODY_PART_CHOICES)
+
+
+def _gnm_region_choices() -> tuple[str, ...]:
+    try:
+        from tabs import gnm_adapter
+
+        return tuple(gnm_adapter.GNM_REGIONS)
+    except ImportError:
+        return _FALLBACK_GNM_REGIONS
+
+
+def _on_isolate_body_part(part, use_sam3, state):
+    base = load_upright(_active_base_path(state))
+    try:
+        from tabs import body_parts
+    except ImportError as exc:
+        raise gr.Error(
+            "Body parts module (tabs.body_parts) is not available in this environment."
+        ) from exc
+    mask_img, box, summary = body_parts.isolate_body_part(
+        base, part, refine_with_sam3=bool(use_sam3)
+    )
+    note = summary or f"Body part isolated: {part} {box}"
+    return _commit_prepared(base, state, mask_img=mask_img, keep_mask=True, note=note)
+
+
+def _on_gnm_region_mask(region, state):
+    base = load_upright(_active_base_path(state))
+    try:
+        from tabs import gnm_adapter
+    except ImportError as exc:
+        raise gr.Error(
+            "GNM 729-pt region mask module (tabs.gnm_adapter) is not available in this environment."
+        ) from exc
+    mask_img, box, summary = gnm_adapter.run_gnm_region_mask(base, region=region)
+    note = summary or f"GNM region mask: {region} {box}"
+    return _commit_prepared(base, state, mask_img=mask_img, keep_mask=True, note=note)
+
+
+def _on_crop_for_refine(margin_ratio, part_label, state):
+    base_path = _active_base_path(state)
+    base = load_upright(base_path)
+    mask_path = _active_mask_path(state)
+    if not mask_path:
+        raise gr.Error("Create or paint a mask before cropping for refinement.")
+    mask_img = _load_mask_from_path(mask_path)
+    if mask_img is None:
+        raise gr.Error("Create or paint a mask before cropping for refinement.")
+    try:
+        from tabs import crop_stitch
+    except ImportError as exc:
+        raise gr.Error(
+            "Crop & Stitch module (tabs.crop_stitch) is not available in this environment."
+        ) from exc
+    margin = float(margin_ratio if margin_ratio is not None else 0.25)
+    label = str(part_label or "").strip()
+    crop_img, crop_mask, record = crop_stitch.crop_for_refinement(
+        base,
+        mask=mask_img,
+        margin_ratio=margin,
+        part_label=label,
+    )
+    st = dict(state or _state_dict())
+    st["crop_source"] = base_path
+    rec_dict = record.to_dict() if hasattr(record, "to_dict") else dict(record)
+    st["crop_record"] = rec_dict
+    box_info = rec_dict.get("box") or rec_dict.get("crop_box") or ""
+    if not box_info and all(k in rec_dict for k in ("x0", "y0", "x1", "y1")):
+        box_info = (rec_dict["x0"], rec_dict["y0"], rec_dict["x1"], rec_dict["y1"])
+    model_size = f"{crop_img.width}×{crop_img.height}"
+    note = (
+        f"Cropped for refine ({box_info} → {model_size})"
+        if box_info
+        else f"Cropped for refine ({model_size})"
+    )
+    if label:
+        note = f"{label}: {note}"
+    return _commit_prepared(
+        crop_img,
+        st,
+        mask_img=crop_mask,
+        keep_mask=False,
+        note=note,
+    )
+
+
+def _on_stitch_refined(refined_item, feather_px, color_match, blend_mode, state):
+    st = dict(state or _state_dict())
+    crop_source = st.get("crop_source")
+    crop_record = st.get("crop_record")
+    if not crop_source or not crop_record:
+        raise gr.Error(
+            "Run 'Crop for refinement' first so stitch geometry is recorded."
+        )
+    if not refined_item:
+        raise gr.Error("Load a refined patch image to stitch back.")
+    try:
+        from tabs import crop_stitch
+    except ImportError as exc:
+        raise gr.Error(
+            "Crop & Stitch module (tabs.crop_stitch) is not available in this environment."
+        ) from exc
+    original = load_upright(crop_source)
+    refined = load_upright(refined_item)
+    mask_path = _active_mask_path(st)
+    mask_img = _load_mask_from_path(mask_path) if mask_path else None
+    record_arg = (
+        crop_stitch.CropRecord.from_dict(crop_record)
+        if isinstance(crop_record, dict)
+        and hasattr(crop_stitch, "CropRecord")
+        and hasattr(crop_stitch.CropRecord, "from_dict")
+        else crop_record
+    )
+    feather = int(feather_px if feather_px is not None else 12)
+    mode = blend_mode or "feather"
+    stitched = crop_stitch.stitch_refined(
+        original,
+        refined,
+        record_arg,
+        mask=mask_img,
+        feather_px=feather,
+        color_match=bool(color_match),
+        blend_mode=mode,
+    )
+    prep_path = photo_tray.save_staged_png(stitched, prefix="wb_prep")
+    st["prepared"] = prep_path
+    # Preserve crop_source, crop_record, and crop-sized mask so multiple refined candidates can be tested.
+    st["crop_source"] = crop_source
+    st["crop_record"] = crop_record
+    note = (
+        f"Stitched refined patch ({mode}, feather {feather} px"
+        f"{', color-match' if color_match else ''})"
+    )
+    compat = f"{note} | {compatibility_status(stitched, None)}"
+    return prep_path, st.get("mask"), compat, st
+
+
 DETAILS = """
 Prepare an image once before sending it to **Qwen** or **Ideogram**:
 
@@ -617,6 +788,7 @@ Prepare an image once before sending it to **Qwen** or **Ideogram**:
 - **Paint Mask**: click *Load prepared image into mask canvas* explicitly so edits never wipe your strokes. Only brush opacity defines the mask.
 - **SAM 3 Auto-Mask**: runs on GPU when `tabs.sam3_model` weights are installed.
 - **Model Preview**: inspect the exact magenta overlay (Qwen selective swap), red inner outline (Qwen object removal), or raw binary mask before running a generator.
+- **Body Parts & Crop-Stitch**: isolate hands/body regions (optionally refined with SAM 3), generate optional **GNM 729-pt** face-region masks (lips/mouth, eyes, nose, teeth), crop masked patches for focused refinement, and stitch refined candidates back at full resolution with feather or Poisson blending and color matching.
 """
 
 
@@ -762,6 +934,88 @@ def build(send_to=None) -> dict:
                             interactive=False,
                         )
 
+                with gr.Tab("Body Parts & Crop-Stitch"):
+                    bp_choices = _body_part_choices()
+                    bp_values = [val for _, val in bp_choices]
+                    bp_default = (
+                        "left_hand"
+                        if "left_hand" in bp_values
+                        else (bp_values[0] if bp_values else None)
+                    )
+                    ui.label("Body part isolation")
+                    with gr.Row():
+                        bp_part = gr.Dropdown(
+                            choices=bp_choices,
+                            value=bp_default,
+                            label="Body part",
+                            scale=2,
+                        )
+                        bp_use_sam3 = gr.Checkbox(
+                            value=False,
+                            label="Refine with SAM 3 (GPU)",
+                            scale=2,
+                        )
+                    bp_run_btn = gr.Button("Isolate body part", variant="secondary")
+
+                    gnm_regions = _gnm_region_choices()
+                    gnm_default = (
+                        "lips_mouth"
+                        if "lips_mouth" in gnm_regions
+                        else (gnm_regions[0] if gnm_regions else None)
+                    )
+                    ui.label("GNM 729-pt face region mask")
+                    with gr.Row():
+                        gnm_region = gr.Dropdown(
+                            choices=list(gnm_regions),
+                            value=gnm_default,
+                            label="Face region",
+                            scale=2,
+                        )
+                        gnm_run_btn = gr.Button(
+                            "Generate GNM region mask", variant="secondary", scale=1
+                        )
+
+                    ui.label("Crop masked patch for refinement")
+                    with gr.Row():
+                        cs_margin = gr.Slider(
+                            0.05,
+                            0.60,
+                            value=0.25,
+                            step=0.05,
+                            label="Crop margin ratio",
+                        )
+                        cs_part_label = gr.Textbox(
+                            label="Part label (optional)",
+                            placeholder="left hand, lips, eye",
+                        )
+                    cs_crop_btn = gr.Button("Crop for refinement", variant="secondary")
+
+                    ui.label("Stitch refined patch back")
+                    refined_in = gr.Image(
+                        label="Refined patch",
+                        type="filepath",
+                        height=180,
+                        image_mode="RGB",
+                    )
+                    with gr.Row():
+                        cs_feather = gr.Slider(
+                            0, 48, value=12, step=1, label="Feather px"
+                        )
+                        cs_color_match = gr.Checkbox(
+                            value=True, label="Color-match patch"
+                        )
+                    cs_blend_mode = gr.Radio(
+                        choices=[
+                            ("Feather", "feather"),
+                            ("Poisson (OpenCV)", "poisson"),
+                        ],
+                        value="feather",
+                        label="Blend mode",
+                    )
+                    cs_stitch_btn = gr.Button(
+                        "Stitch refined back", variant="secondary"
+                    )
+
         with gr.Column(scale=5):
             prepared_out = gr.Image(
                 label="Prepared image",
@@ -779,6 +1033,10 @@ def build(send_to=None) -> dict:
             compat = ui.status("Load an image to check Qwen & Ideogram compatibility.")
             wb_state = gr.State(_state_dict())
             ui.label("Send prepared output")
+            auto_match_size = gr.Checkbox(
+                value=True,
+                label="Set Qwen output to 0×0 (match image size)",
+            )
             with gr.Row():
                 send_qwen_scene_mask_btn = gr.Button(
                     "Send to Qwen (Scene + Mask)", size="sm", variant="secondary"
@@ -871,6 +1129,30 @@ def build(send_to=None) -> dict:
         outputs=[prev_original, prev_model],
         api_visibility="private",
     )
+    bp_run_btn.click(
+        _on_isolate_body_part,
+        inputs=[bp_part, bp_use_sam3, wb_state],
+        outputs=std_out,
+        api_visibility="private",
+    )
+    gnm_run_btn.click(
+        _on_gnm_region_mask,
+        inputs=[gnm_region, wb_state],
+        outputs=std_out,
+        api_visibility="private",
+    )
+    cs_crop_btn.click(
+        _on_crop_for_refine,
+        inputs=[cs_margin, cs_part_label, wb_state],
+        outputs=std_out,
+        api_visibility="private",
+    )
+    cs_stitch_btn.click(
+        _on_stitch_refined,
+        inputs=[refined_in, cs_feather, cs_color_match, cs_blend_mode, wb_state],
+        outputs=std_out,
+        api_visibility="private",
+    )
 
     return {
         "image_in": source_in,
@@ -884,5 +1166,6 @@ def build(send_to=None) -> dict:
             "send_ideogram_base": send_ideogram_base_btn,
             "add_ideogram_ref": add_ideogram_ref_btn,
             "save_tray": save_tray_btn,
+            "auto_match_qwen_size": auto_match_size,
         },
     }

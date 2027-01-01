@@ -267,6 +267,15 @@
       "DownloadAndLoadDepthAnythingV3Model": 6
     }
   },
+  "spark_gnm_reconstruct": {
+    "group": "geometry",
+    "sources": [
+      "node_library/geometry/spark_gnm_reconstruct"
+    ],
+    "nodes": {
+      "GNMReconstruct": 0
+    }
+  },
   "comfy_magos_photo_sequence": {
     "group": "geometry",
     "sources": [
