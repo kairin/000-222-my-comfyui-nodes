@@ -231,9 +231,9 @@
   <figure class="wide-fig"><img src="images/home-staff-guide/guide_visual_crop_stitch.png" alt="Crash-test dummy Crop &amp; Stitch strip" /><figcaption>Generated via real <code>tabs/crop_stitch.py</code>: zoomed <code>640&times;448</code> &times;32 patch &rarr; navy attire refinement &rarr; <code>head pixel diff = 0</code>.</figcaption></figure>
   <div class="steps-row">
     <div><strong>1.</strong> Paint mask or click <strong>Isolate body part</strong> (optional SAM 3 / GNM refinement).</div>
-    <div><strong>2.</strong> Click <strong>Crop masked part for editing</strong> (keep tab open to retain coordinates).</div>
+    <div><strong>2.</strong> Click <strong>Crop for refinement</strong> (keep tab open to retain coordinates).</div>
     <div><strong>3.</strong> Keep <strong>Set Qwen output to 0&times;0</strong> checked &rarr; <strong>Send to Qwen (Scene + Mask)</strong>.</div>
-    <div><strong>4.</strong> Upload result into <strong>Refined patch</strong> &rarr; choose <strong>Feather</strong> / <strong>Poisson</strong> &rarr; <strong>Stitch refined patch back</strong>.</div>
+    <div><strong>4.</strong> Upload result into <strong>Refined patch</strong> &rarr; choose <strong>Feather</strong> / <strong>Poisson</strong> &rarr; <strong>Stitch refined back</strong>.</div>
   </div>
 </section>
 
@@ -357,7 +357,7 @@
       <ul>
         <li><code>Patient consent must be confirmed</code> &rarr; Confirm in Colab Step 2 or tick the checkbox.</li>
         <li><code>Brush over the target area first</code> &rarr; Click <strong>Load prepared image into mask canvas</strong> first.</li>
-        <li><code>Run 'Crop for refinement' first</code> &rarr; Click <strong>Crop masked part for editing</strong> before stitching.</li>
+        <li><code>Run 'Crop for refinement' first</code> &rarr; Click <strong>Crop for refinement</strong> before stitching.</li>
         <li><code>OutOfMemoryError</code> &rarr; Click <strong>Free VRAM</strong> in Live Console, lower batch/size, retry.</li>
         <li><code>COMFY_URL is not configured</code> &rarr; Use <strong>CPU Lanczos</strong> or export Kandinsky JSON.</li>
         <li><code>Haar face detector unavailable</code> &rarr; Tick <strong>Whole image is one face</strong> or install <code>opencv-python&lt;5</code>.</li>

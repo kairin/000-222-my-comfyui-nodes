@@ -97,7 +97,7 @@ TAB_GUIDES: dict[str, dict] = {
 2. **Paint a mask (`Paint Mask`):** click **Load prepared image into mask canvas**, brush **only** over the area to replace (leave intact features unpainted), then click **Apply painted mask**.
 3. **Refine edges:** set **Expand/Shrink px** to `+8` to `+16` and click **Refine mask** for a smooth blending margin. Use **Invert mask** if you painted the area to *keep* by mistake, or **Clear mask** to restart.
 4. **Verify (`Model Preview`):** pick **Magenta overlay** (swap), **Red outline** (removal), or **Mask only**, then click **Update preview**.
-5. **Small-area edits (`Body Parts & Crop-Stitch`):** isolate a part or keep your painted mask → click **Crop masked part for editing** → keep **Set Qwen output to 0×0 (match image size)** checked → click **Send to Qwen (Scene + Mask)** → upload the edited patch into **Refined patch** → click **Stitch refined patch back**.
+5. **Small-area edits (`Body Parts & Crop-Stitch`):** isolate a part or keep your painted mask → click **Crop for refinement** → keep **Set Qwen output to 0×0 (match image size)** checked → click **Send to Qwen (Scene + Mask)** → upload the edited patch into **Refined patch** → click **Stitch refined back**.
 6. **Obstructed / tiny / surface-dented photos (`Reconstruct & Patch` — crash-test dummy example, non-passport only):**
    - When a **foreground dummy/person** dominates a selfie, **do not rely on Auto-crop face** — crop the target subject manually with **Left / Top / Right / Bottom %** first.
    - Enlarge the tiny crop **2× or 4×** (**CPU Lanczos** immediately, or **Kandinsky ImageSR 2.0** via `COMFY_URL` / **Export Kandinsky 4× ComfyUI JSON**).
@@ -113,7 +113,7 @@ TAB_GUIDES: dict[str, dict] = {
 | --- | --- | --- |
 | `Horizontal crop bounds must satisfy 0 <= Left < Right <= 100.` | Crop sliders crossed over. | Set `Left %` smaller than `Right %` (and `Top %` smaller than `Bottom %`). |
 | `Brush over the target area on the mask canvas first.` | No brush strokes detected. | Click **Load prepared image into mask canvas**, paint the target region, then click **Apply painted mask**. |
-| `Run 'Crop for refinement' first so stitch geometry is recorded.` | Stitch clicked before cropping. | Build a mask and click **Crop masked part for editing** first; keep the browser session open. |
+| `Run 'Crop for refinement' first so stitch geometry is recorded.` | Stitch clicked before cropping. | Build a mask and click **Crop for refinement** first; keep the browser session open. |
 | `COMFY_URL is not configured for Kandinsky ImageSR 2.0` | No live ComfyUI endpoint connected. | Use **CPU Lanczos (immediate)**, open **Export Kandinsky 4× ComfyUI JSON**, or set `COMFY_URL`. |
 | `No face detected.` | Face too angled, occluded, or small. | Crop manually with the percentage sliders, then 4× upscale in **Reconstruct & Patch**. |
 | `Google GNM (...) is not installed` / `SAM 3 is not available` | Optional weights or GPU not loaded. | Use **Paint Mask** manually or the canonical 3D mesh guide fallback, or switch to a GPU runtime with weights. |

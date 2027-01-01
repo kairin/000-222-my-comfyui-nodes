@@ -95,13 +95,13 @@ When fixing a **small detail** (collar, shirt pattern, lanyard, surface mark, or
 
 ### Steps
 1. Create or paint your mask over the region to fix (Section 2 above).
-2. In **`Body Parts & Crop-Stitch`**, set margin (default `0.25`) and click **`Crop masked part for editing`**.
+2. In **`Body Parts & Crop-Stitch`**, set margin (default `0.25`) and click **`Crop for refinement`**.
    - **Prepared image** updates to the zoomed `×32` patch (`640×448 px` in the dummy example above).
    - Keep the browser session open so the stitch coordinates stay saved in memory.
 3. Make sure **`Set Qwen output to 0×0 (match image size)`** is **checked** on the right panel, then click **`Send to Qwen (Scene + Mask)`** (or **`Send to Ideogram (Base Image 1)`**).
    - In **Qwen-Image 2.1**, confirm `Width = 0` and `Height = 0` (or click **`Match Image 1 size (0×0)`** inside **Settings ▾**).
 4. Generate a clean patch, save/download it, and upload it into **`Refined patch (upload or paste edited crop)`** back in **Body Parts & Crop-Stitch**.
-5. Choose **`Feather`** (default, smooth edge) or **`Poisson (OpenCV)`** blend, keep border color matching enabled, and click **`Stitch refined patch back`**.
+5. Choose **`Feather`** (default, smooth edge) or **`Poisson (OpenCV)`** blend, keep border color matching enabled, and click **`Stitch refined back`**.
    - In our real `tabs/crop_stitch.py` test above, pixels on the dummy head outside the edited patch had **exact `0` pixel difference** (`head pixel diff = 0`).
    - You can upload multiple candidate patches and re-stitch without re-cropping.
 
@@ -192,7 +192,7 @@ Use **`Generate → Batch photo prep`** when processing a group of portrait phot
 |---|---|---|
 | `Patient consent must be confirmed before running batch photo processing.` | The consent checkbox is unchecked. | Confirm subject consent first, tick the checkbox (or confirm in Colab Step 2 before launching), and re-run. |
 | `Horizontal crop bounds must satisfy 0 <= Left < Right <= 100.` | Crop sliders crossed over each other. | Ensure `Left %` is smaller than `Right %` (and `Top %` smaller than `Bottom %`). |
-| `Run 'Crop for refinement' first so stitch geometry is recorded.` | Clicked `Stitch refined patch back` before creating a crop. | Paint/isolate a mask and click `Crop masked part for editing` first. |
+| `Run 'Crop for refinement' first so stitch geometry is recorded.` | Clicked `Stitch refined back` before creating a crop. | Paint/isolate a mask and click `Crop for refinement` first. |
 | `Brush over the target area on the mask canvas first.` | No brush strokes were drawn on the `Paint Mask` canvas. | Click `Load prepared image into mask canvas`, brush over the area to replace, then click `Apply painted mask`. |
 | `Exposed anatomy flagged for review` | Region detector spotted an area above the threshold. | Inspect the boxed/blurred preview in `Review queue`. Approve for `attire_prepass` or click `Open first flagged item in Prep & Mask →`. |
 | `Google GNM (...) is not installed in this environment` / `SAM 3 is not available` | Optional model weights or GPU packages are not installed in this session. | Use **`Paint Mask`** manually, or switch to a Colab GPU session with the required model weights/token installed. |

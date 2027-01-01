@@ -128,7 +128,7 @@ def classify(images: list[Image.Image]) -> np.ndarray:
 def detector_note(key: str) -> str:
     """The line under the detector choice."""
     if key == "off":
-        return "No boxes and no censored copy: only the whole-image nsfw score."
+        return "No boxes and no censored copy: only the whole-image content score."
     if key not in DETECTORS:
         return ""
     return (f"`{key}.onnx` from the NudeNet v3.4 release ({DETECTORS[key][2] / 1e6:.0f} MB, downloaded on first use), "
@@ -306,7 +306,7 @@ def _check(threshold, detector: str, region_threshold, blur, overlap=NMS_IOU) ->
     if not 0.05 <= overlap <= 1.0:
         raise gr.Error("The overlap threshold must be between 0.05 and 1.")
     if not 0.0 <= threshold <= 1.0:
-        raise gr.Error("The NSFW threshold must be between 0 and 1.")
+        raise gr.Error("The content score threshold must be between 0 and 1.")
     if not 0.01 <= region_threshold <= 1.0:
         raise gr.Error("The region threshold must be between 0.01 and 1.")
     if detector not in DETECTORS:
@@ -443,7 +443,7 @@ def nsfw_batch(files: list[str] | None, threshold: float = 0.5, detector: str = 
 DETAILS = f"""
 For curating photo sets: label, sort and review. **Whole image:**
 [Falconsai/nsfw_image_detection](https://huggingface.co/{CLASSIFIER}), a ViT-base fine-tuned to tell *normal* from
-*nsfw* (343 MB, safetensors, Apache-2.0), gives each image an nsfw score from 0 to 1; at or above the **NSFW threshold**
+*nsfw* (343 MB, safetensors, Apache-2.0), gives each image a content score from 0 to 1; at or above the **Content score threshold (whole image)**
 the image is labelled nsfw. **Regions:** [NudeNet](https://github.com/notAI-tech/NudeNet) v3.4 by notAI-tech (YOLOv8
 models exported to ONNX; code and weights under the AGPL-3.0, like Ultralytics YOLOv8 that trained them) draws a box on
 each body part it finds: 18 classes, exposed or covered, and male and female faces. The five explicit classes
@@ -454,7 +454,7 @@ Face copy of it, checked by SHA-256). The **overlap threshold** decides when two
 confident is kept); **On the boxes** chooses what is written on them.
 
 **Batch:** up to {MAX_IMAGES} images, opened at {BATCH_EDGE} px on the long edge (JPEGs are decoded at reduced size).
-The gallery is sorted by nsfw score, highest first; the table and the CSV give each file's label, score and regions (the
+The gallery is sorted by content score, highest first; the table and the CSV give each file's label, score and regions (the
 CSV also each region's class, score and box). Nothing is moved or deleted: act on the CSV. Files Pillow cannot read
 (HEIC, RAW) are skipped and named in the result line. Scores are a model's guess and can be wrong both ways (art,
 swimwear, medical images): review what matters by eye. This tab replaces the Space
