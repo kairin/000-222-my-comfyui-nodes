@@ -1,12 +1,12 @@
 # Vision Lab #167 | Design, verification and handoff
 
-**Status — planning only.** No #167 code or release is implied. Start with R1. Each round can be a separate conversation. Read the [baseline validation](vision-lab-166-validation.md) alongside this handoff.
+**R1 is published. R2 live validation is pending.** The R3 local rclone resolver has offline coverage. Its private configuration still needs a live dry run. Read the [baseline validation](vision-lab-166-validation.md) alongside this handoff.
 
 ## Start a new conversation
 
-> Read this handoff and the repository instructions. Work on R1 only. Confirm the current GitHub main, the launcher introduced in PR #172 and the frozen release-v-166 commit before editing. Work separately from main. Preserve strict verification before Drive access. Reproduce the mismatch, make only the documented source correction for #167 and run the regression checks. Report the diff, evidence, remaining blockers and the next round. Do not publish, merge, allocate a GPU or change Drive data in this round.
+> Read this handoff and the repository instructions. Confirm the published launcher and frozen release-v-166 commit. Preserve strict verification before Drive access. For R2, obtain live-run authorization before allocating a GPU. Stop before generation. For local R3 checks, use the read-only rclone resolver below.
 
-For subsequent chats replace the R1 instructions with the chosen round, include the latest checkpoint and specify whether the work is review or implementation. A new chat may have a different workspace. Attach this document if the local path is unavailable. Never transfer credentials, private logs or pairing tokens.
+Include the latest checkpoint and specify the round and whether the work is review or implementation. Never transfer credentials, private logs or pairing tokens.
 
 ## Baseline and evidence
 
@@ -57,7 +57,7 @@ Test retrieval from a separate Drive client using the index and session ID. Matc
 
 | Round | Depends on | Deliverable and exit evidence |
 |---|---|---|
-| [ ] R1 | None | Separate #167 candidate from verified main. Reproduce both fingerprints. Remove one space only. Show exact diff, syntax checks, unchanged release pin, and tests that meaningful edits and unavailable source stop before Drive. |
+| [x] R1 | None | Published the one-space correction in [PR #175](https://github.com/kairin/000-222-my-comfyui-nodes/pull/175). Both fingerprints, syntax, release pin and pre-Drive failure checks passed. |
 | [ ] R2 | R1 | Test the full launcher against its corresponding published candidate source without weakening checks. Record the source ref explicitly. A branch copy comparing against unchanged main should fail. On an authorized GPU run capture steps 0–9, actual release and hardware, Drive log readback, app checksums, model preparation, login and tabs. Stop before generation. Record first failure and resolve before broader changes. |
 | [ ] R3 | R2 | Define private configuration and path resolver. Dry-run existing folders, moved IDs, duplicates and denied access. Demonstrate no data moves or public personal paths. |
 | [ ] R4 | R3 | Add session index, sanitized logging and retrieval. Demonstrate pre-mount failure, Drive outage, retry, recovery, incomplete session detection and retrieval in another client. |
@@ -66,13 +66,42 @@ Test retrieval from a separate Drive client using the index and session ID. Matc
 | [ ] R7 | R6 | Integrate three sections, runtime controls, dashboard and real CPU/GPU callbacks. Test all four hardware/preload combinations, collapsed Run all, Drive selection, compact visual parity and disabled GPU actions on CPU. |
 | [ ] R8 | R7 | Run end-to-end CPU preparation followed by fresh GPU reuse. Verify old-pin warning and rollback, logging and release manifest. Update repository and notebook changelogs. Review evidence before any publication. Retain #166 and all earlier releases. |
 
-**R2 publication decision.** The source fix changes the fingerprint. Agree on a review reference or separately approve publishing the minimal launcher correction before the live test. Offline tests alone cannot establish Colab startup. Do not publish release-v-167 as a workaround.
+**R2 publication decision.** Commit `d9342d9` published the corrected launcher with fingerprint `cfb7be48d245`. Actual Colab startup still needs live validation.
+
+## R3 local Drive access (2027-01-01)
+
+Use a Google Drive remote already configured in local rclone. Keep its credentials on that machine. The [resolver](../scripts/vision_lab_drive_resolver.py) uses folder IDs so moving or renaming a folder does not change its identity. It needs no mount and makes no changes to Colab.
+
+Set `REMOTE_ALIAS` to the local alias without a trailing colon and `CONFIG_PARENT_ID` to the Drive ID of the folder containing the private JSON file. Keep these values outside Git.
+
+```bash
+uv run --no-project python scripts/vision_lab_drive_resolver.py \
+  --remote-alias "$REMOTE_ALIAS" --config-parent-id "$CONFIG_PARENT_ID" \
+  --config-name vision-lab.json --dry-run
+```
+
+The file must contain exactly this structure. Replace the example strings with distinct Drive folder IDs. Key names are case-sensitive.
+
+```json
+{
+  "folders": {
+    "logs": "LOGS_ID",
+    "models": "MODELS_ID",
+    "LoRAs": "LORAS_ID",
+    "caches": "CACHES_ID",
+    "datasets": "DATASETS_ID",
+    "exports": "EXPORTS_ID",
+    "outputs": "OUTPUTS_ID"
+  }
+}
+```
+
+The command looks for one matching filename directly under the parent, reads at most 64 KiB of configuration plus one overflow detection byte, then checks each folder's ID and type. It does not inventory folder contents or write to Drive. Missing, ambiguous or inaccessible entries block the check. A successful redacted plan establishes metadata access only. It does not establish write access or file integrity.
 
 ## Checkpoint to update after each round
 
-- Completed round and status — planning complete, R1 pending
-- Branch, commit and source reference — no #167 implementation yet
-- Evidence — record test commands, outcomes and sanitized run IDs
-- Remaining blockers — full launch stopped at fingerprint check
-- Next action — start R1 with the prompt above
+- R1 is complete. R2 still requires an authorized live run.
+- The local R3 resolver passed 23 offline tests in `tests/test_vision_lab_drive_resolver.py`.
+- Local rclone accepted the configured root and rejected a nonexistent ID. The legacy folder probes returned exit 3 (path not found). This does not establish that the folders were deleted.
+- Run the seven-folder check once the private configuration location is known. Record only sanitized results.
 - Rollback — preserve the original launcher snapshot and #166 tag. Keep private data compatible. Never move a published tag.
