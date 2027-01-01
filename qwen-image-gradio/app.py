@@ -758,11 +758,22 @@ def build():
                     def _has_input(val):
                         return val is not None and (not isinstance(val, (list, tuple)) or len(val) > 0)
 
+                    def _has_painted_mask(editor_val):
+                        if not isinstance(editor_val, dict):
+                            return False
+                        layers = editor_val.get("layers")
+                        if not isinstance(layers, (list, tuple)):
+                            return False
+                        pil_layers = [
+                            layer for layer in layers if layer is not None and hasattr(layer, "getbands")
+                        ]
+                        if not pil_layers:
+                            return False
+                        return lora_inputs.painted_mask({"layers": pil_layers}) is not None
+
                     def update_recipe(picks, ref_items, second_ref, mask_img, editor_val):
                         mode = lora_inputs.profile(selected_picks(picks or {}, LORAS), LORAS)
-                        has_mask = _has_input(mask_img) or (
-                            lora_inputs.painted_mask(editor_val) is not None
-                        )
+                        has_mask = _has_input(mask_img) or _has_painted_mask(editor_val)
                         return lora_inputs.recipe_summary(
                             mode,
                             ref_count=len(ref_items or []),

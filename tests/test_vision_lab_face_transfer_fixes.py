@@ -794,6 +794,24 @@ def test_app_build_stale_clearing_editor_recipe_auto_size_and_tray_order(
         painted_editor,
     )
     assert "Ready" in summary
+    for bad_editor in (
+        None,
+        {},
+        "/tmp/img.png",
+        ["not-a-dict"],
+        123,
+        {"layers": ["/tmp/layer.png"]},
+        {"layers": "not-a-list"},
+    ):
+        bad_summary = recipe_fn(
+            {"bfs_selective": [True, 1.0]},
+            [str(tmp_path / "scene.png")],
+            str(tmp_path / "ref2.png"),
+            None,
+            bad_editor,
+        )
+        assert isinstance(bad_summary, str)
+        assert "Ready" not in bad_summary
 
     # 3. send_qwen_scene_mask sets (0, 0) when auto_match_qwen_size is checked.
     sm_fn, sm_inputs, sm_outputs = next(
