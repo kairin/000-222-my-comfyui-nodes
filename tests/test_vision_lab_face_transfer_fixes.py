@@ -471,3 +471,372 @@ def test_app_generate_opens_exif_rotated_refs_with_open_rgb(monkeypatch, tmp_pat
     assert isinstance(captured["image"], Image.Image)
     assert captured["image"].mode == "RGB"
     assert captured["image"].size == (12, 24)
+
+
+def test_generation_size_controls_match_ref_button(monkeypatch, tmp_path):
+    gr_stub, _ = _install_gradio_stub(monkeypatch, tmp_path / "uploads")
+    tabs_pkg, _ = _install_tabs_common(monkeypatch)
+    created_buttons = []
+    recorded_events = []
+
+    class _Btn(_StubComponent):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            created_buttons.append(self)
+
+        def click(self, fn=None, **kwargs):
+            recorded_events.append((self, fn, kwargs))
+            return self
+
+    class _Comp(_StubComponent):
+        def change(self, fn=None, **kwargs):
+            return self
+
+        def input(self, fn=None, **kwargs):
+            return self
+
+    gr_stub.Button = _Btn
+    gr_stub.Dropdown = _Comp
+    gr_stub.Radio = _Comp
+    gr_stub.Number = _Comp
+    gr_stub.HTML = _Comp
+
+    gen_mod = _load_module(APP_DIR / "tabs" / "generation.py", "tabs.generation_test")
+    tabs_pkg.generation = gen_mod
+    monkeypatch.setitem(sys.modules, "tabs.generation", gen_mod)
+
+    # Without reference=True: no match button.
+    w0, h0 = gen_mod.size_controls(2048, reference=False)
+    assert w0 is not None and h0 is not None
+    assert not any(
+        b.args and b.args[0] == "Match Image 1 size (0×0)" for b in created_buttons
+    )
+
+    # With reference=True: button exists and resets (width, height) to (0, 0).
+    created_buttons.clear()
+    recorded_events.clear()
+    w1, h1 = gen_mod.size_controls(2048, reference=True)
+    matches = [
+        (btn, fn, kw)
+        for btn, fn, kw in recorded_events
+        if btn.args and btn.args[0] == "Match Image 1 size (0×0)"
+    ]
+    assert len(matches) == 1
+    _, fn, kw = matches[0]
+    assert fn() == (0, 0)
+    assert kw.get("outputs") == [w1, h1]
+    assert kw.get("queue") is False
+    assert kw.get("api_visibility") == "private"
+
+
+def test_app_build_stale_clearing_editor_recipe_auto_size_and_tray_order(
+    monkeypatch, tmp_path
+):
+    gr_stub, _ = _install_gradio_stub(monkeypatch, tmp_path / "uploads")
+    tabs_pkg, common = _install_tabs_common(monkeypatch)
+
+    events = []
+    on_events = []
+
+    class _RecComp(_StubComponent):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.label = kwargs.get("label") or (args[0] if args else None)
+
+        def click(self, fn=None, inputs=None, outputs=None, **kwargs):
+            events.append(("click", self, fn, inputs, outputs, kwargs))
+            return types.SimpleNamespace(success=lambda *a, **kw: None)
+
+        def change(self, fn=None, inputs=None, outputs=None, **kwargs):
+            events.append(("change", self, fn, inputs, outputs, kwargs))
+            return self
+
+        def input(self, fn=None, inputs=None, outputs=None, **kwargs):
+            events.append(("input", self, fn, inputs, outputs, kwargs))
+            return self
+
+        def select(self, fn=None, inputs=None, outputs=None, **kwargs):
+            events.append(("select", self, fn, inputs, outputs, kwargs))
+            return self
+
+        def upload(self, fn=None, inputs=None, outputs=None, **kwargs):
+            events.append(("upload", self, fn, inputs, outputs, kwargs))
+            return self
+
+    class _Blocks(_StubContext):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self.fns = {}
+            self.load = lambda *a, **kw: None
+
+    gr_stub.Blocks = _Blocks
+    gr_stub.Button = _RecComp
+    gr_stub.Dropdown = _RecComp
+    gr_stub.Radio = _RecComp
+    gr_stub.Checkbox = _RecComp
+    gr_stub.Slider = _RecComp
+    gr_stub.Number = _RecComp
+    gr_stub.Textbox = _RecComp
+    gr_stub.Image = _RecComp
+    gr_stub.ImageEditor = _RecComp
+    gr_stub.Gallery = _RecComp
+    gr_stub.State = _RecComp
+    gr_stub.HTML = _RecComp
+    gr_stub.File = _RecComp
+    gr_stub.Markdown = _RecComp
+    gr_stub.Tab = _StubContext
+    gr_stub.Tabs = lambda *args, **kwargs: types.SimpleNamespace(
+        args=args, kwargs=kwargs, selected=kwargs.get("selected")
+    )
+    gr_stub.render = lambda **kwargs: lambda fn: fn
+    gr_stub.on = lambda triggers, fn, inputs=None, outputs=None, **kwargs: (
+        on_events.append((triggers, fn, inputs, outputs, kwargs))
+    )
+
+    torch_stub = types.ModuleType("torch")
+    torch_stub.no_grad = lambda: lambda fn: fn
+    torch_stub.inference_mode = _StubContext
+    torch_stub.bfloat16 = "bfloat16"
+    torch_stub.Tensor = object
+    torch_stub.cuda = types.SimpleNamespace(
+        is_available=lambda: False, empty_cache=lambda: None, synchronize=lambda: None
+    )
+
+    lora_info_head = types.SimpleNamespace(repo="Alissonerdx/BFS-Best-Face-Swap")
+    lora_info_sel = types.SimpleNamespace(repo="Alissonerdx/BFS-Best-Face-Swap")
+    lora_info_rem = types.SimpleNamespace(repo="prunaai/p-q-image-2.1-remove-object")
+    lora_info_out = types.SimpleNamespace(repo="ausboss/qwen-image-2.1-outpaint-lora")
+
+    qwen_lora_stub = types.ModuleType("qwen_lora")
+    qwen_lora_stub.discover = lambda: {
+        "bfs_head": lora_info_head,
+        "bfs_selective": lora_info_sel,
+        "remove_obj": lora_info_rem,
+        "outpaint_v1": lora_info_out,
+    }
+
+    ui_stub = types.ModuleType("ui_style")
+    ui_stub.BRAND = "Vision Lab"
+    ui_stub.brand_bar = lambda: None
+    ui_stub.tool_header = lambda *a, **kw: None
+    ui_stub.note = lambda value="": _RecComp(value=value)
+    ui_stub.status = lambda value="Ready.": _RecComp(value=value)
+    ui_stub.label = lambda *a, **kw: _RecComp(*a, **kw)
+    ui_stub.run_button = lambda text: _RecComp(text, variant="primary")
+    ui_stub.generation_row = lambda _tid: (
+        _RecComp("Run"),
+        _RecComp("Settings"),
+        _RecComp(1),
+    )
+    ui_stub.guidance_inputs = lambda: (_RecComp(4.0), _RecComp(""))
+    ui_stub.bind_settings = lambda *a, **kw: None
+    ui_stub.send_row = lambda targets: {tid: _RecComp(lbl) for tid, lbl in targets}
+
+    drive_loras_stub = types.ModuleType("tabs.drive_loras")
+    drive_loras_stub.enabled = lambda: False
+
+    gpu_stub = types.ModuleType("tabs.gpu")
+    import threading
+
+    gpu_stub.HEAVY_LOCK = threading.Lock()
+    gpu_stub.is_oom_error = lambda exc: False
+
+    timing_stub = types.ModuleType("tabs.inference_timing")
+    timing_stub.Timing = lambda: None
+    timing_stub.runtime_info = lambda _pipe: {}
+
+    console_stub = types.ModuleType("tabs.live_console")
+    console_stub.panel = lambda *a, **kw: _RecComp("scan")
+    console_stub.log = lambda msg: None
+    console_stub.watch = lambda fn, _label: fn
+    console_stub.model_source = lambda source: "test"
+
+    photo_events_stub = types.ModuleType("tabs.photo_events")
+    photo_events_stub.bind = lambda _events: None
+
+    photo_history = _load_module(PHOTO_HISTORY_PATH, "tabs.photo_history")
+    lora_inputs = _load_module(LORA_INPUTS_PATH, "tabs.lora_inputs")
+    gen_mod = _load_module(APP_DIR / "tabs" / "generation.py", "tabs.generation")
+    gen_mod.gallery = lambda: _RecComp("gallery")
+
+    wb_parts = {
+        "image_in": _RecComp("wb_in"),
+        "image_out": _RecComp("wb_out"),
+        "mask_out": _RecComp("wb_mask"),
+        "wb_state": _RecComp("wb_state"),
+        "send": {},
+        "wb_actions": {
+            "send_qwen_scene_mask": _RecComp("Send to Qwen (Scene + Mask)"),
+            "send_qwen_second": _RecComp("Send to Qwen (Ref #2)"),
+            "send_ideogram_base": _RecComp("Send to Ideogram (Base Image 1)"),
+            "add_ideogram_ref": _RecComp("Add to Ideogram Refs"),
+            "save_tray": _RecComp("Save to Photo Tray"),
+            "auto_match_qwen_size": _RecComp(value=True, label="auto_match"),
+        },
+    }
+    ideo_parts = {
+        "image_in": _RecComp("ideo_in"),
+        "image_out": _RecComp("ideo_out"),
+        "send": {},
+    }
+
+    fake_layout_obj = types.SimpleNamespace(
+        outer=_RecComp("outer"),
+        inner={"g-make": _RecComp("inner-make")},
+        parts={},
+        group_of={"qwen": "g-make", "workbench": "g-make", "ideogram": "g-make"},
+        select=lambda tid: (
+            gr_stub.Tabs(selected="g-make"),
+            gr_stub.Tabs(selected=tid),
+        ),
+        tabs_for=lambda tid: [_RecComp("outer_tab"), _RecComp("inner_tab")],
+    )
+
+    def _fake_layout_build(groups, inline=None, build_kwargs=None):
+        for items in inline.values():
+            for tid, _tlabel, fn in items:
+                fake_layout_obj.parts[tid] = fn()
+        fake_layout_obj.parts["workbench"] = wb_parts
+        fake_layout_obj.parts["ideogram"] = ideo_parts
+        return fake_layout_obj
+
+    layout_stub = types.ModuleType("tabs.layout")
+    layout_stub.load = lambda groups: []
+    layout_stub.tools = lambda groups: []
+    layout_stub.senders = lambda groups, exclude=(): []
+    layout_stub.build = _fake_layout_build
+
+    ingested_calls = []
+    photo_tray_stub = types.ModuleType("tabs.photo_tray")
+    photo_tray_stub.build_tray = lambda targets: {
+        "gallery": _RecComp("tray_gallery"),
+        "status": _RecComp("tray_status"),
+        "open_wb_btn": _RecComp("open_wb"),
+        "send_qwen_scene_btn": _RecComp("Set Qwen Scene"),
+        "send_qwen_second_btn": _RecComp("Set Qwen Ref #2"),
+        "send_ideogram_btn": _RecComp("Set Ideogram Base"),
+        "target_dd": _RecComp("target_dd"),
+        "send_target_btn": _RecComp("send_target"),
+    }
+    photo_tray_stub.ingest_files = lambda sid, paths, kind="photo": (
+        ingested_calls.append((list(paths), kind))
+    )
+    photo_tray_stub.snapshot = lambda sid: (ingested_calls, "ok")
+    photo_tray_stub.selected_asset = lambda sid: None
+
+    for mod_name, mod in (
+        ("torch", torch_stub),
+        ("qwen_lora", qwen_lora_stub),
+        ("ui_style", ui_stub),
+        ("tabs.drive_loras", drive_loras_stub),
+        ("tabs.generation", gen_mod),
+        ("tabs.gpu", gpu_stub),
+        ("tabs.inference_timing", timing_stub),
+        ("tabs.layout", layout_stub),
+        ("tabs.live_console", console_stub),
+        ("tabs.photo_history", photo_history),
+        ("tabs.lora_inputs", lora_inputs),
+        ("tabs.photo_events", photo_events_stub),
+        ("tabs.photo_tray", photo_tray_stub),
+    ):
+        monkeypatch.setitem(sys.modules, mod_name, mod)
+    tabs_pkg.common = common
+    tabs_pkg.drive_loras = drive_loras_stub
+    tabs_pkg.generation = gen_mod
+    tabs_pkg.gpu = gpu_stub
+    tabs_pkg.inference_timing = timing_stub
+    tabs_pkg.layout = layout_stub
+    tabs_pkg.live_console = console_stub
+    tabs_pkg.photo_history = photo_history
+    tabs_pkg.lora_inputs = lora_inputs
+    tabs_pkg.photo_events = photo_events_stub
+    tabs_pkg.photo_tray = photo_tray_stub
+
+    monkeypatch.setenv("QWEN_OUTPUT_DIR", str(tmp_path / "out"))
+    monkeypatch.delenv("LAB_PHOTO_DIR", raising=False)
+
+    app_mod = _load_module(APP_PATH, "_app_wiring_test")
+    app_mod.build()
+
+    qwen_part = fake_layout_obj.parts["qwen"]
+    assert "width_in" in qwen_part and "height_in" in qwen_part
+
+    # 1. _clear_stale_lora_inputs clears second/mask/editor cleanly per mode.
+    clear_fn = next(
+        fn
+        for kind, _, fn, _, _, _ in events
+        if kind == "change" and fn and fn.__name__ == "_clear_stale_lora_inputs"
+    )
+    assert clear_fn({}) == (None, None, None)
+    assert clear_fn({"bfs_head": [True, 1.0]}) == ({}, None, None)
+    assert clear_fn({"bfs_selective": [True, 1.0]}) == ({}, {}, {})
+    assert clear_fn({"remove_obj": [True, 1.0]}) == (None, {}, {})
+    assert clear_fn({"outpaint_v1": [True, 1.0]}) == (None, None, None)
+
+    # 2. update_recipe includes editor.change and detects painted masks.
+    recipe_ev = next(
+        (triggers, fn, inputs, outputs, kw)
+        for triggers, fn, inputs, outputs, kw in on_events
+        if fn and fn.__name__ == "update_recipe"
+    )
+    triggers, recipe_fn, recipe_inputs, _, _ = recipe_ev
+    assert len(triggers) == 5
+    assert len(recipe_inputs) == 5
+    scene = Image.new("RGB", (8, 8), "white")
+    layer = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+    layer.putpixel((2, 2), (255, 0, 255, 255))
+    painted_editor = {"background": scene, "layers": [layer], "composite": scene}
+    summary = recipe_fn(
+        {"bfs_selective": [True, 1.0]},
+        [str(tmp_path / "scene.png")],
+        str(tmp_path / "ref2.png"),
+        None,
+        painted_editor,
+    )
+    assert "Ready" in summary
+    for bad_editor in (
+        None,
+        {},
+        "/tmp/img.png",
+        ["not-a-dict"],
+        123,
+        {"layers": ["/tmp/layer.png"]},
+        {"layers": "not-a-list"},
+    ):
+        bad_summary = recipe_fn(
+            {"bfs_selective": [True, 1.0]},
+            [str(tmp_path / "scene.png")],
+            str(tmp_path / "ref2.png"),
+            None,
+            bad_editor,
+        )
+        assert isinstance(bad_summary, str)
+        assert "Ready" not in bad_summary
+
+    # 3. send_qwen_scene_mask sets (0, 0) when auto_match_qwen_size is checked.
+    sm_fn, sm_inputs, sm_outputs = next(
+        (fn, inp, out)
+        for kind, _, fn, inp, out, _ in events
+        if kind == "click" and fn and fn.__name__ == "_wb_to_qwen_scene_mask"
+    )
+    assert wb_parts["wb_actions"]["auto_match_qwen_size"] in sm_inputs
+    assert qwen_part["width_in"] in sm_outputs and qwen_part["height_in"] in sm_outputs
+    res_checked = sm_fn("/tmp/prep.png", "/tmp/mask.png", {}, True)
+    assert res_checked[0] == ["/tmp/prep.png"]
+    assert res_checked[1] == "/tmp/mask.png"
+    assert res_checked[2] == 0 and res_checked[3] == 0
+    res_unchecked = sm_fn("/tmp/prep.png", "/tmp/mask.png", {}, False)
+    assert res_unchecked[2] == {} and res_unchecked[3] == {}
+
+    # 4. _wb_save_to_tray ingests mask first and prepared second so prepared stays selected.
+    save_fn = next(
+        fn
+        for kind, _, fn, _, _, _ in events
+        if kind == "click" and fn and fn.__name__ == "_wb_save_to_tray"
+    )
+    ingested_calls.clear()
+    save_fn("/tmp/prep.png", "/tmp/mask.png", {})
+    assert ingested_calls == [
+        (["/tmp/mask.png"], "mask"),
+        (["/tmp/prep.png"], "crop"),
+    ]

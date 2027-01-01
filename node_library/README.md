@@ -125,6 +125,7 @@ The restore tool copies files only. It does not activate services.
 | [locate_placement](geometry/locate_placement) | `LocateAllPlacementCandidates` (3), `PlacementMasks` (3) |
 | [locate_sam_boxes](geometry/locate_sam_boxes) | `LocateAnythingPairBoxes` (3), `LocateSelectPairMask` (3) |
 | [spark_da3_nested](geometry/spark_da3_nested) | `DepthAnythingV2Analysis` (3), `DepthAnything_V3` (6), `DownloadAndLoadDepthAnythingV3Model` (6) |
+| [spark_gnm_reconstruct](geometry/spark_gnm_reconstruct) | `GNMReconstruct` (0) — opt-in Apache-2.0 (`google/GNM@aa3c115`, `google/gnm-v4`) |
 | [comfy_magos_photo_sequence](geometry/comfy_magos_photo_sequence.py) | `MagosOpenPoseSequence` (6), `MagosPhotoTimeline` (6) |
 | [comfy_magos_pose_dashboard](geometry/comfy_magos_pose_dashboard) | Integration helper |
 | [comfy_single_pose_person](geometry/comfy_single_pose_person.py) | `SinglePosePerson` (0) |
