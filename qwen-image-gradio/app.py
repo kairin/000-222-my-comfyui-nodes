@@ -647,7 +647,7 @@ def qwen_batch_with_selection(
 # module that cannot be imported is left out, with the reason in the log, so one broken tool does not take the app
 # down.
 GROUPS = [
-    ("g-make", "Generate", ["tabs.workbench", "tabs.ideogram"]),   # the Qwen-Image tab comes first (built in build())
+    ("g-make", "Generate", ["tabs.workbench", "tabs.ideogram", "tabs.patient_workflow"]),   # the Qwen-Image tab comes first (built in build())
     ("g-find", "Detect & segment", ["tabs.yolo26", "tabs.sam3_ultra", "tabs.sam3_concept", "tabs.sam3_multiclass",
                                     "tabs.relate_anything"]),
     ("g-sort", "Sort & check", ["tabs.dino_similarity", "tabs.dino_fewshot", "tabs.photo_cull", "tabs.face_age",
@@ -913,6 +913,7 @@ def build():
         qwen_part = lay.parts.get(QWEN_TAB[0]) or {}
         wb_part = lay.parts.get("workbench") or {}
         ideo_part = lay.parts.get("ideogram") or {}
+        pw_part = lay.parts.get("patient_workflow") or {}
 
         # Qwen -> Workbench ("Open in Prep & Mask →")
         if qwen_part.get("open_wb_btn") is not None and wb_part.get("image_in") is not None:
@@ -926,6 +927,46 @@ def build():
             qwen_part["open_wb_btn"].click(
                 _open_qwen_ref_in_wb,
                 inputs=[qwen_part["image_in"]],
+                outputs=[wb_part["image_in"], *lay.tabs_for("workbench")],
+                **_route_kw,
+            )
+
+        # Batch photo prep -> Workbench ("Open first flagged item in Prep & Mask →")
+        if (
+            pw_part.get("open_wb_btn") is not None
+            and pw_part.get("run_state") is not None
+            and wb_part.get("image_in") is not None
+        ):
+            def _open_patient_flagged_in_wb(run_state):
+                items = run_state.get("items") if isinstance(run_state, dict) else None
+                if not isinstance(items, list) or not items:
+                    raise gr.Error("Run a batch pass first before opening an item in Prep & Mask.")
+                flagged = next(
+                    (
+                        item
+                        for item in items
+                        if isinstance(item, dict)
+                        and item.get("status") == "review_required"
+                        and path_of(item.get("source_path"))
+                    ),
+                    None,
+                )
+                target = flagged or next(
+                    (
+                        item
+                        for item in items
+                        if isinstance(item, dict) and path_of(item.get("source_path"))
+                    ),
+                    None,
+                )
+                chosen = path_of(target.get("source_path")) if isinstance(target, dict) else None
+                if not chosen:
+                    raise gr.Error("Run a batch pass first before opening an item in Prep & Mask.")
+                return chosen, *lay.select("workbench")
+
+            pw_part["open_wb_btn"].click(
+                _open_patient_flagged_in_wb,
+                inputs=[pw_part["run_state"]],
                 outputs=[wb_part["image_in"], *lay.tabs_for("workbench")],
                 **_route_kw,
             )
