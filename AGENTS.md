@@ -131,6 +131,15 @@ When work or tests justify a plan change, keep the intended outcomes instead of 
 - Update affected specs, plans, tasks, checks, and tests together, invalidate only changed evidence, and keep unaffected work moving.
 - Require explicit owner approval before you change goals, scope, authority, cost, production access, or publication.
 
+## Requirements and Evidence Ledger
+
+Keep [`docs/requirements-ledger.md`](docs/requirements-ledger.md) current for every coding agent working in this repository.
+
+- Update `docs/requirements-ledger.md` whenever a PR merges or a live verification finishes. Update `docs/vision-lab-167-handoff.md` in the same PR when a Vision Lab `#167` round changes.
+- Back every status change with concrete evidence (PR number, commit SHA, exact test command and count, or sanitized live run summary).
+- Never promote offline or mocked tests to `Live verified`.
+- Never write private paths, local hostnames, LAN IPs, Drive folder IDs, or secrets into the ledger.
+
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan
