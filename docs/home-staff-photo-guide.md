@@ -1,6 +1,6 @@
-# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-170`)
+# Care-Home Staff Guide: Selecting Areas & Making Replacement Masks (`release-v-171`)
 
-**Built directly into the app (`release-v-170`) + offline printable bundle:** Every Vision Lab page includes a persistent **"AS IS — Not Legally Binding"** banner at the top and a collapsible **"How to use this page · Guide & troubleshooting"** drawer containing these steps, compact visual strips, and common error fixes. For obstructed, tiny, or accident-deformed photo workflows and open-source alternatives (including Kandinsky ImageSR 2.0 4× upscale & 3D graph mesh), see [`reconstruction-alternatives.md`](reconstruction-alternatives.md). For offline reading or printing, download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
+**Built directly into the app (`release-v-171`) + offline printable bundle:** Every Vision Lab page includes a persistent **"AS IS — Not Legally Binding"** banner at the top and a collapsible **"How to use this page · Guide & troubleshooting"** drawer containing these steps, compact visual strips, and common error fixes. For obstructed, tiny, or deformed-subject workflows, live `google/GNM` CPU verification, and open-source alternatives (including Kandinsky ImageSR 2.0 4× upscale & 3D graph mesh), see [`reconstruction-alternatives.md`](reconstruction-alternatives.md). For offline reading or printing, download [`home-staff-photo-guide.zip`](home-staff-photo-guide.zip) (contains this guide, a printable HTML version, plain-text disclaimer, and all screenshots/visual strips).
 
 > [!CAUTION]
 > **Notice: Provided "AS IS" — Not Legally Binding**
@@ -19,9 +19,9 @@
 > **Operational checks before editing any resident photo**
 > 1. **Consent first:** Confirm resident/representative approval before running any batch or manual edit.
 > 2. **Singapore Passport rule (Output 1):** Use **only** the non-generative `400×514` passport crop (`generative_face_edit: False`). **Never** use AI-edited faces, upscaled/patched/mirrored/mesh-reconstructed faces, clothing swaps, or generated side/back views for official ICA passport submissions. AI edits are intended only for non-passport will, estate, or internal care records where permitted.
-> 3. **Version selector:** In Colab Step 0, choose **`release-v-170`** (default, adds `Reconstruct & Patch` with Kandinsky 4× upscale, donor patch, symmetry mirror, and 3D mesh guide + obstruction/low-res passport gate). Frozen **`release-v-169`**, **`release-v-168`**, **`release-v-167`**, and **`release-v-166`** remain selectable if you ever need to fall back.
+> 3. **Version selector:** In Colab Step 0, choose **`release-v-171`** (default, updates in-app help and guide strips to the **deformed crash-test dummy** training example, records live `google/GNM` v4 CPU test results, and highlights reusable companion models). Frozen **`release-v-170`**, **`release-v-169`**, **`release-v-168`**, **`release-v-167`**, and **`release-v-166`** remain selectable if you ever need to fall back.
 
-*Note: All visual examples in this guide use a **fictional synthetic portrait** generated for training, paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode. The same visual strips and updated `Reconstruct & Patch` instructions are built into `release-v-170`.*
+*Note: Visual examples in this guide use a **fictional synthetic portrait** and a **deformed crash-test dummy** test image (no real or hospitalised people) paired with real screenshots from Vision Lab `release-v-168` (`gradio==6.34.0`) running in CPU preview mode. All four visual strips and updated `Reconstruct & Patch` instructions are built into `release-v-171`.*
 
 ---
 
@@ -42,7 +42,7 @@ Use **Photo tray · upload once, use anywhere** at the top of the app so staff n
 4. Inside **Prep & Mask → Crop & Face Frame**:
    - Click **`Auto-crop face (min 256 px)`** to automatically frame the largest upright face. On our training portrait, OpenCV Haar detection found the face and framed it at `688×688 px`.
    - Use **`Target ratio`** + **`Pad` / `Crop`** → **`Apply aspect`** until the status bar shows **`Qwen: OK (×32) | Ideogram: OK`**.
-   - Use **`Left % / Top % / Right % / Bottom %`** → **`Apply crop`** if you need manual cropping (e.g., removing a hospital rail or a bystander at the edge).
+   - Use **`Left % / Top % / Right % / Bottom %`** → **`Apply crop`** if you need manual cropping (e.g., removing a frame bracket, background prop, or a bystander at the edge).
    - Use **`Apply gray borders`** (`0–2048 px`) only when expanding canvas space around a photo.
 
 ---
@@ -53,10 +53,10 @@ A **mask** tells the AI **which pixels are allowed to change** and **which pixel
 
 | Mask color / view | Meaning | When to use it |
 |---|---|---|
-| **White** (binary mask) | **Replace / Edit** | Shirt, hospital gown, background, tattoo, jewelry, or unwanted object |
+| **White** (binary mask) | **Replace / Edit** | Shirt, calibration strap, dented cheek/panel, background, tattoo, jewelry, or unwanted object |
 | **Black** (binary mask) | **Protect / Keep safe** | **Always keep the resident's face and head black** when replacing clothes or removing jewelry |
 | **Magenta overlay** (`Model Preview`) | Shows exact swap region | Clothing swaps, face/head swaps, selective person edits |
-| **Red inner outline** (`Model Preview`) | Shows exact removal outline | Removing tattoos, necklaces, watches, hospital tubes, or clutter |
+| **Red inner outline** (`Model Preview`) | Shows exact removal outline | Removing tattoos, necklaces, watches, calibration straps, tape, or clutter |
 
 ![Real mask guide generated from the fictional elderly portrait](images/home-staff-guide/guide_visual_masks.png)
 
@@ -79,9 +79,9 @@ A **mask** tells the AI **which pixels are allowed to change** and **which pixel
    - Choose **`Mask only`** for a quick black-and-white check before generating.
 
 ### Automatic Mask Options (GPU / Optional Weights)
-- **`SAM 3 Auto-Mask` sub-tab:** Type a short phrase such as `shirt`, `hospital gown`, `necklace`, `hand`, or `person` and click **`Generate SAM 3 mask`**.
+- **`SAM 3 Auto-Mask` sub-tab:** Type a short phrase such as `shirt`, `calibration strap`, `necklace`, `hand`, or `person` and click **`Generate SAM 3 mask`**.
 - **`Body Parts & Crop-Stitch → Isolate body part`:** Pick `face`, `eyes`, `left_eye`, `right_eye`, `mouth`, `left_hand`, `right_hand`, `left_foot`, `right_foot`, or `head` (optionally tick `Refine coarse box with SAM 3`).
-- **`Body Parts & Crop-Stitch → Generate GNM region mask`:** Optional Apache-2.0 `google/GNM` 729-point facial/intraoral mask (requires optional `google/GNM` weights).
+- **`Body Parts & Crop-Stitch → Generate GNM region mask`:** Optional Apache-2.0 `google/GNM` 729-point facial/intraoral mask (requires optional `google/GNM` weights; see live CPU verification notes in [`reconstruction-alternatives.md`](reconstruction-alternatives.md)).
 
 ---
 
@@ -104,6 +104,22 @@ When fixing a **small detail** (collar, tattoo, jewelry, or hand/fingers), editi
 5. Choose **`Feather`** (default, smooth edge) or **`Poisson (OpenCV)`** blend, keep border color matching enabled, and click **`Stitch refined patch back`**.
    - In our test above, pixels on the resident's face outside the edited patch had **exact `0` pixel difference** (`face pixel diff = 0`).
    - You can upload multiple candidate patches and re-stitch without re-cropping.
+
+---
+
+## 3B. Handling Obstructed or Deformed Photos (Crash-Test Dummy Example — Non-Passport Only)
+
+When a submitted photo shows a small background subject, an obstruction (strap, tape, clutter), or a dented/deformed area, use **`Prep & Mask → Reconstruct & Patch`** with our synthetic **deformed crash-test dummy** training example. **Never** use upscaled, mirrored, patched, or mesh-reconstructed images for official Singapore ICA `400×514` passport submissions (`Output 1`).
+
+![Deformed crash-test dummy reconstruction workflow](images/home-staff-guide/guide_visual_reconstruct_dummy.png)
+
+### Steps
+1. **Crop the target subject:** In **`Prep & Mask → Crop & Face Frame`**, isolate the small background dummy (away from the foreground subject) and run **`Reconstruct & Patch → Upscale crop`** (`Kandinsky ImageSR 2.0` 4× ComfyUI graph export on GPU, or CPU Lanczos fallback for preview).
+2. **Mask only the damaged or obstructed area:** In **`Paint Mask`**, brush white over the dented cheek and blue calibration strap, leaving the intact side and background black (`0` pixel drift outside the mask).
+3. **Mirror or paste a donor patch:** Open **`Reconstruct & Patch`**:
+   - For **Symmetry mirror** (when one side is intact), adjust **`Midline X %`** (e.g., `64.0%` on our tilted dummy example) and **`Tilt deg`** (e.g., `-6.0°`) so the dashed orange midline runs cleanly down the center ridge before mirroring — avoid leaving the slider at `50%` on off-center or tilted subjects.
+   - For **Donor patch**, upload a clean reference photo (or select a clean crop) and blend inside the mask. Both modes verify `outside_mask_max_diff = 0`.
+4. **Build the 3D structural guide (optional):** Click **`Build 3D reconstruction guide`** to produce a canonical or Apache-2.0 `google/GNM` mesh/depth/normal guide (see [`reconstruction-alternatives.md`](reconstruction-alternatives.md) for live CPU test results on `gnm_head.npz`, `gnm_body.npz`, `gnm_openxr_head.npz`, `glr_edge_xxs`, and `openxr_mapper`, plus companion repo tools such as `DepthAnything V3`, `SinglePosePerson`, and `SparkReferenceSheet`).
 
 ---
 

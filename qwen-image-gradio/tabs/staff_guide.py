@@ -72,30 +72,36 @@ _PASSPORT_ATTIRE_STRIP = (
     "Output 1 is strictly non-generative (ICA 400×514 crop). Flagged photos wait blurred/boxed in the Review queue with a face-protected attire mask.",
 )
 
+_RECONSTRUCT_DUMMY_STRIP = (
+    "guide_visual_reconstruct_dummy.webp",
+    "Four-panel deformed crash-test dummy example showing manual crop skipping a foreground selfie dummy, 4x upscale with magenta mask on dent and strap, symmetry mirror with zero diff outside mask, and 3D mesh normal and depth guide",
+    "Training mannequin example (no real humans or medical imagery): 1. Manual crop skipping foreground dummy · 2. 4× upscale + mask dent/strap · 3. Symmetry mirror / donor patch (outside diff = 0) · 4. 3D mesh Normal + Depth guide.",
+)
+
 TAB_GUIDES: dict[str, dict] = {
     "Prep & Mask": {
-        "images": [_MASK_STRIP, _CROP_STITCH_STRIP],
+        "images": [_MASK_STRIP, _CROP_STITCH_STRIP, _RECONSTRUCT_DUMMY_STRIP],
         "steps_md": """
 ### How to select an area & build a replacement mask
 
 | Mask / overlay | Meaning | When to use |
 | --- | --- | --- |
-| **White** (binary mask) | **Replace / Edit** | Shirt, hospital gown, background, tattoo, jewelry, or clutter |
-| **Black** (binary mask) | **Protect / Keep safe** | Always keep the resident's **face & head black** during attire edits |
+| **White** (binary mask) | **Replace / Edit** | Shirt, jacket, background, calibration strap, dent, tattoo, or clutter |
+| **Black** (binary mask) | **Protect / Keep safe** | Always keep the subject's **face & head black** during attire edits |
 | **Magenta overlay** (`Model Preview`) | Exact swap region | Clothing swaps, face/head swaps, selective edits |
-| **Red inner outline** (`Model Preview`) | Exact removal outline | Removing tattoos, necklaces, watches, hospital tubes, or objects |
+| **Red inner outline** (`Model Preview`) | Exact removal outline | Removing straps, stickers, necklaces, watches, dents, or objects |
 
 **Step-by-step workflow:**
 1. **Frame the photo (`Crop & Face Frame`):** click **Auto-crop face (min 256 px)**, or drag **Left / Top / Right / Bottom %** and click **Apply crop**. Use **Target ratio** + **Pad / Crop** → **Apply aspect** until the status bar shows `Qwen: OK (×32) | Ideogram: OK`.
-2. **Paint a mask (`Paint Mask`):** click **Load prepared image into mask canvas**, brush **only** over the area to replace (leave the face unpainted), then click **Apply painted mask**.
+2. **Paint a mask (`Paint Mask`):** click **Load prepared image into mask canvas**, brush **only** over the area to replace (leave intact features unpainted), then click **Apply painted mask**.
 3. **Refine edges:** set **Expand/Shrink px** to `+8` to `+16` and click **Refine mask** for a smooth blending margin. Use **Invert mask** if you painted the area to *keep* by mistake, or **Clear mask** to restart.
 4. **Verify (`Model Preview`):** pick **Magenta overlay** (swap), **Red outline** (removal), or **Mask only**, then click **Update preview**.
 5. **Small-area edits (`Body Parts & Crop-Stitch`):** isolate a part or keep your painted mask → click **Crop for refinement** → keep **Set Qwen output to 0×0** checked → click **Send to Qwen (Scene + Mask)** → upload the edited patch into **Refined patch** → click **Stitch refined back**.
-6. **Obstructed / tiny / accident-deformed photos (`Reconstruct & Patch` — non-passport only):**
-   - For family selfies with a foreground visitor, **do not rely on Auto-crop face** — crop the resident manually with **Left / Top / Right / Bottom %** first.
+6. **Obstructed / tiny / deformed photos (`Reconstruct & Patch` — crash-test dummy example, non-passport only):**
+   - When a **foreground dummy/person** dominates a selfie, **do not rely on Auto-crop face** — crop the target subject manually with **Left / Top / Right / Bottom %** first.
    - Enlarge the tiny crop **2× or 4×** (**CPU Lanczos** immediately, or **Kandinsky ImageSR 2.0** via `COMFY_URL` / **Export Kandinsky 4× ComfyUI JSON**).
-   - Patch oxygen masks, tubes, or bed rails with **Apply donor patch inside mask**, or mirror the healthy side for unilateral trauma with **Mirror healthy side inside mask** (unmasked pixels stay bit-identical).
-   - Generate a symmetrized **Normal + Depth** 3D graph-mesh guide (`google/GNM` when installed, or canonical 3D face fallback) to guide downstream low-denoise blending.
+   - Patch a crossing strap or surface obstruction with **Apply donor patch inside mask**, or mirror the intact cheek onto a dented panel with **Mirror healthy side inside mask** (adjust **Midline X %** for angled heads; unmasked pixels stay bit-identical).
+   - Generate a symmetrized **Normal + Depth** 3D graph-mesh guide (`google/GNM` v4 Head/Body when staged on Drive/Colab, or canonical 3D face fallback). Companion ComfyUI nodes in this repo (`DepthAnything V3`, `Florence-2`, `SinglePosePerson`, `SparkReferenceSheet`) can assist with depth isolation and multi-view prep.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -111,17 +117,17 @@ TAB_GUIDES: dict[str, dict] = {
 """,
     },
     "Batch photo prep": {
-        "images": [_PASSPORT_ATTIRE_STRIP],
+        "images": [_PASSPORT_ATTIRE_STRIP, _RECONSTRUCT_DUMMY_STRIP],
         "steps_md": """
-### Processing multiple residents in 1 stage-batched pass
+### Processing multiple subjects in 1 stage-batched pass
 
 1. **Confirm consent first:** tick **Patient consent confirmed for photo cropping and administrative editing** (processing fails closed without it).
-2. **Upload photos:** drop one or more resident photos into **Upload patient photos (batch)**.
+2. **Upload photos:** drop one or more photos into **Upload patient photos (batch)**.
 3. **Check triage rules:**
    - **Minimum target age** (default `55`, hard safety floor `18`) ignores younger bystanders in group shots.
    - Keep **Isolate single qualifying elderly subject** unless you want all multi-person photos held for review.
    - Keep **Flag & segment unclothed/exposed anatomy for human review before editing** checked.
-4. **Pick outputs:** Output 1 (**SG ICA `400×514` passport**) is **strictly non-generative**. Low-resolution (`< 120 px`) or lower-face obstructed photos (e.g., oxygen/surgical masks) are automatically flagged `ica_ready: False` and quarantined as `review_required`. Outputs 2–4 (upper-body attire cleanup, side views, full-body views) run only after triage/approval.
+4. **Pick outputs:** Output 1 (**SG ICA `400×514` passport**) is **strictly non-generative**. Low-resolution (`< 120 px`) or lower-face obstructed photos (like the calibration strap on the training crash-test dummy) are automatically flagged `ica_ready: False` and quarantined as `review_required`. Outputs 2–4 (upper-body attire cleanup, side views, full-body views) run only after triage/approval.
 5. **Run Pass 1:** click **Run batch pass (Triage → Segment → Passport)**. Each stage runs across the whole batch and releases its model before loading the next stage.
 6. **Review flagged items:** inspect blurred/boxed previews in **Review queue**, or click **Open first flagged item in Prep & Mask →** to manually crop, 4× upscale, and repair non-passport copies in **Reconstruct & Patch**. Tick approved IDs and click **Generate outputs for approved items (Stage 3)**.
 """,
@@ -130,8 +136,8 @@ TAB_GUIDES: dict[str, dict] = {
 
 | Message / Alert | What it means | Action to take |
 | --- | --- | --- |
-| `Patient consent must be confirmed before running batch photo processing.` | Consent box unchecked. | Verify resident/representative consent, tick the box, and re-run. |
-| `Face crop too small` / `Possible lower-face obstruction detected` | Resident is tiny in background or wearing a medical mask. | Do **not** submit as an ICA passport photo. Open in **Prep & Mask** → manual crop → 4× upscale → **Reconstruct & Patch** for non-passport records only. |
+| `Patient consent must be confirmed before running batch photo processing.` | Consent box unchecked. | Verify subject/representative consent, tick the box, and re-run. |
+| `Face crop too small` / `Possible lower-face obstruction detected` | Subject is tiny in background or lower face is obstructed (e.g., dummy strap example). | Do **not** submit as an ICA passport photo. Open in **Prep & Mask** → manual crop → 4× upscale → **Reconstruct & Patch** for non-passport records only. |
 | `Exposed anatomy flagged for review` | Detector spotted exposed skin above threshold. | Inspect blurred/boxed preview in **Review queue**; approve for `attire_prepass` or adjust mask in **Prep & Mask**. |
 | `Select at least one item to approve for Stage 3` | No IDs ticked in approval list. | Tick the reviewed item ID(s) before clicking **Generate outputs for approved items (Stage 3)**. |
 | `Out of memory` / GPU busy | Another large model holds VRAM. | Run **Free VRAM** in the Live Console, leave dry-run on to check triage first, or reduce batch outputs. |
@@ -142,11 +148,11 @@ TAB_GUIDES: dict[str, dict] = {
         "steps_md": """
 ### Editing with masks & references (Qwen-Image 2.1)
 
-1. **Upload once:** use **Photo tray** above or prepare the photo in **Prep & Mask** first.
-2. **Keep dimensions matched:** when editing a cropped patch or face/attire swap, click **Match Image 1 size (0×0)** inside **Settings** (or leave **Set Qwen output to 0×0** checked when sending from **Prep & Mask**).
-3. **Check mask recipe:** selective swap LoRAs expect a **magenta overlay** mask; removal LoRAs expect a **red inner outline** mask. Keep the resident's face unpainted (black) for clothing/jewelry edits.
+1. **Upload once:** use **Photo tray** above or prepare the photo in **Prep & Mask** first (for multi-subject scenes like the crash-test dummy selfie, manually crop & 4× upscale first).
+2. **Keep dimensions matched:** when editing a cropped patch, strap removal, or dent repair, click **Match Image 1 size (0×0)** inside **Settings** (or leave **Set Qwen output to 0×0** checked when sending from **Prep & Mask**).
+3. **Check mask recipe:** selective swap LoRAs expect a **magenta overlay** mask; removal LoRAs expect a **red inner outline** mask. Keep intact face regions unpainted (black) for clothing or patch edits.
 4. **Pick LoRAs carefully:** stacking more than 4 LoRAs often degrades quality. Switching models reloads weights (a couple of minutes).
-5. **Save & inspect:** each output is saved with a `.json` settings record (see the **Status** box for path). Use **Send this image to** below the result to pass it to **Prep & Mask** or **NSFW check**.
+5. **Save & inspect:** each output is saved with a `.json` settings record (see the **Status** box for path). Use **Send this image to** below the result to pass it to **Prep & Mask**, **NSFW check**, or an optional **Kandinsky ImageSR 2.0** / `SparkReferenceSheet` workflow.
 """,
         "errors_md": """
 ### Common messages & fixes
@@ -165,8 +171,8 @@ TAB_GUIDES: dict[str, dict] = {
 ### Quick steps (Ideogram 4.6 dev)
 
 1. **Text-to-image:** write a clear prompt and click **Generate**. Leave **Guidance** at `1` unless adding a negative prompt.
-2. **Edits / face consistency:** 1–5 clean head-and-shoulders refs on a plain backdrop work best (app caps at 6). Use **Prep & Mask** first to crop/pad Image 1 (min 256 px, max 6:1 ratio).
-3. **Preserve identity:** keep **Snapback ON** for targeted edits and end your prompt with an explicit keep clause (e.g., *"keep exact face, glasses, hair, and lighting"*).
+2. **Edits / identity consistency:** 1–5 clean head-and-shoulders refs on a plain backdrop work best (app caps at 6). Use **Prep & Mask** first to crop/pad Image 1 (min 256 px, max 6:1 ratio) or apply a donor/symmetry pre-patch (e.g., removing the strap on the crash-test dummy example).
+3. **Preserve identity:** keep **Snapback ON** for targeted edits and end your prompt with an explicit keep clause (e.g., *"keep exact head shape, markers, lighting, and background"*).
 4. **One big model at a time:** running Ideogram automatically unloads Qwen-Image from GPU memory (and vice versa).
 """,
         "errors_md": """
@@ -186,7 +192,7 @@ TAB_GUIDES: dict[str, dict] = {
 
 1. Choose **Task** (`detect`, `segment`, `pose`, `obb`, `classify`) and model size (`n` fastest, `x` most accurate).
 2. Upload an image (or video in the Video tab) and click **Run**.
-3. Use `pose` to inspect 17 body keypoints before cropping hands/limbs in **Prep & Mask**.
+3. Use `pose` to inspect 17 body keypoints before cropping hands/limbs in **Prep & Mask**. Companion ComfyUI node **`SinglePosePerson`** helps isolate one subject in multi-person scenes, and **`google/GNM` v4 Body** (`gnm_body.npz`) provides a 64-joint 3D scaffold.
 4. Click **Send this image to** under the result to continue in another tool.
 """,
         "errors_md": """
@@ -203,8 +209,8 @@ TAB_GUIDES: dict[str, dict] = {
         "steps_md": """
 ### Quick steps (SAM 3 · Ultralytics)
 
-1. Upload an image and pick prompt mode: text phrase (e.g., `shirt`, `hand`, `person`), example box, click point, or YOLO26 box.
-2. Adjust detection threshold if too much or too little is selected.
+1. Upload an image and pick prompt mode: text phrase (e.g., `shirt`, `strap`, `dent`, `hand`, `person`), example box, click point, or YOLO26 box.
+2. Adjust detection threshold if too much or too little is selected. Tip: companion repo node **`Florence-2`** / **`Locate SAM Boxes`** can auto-describe obstructions to generate prompts.
 3. For manual mask touch-ups (painting, expanding, inverting, or Crop & Stitch), open the image in **Prep & Mask**.
 """,
         "errors_md": """
@@ -221,7 +227,7 @@ TAB_GUIDES: dict[str, dict] = {
         "steps_md": """
 ### Quick steps (Concept segmentation)
 
-1. Upload an image and type one concept phrase (e.g., `glasses`, `necklace`, `hospital gown`).
+1. Upload an image and type one concept phrase (e.g., `glasses`, `necklace`, `calibration strap`).
 2. Run segmentation to outline every matching region in the image.
 3. For face-protected attire masks or Crop & Stitch editing, switch to **Prep & Mask**.
 """,
