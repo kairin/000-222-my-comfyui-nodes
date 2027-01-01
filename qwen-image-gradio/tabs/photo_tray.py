@@ -114,6 +114,29 @@ def _asset_copy(asset: dict | None) -> dict | None:
     return dict(asset) if asset is not None else None
 
 
+_IMAGE_SUFFIXES = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".bmp",
+        ".gif",
+        ".tif",
+        ".tiff",
+        ".heic",
+        ".heif",
+    }
+)
+
+
+def _looks_like_image_path(value: str) -> bool:
+    stripped = value.strip()
+    if not stripped or "\n" in stripped:
+        return False
+    return Path(stripped).suffix.lower() in _IMAGE_SUFFIXES
+
+
 def _normalize_items(filepaths) -> list:
     if not filepaths:
         return []
@@ -121,10 +144,9 @@ def _normalize_items(filepaths) -> list:
         return [filepaths]
     if isinstance(filepaths, tuple) and len(filepaths) == 2:
         first, second = filepaths
-        if (
-            isinstance(first, (str, Path))
-            and isinstance(second, str)
-            and not Path(second).is_file()
+        if isinstance(first, (str, Path)) and (
+            second is None
+            or (isinstance(second, str) and not _looks_like_image_path(second))
         ):
             return [filepaths]
     if isinstance(filepaths, Iterable):
