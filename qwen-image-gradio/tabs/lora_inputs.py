@@ -87,7 +87,7 @@ def background(refs):
     first = refs[0]
     path = first[0] if isinstance(first, (tuple, list)) else first
     with Image.open(path) as photo:
-        return photo.convert("RGBA")
+        return ImageOps.exif_transpose(photo).convert("RGBA")
 
 
 def painted_mask(editor):
@@ -119,7 +119,114 @@ def preview_mask(editor, uploaded):
         )
     if painted is None and uploaded is None:
         raise gr.Error("Paint on the photo or upload a mask first.")
-    return painted if painted is not None else uploaded
+    if painted is not None:
+        return painted
+    return uploaded.convert("L").point(lambda p: 255 if p > 127 else 0)
+
+
+def recipe_summary(
+    mode: str,
+    *,
+    ref_count: int = 0,
+    has_second: bool = False,
+    has_mask: bool = False,
+) -> str:
+    """Return concise Image 1 / Image 2 / Image 3 slot instructions and readiness."""
+    ratio_tip = "Set Width=0, Height=0 to preserve the reference aspect ratio."
+    has_ref = ref_count >= 1
+    has_pair = has_second or ref_count >= 2
+    if not mode:
+        if has_ref:
+            return (
+                f"Ready ({ref_count} ref{'s' if ref_count != 1 else ''}) · "
+                f"Image 1–{ref_count} sent as ordered. {ratio_tip}"
+            )
+        return f"Text-to-image (or add up to 10 refs). {ratio_tip}"
+    if mode == "head":
+        ready = has_ref and has_pair
+        status = (
+            "Ready"
+            if ready
+            else "Needs Image 1 (target scene) and Image 2 (reference head)"
+        )
+        return (
+            f"{status} · Image 1: target scene · Image 2: reference head. {ratio_tip}"
+        )
+    if mode == "body":
+        ready = has_ref and has_pair
+        status = (
+            "Ready"
+            if ready
+            else "Needs Image 1 (target scene) and Image 2 (reference person)"
+        )
+        return (
+            f"{status} · Image 1: target scene · Image 2: reference person. {ratio_tip}"
+        )
+    if mode == "selective":
+        already_prepared = ref_count == 3 and not has_mask and not has_second
+        ready = already_prepared or (has_ref and has_mask and has_pair)
+        if ready:
+            status = "Ready"
+        else:
+            missing = []
+            if not has_ref:
+                missing.append("Image 1 (group photo)")
+            if not has_mask:
+                missing.append("mask (paint or upload)")
+            if not has_pair:
+                missing.append("Image 3 (reference person)")
+            status = "Needs " + ", ".join(missing)
+        return (
+            f"{status} · Image 1: clean group photo · Image 2: magenta overlay (auto) · "
+            f"Image 3: reference person. {ratio_tip}"
+        )
+    if mode == "outfit":
+        ready = has_ref and has_pair
+        status = (
+            "Ready"
+            if ready
+            else "Needs Image 1 (person to dress) and Image 2 (outfit reference)"
+        )
+        return (
+            f"{status} · Image 1: person to dress · Image 2: outfit reference. "
+            f"{ratio_tip}"
+        )
+    if mode == "viggle":
+        ready = has_ref and has_pair
+        status = (
+            "Ready"
+            if ready
+            else "Needs character sheet(s) in Image 1+ and source scene last"
+        )
+        return (
+            f"{status} · Image 1..N: character sheets · last image: source scene. "
+            f"{ratio_tip}"
+        )
+    if mode == "outpaint":
+        status = "Ready" if has_ref else "Needs Image 1 (original image)"
+        return (
+            f"{status} · Image 1: original image (gray border padded; 0 if pre-padded). "
+            f"{ratio_tip}"
+        )
+    if mode == "angles":
+        status = "Ready" if has_ref else "Needs Image 1 (subject reference)"
+        return (
+            f"{status} · Image 1: subject reference (<mva> trigger added automatically). "
+            f"{ratio_tip}"
+        )
+    if mode == "remove":
+        if not has_ref:
+            status = "Needs Image 1 (photo to edit)"
+        elif has_mask:
+            status = "Ready (red outline mask)"
+        else:
+            status = "Ready (optional mask adds red outline)"
+        return f"{status} · Image 1: photo to edit. {ratio_tip}"
+    if mode == "consistency":
+        status = "Ready" if has_ref else "Needs Image 1 (image to edit)"
+        return f"{status} · Image 1: image to edit (preserves composition). {ratio_tip}"
+    status = "Ready" if has_ref else "Add Image 1 first"
+    return f"{status} · Image 1: source image. {ratio_tip}"
 
 
 def controls():
@@ -134,59 +241,64 @@ def controls():
     note = gr.Textbox(
         label="Active LoRAs and input order", interactive=False, visible=False
     )
-    with gr.Group(visible=False) as masking:
+    with gr.Column(visible=False) as masking:
         gr.Markdown(
             "**Paint a mask** · Upload the source photo above, then brush over the target here. Use the eraser to correct it."
         )
-        editor = gr.ImageEditor(
-            label="Paint on the first photo",
-            elem_id="qwen-mask-editor",
-            type="pil",
-            image_mode="RGBA",
-            format="png",
-            interactive=True,
-            height=420,
-            sources=[],
-            transforms=(),
-            layers=False,
-            brush=gr.Brush(colors=["#ff00ff"], color_mode="fixed"),
-        )
-        refs.change(
-            background, refs, editor, show_progress="hidden", api_visibility="private"
-        )
-        with gr.Accordion("Use a separate mask file instead", open=False):
-            mask = gr.Image(
-                label="White selects, black preserves",
-                type="filepath" if photo_history.enabled() else "pil",
-                image_mode="L",
+        with gr.Group():
+            editor = gr.ImageEditor(
+                label="Paint on the first photo",
+                elem_id="qwen-mask-editor",
+                type="pil",
+                image_mode="RGBA",
+                format="png",
                 interactive=True,
-                visible=True,
-                height=180,
+                height=420,
+                sources=[],
+                transforms=(),
+                layers=False,
+                brush=gr.Brush(colors=["#ff00ff"], color_mode="fixed"),
             )
-        preview = gr.Button("Preview mask", size="sm")
-        result = gr.Image(
-            label="Mask preview",
-            interactive=False,
-            visible=False,
-            height=180,
-            format="png",
-        )
-        preview.click(
-            lambda art, upload: gr.update(
-                value=preview_mask(art, upload), visible=True
-            ),
-            [editor, mask],
-            result,
-            api_visibility="private",
-        )
-        gr.on(
-            [editor.change, mask.change],
-            lambda: gr.update(visible=False, value=None),
-            outputs=result,
-            queue=False,
-            show_progress="hidden",
-            api_visibility="private",
-        )
+            refs.change(
+                background,
+                refs,
+                editor,
+                show_progress="hidden",
+                api_visibility="private",
+            )
+            with gr.Accordion("Use a separate mask file instead", open=False):
+                mask = gr.Image(
+                    label="White selects, black preserves",
+                    type="filepath" if photo_history.enabled() else "pil",
+                    image_mode="L",
+                    interactive=True,
+                    visible=True,
+                    height=180,
+                )
+            preview = gr.Button("Preview mask", size="sm")
+            result = gr.Image(
+                label="Mask preview",
+                interactive=False,
+                visible=False,
+                height=180,
+                format="png",
+            )
+            preview.click(
+                lambda art, upload: gr.update(
+                    value=preview_mask(art, upload), visible=True
+                ),
+                [editor, mask],
+                result,
+                api_visibility="private",
+            )
+            gr.on(
+                [editor.change, mask.change],
+                lambda: gr.update(visible=False, value=None),
+                outputs=result,
+                queue=False,
+                show_progress="hidden",
+                api_visibility="private",
+            )
     second = gr.Image(
         label="Second reference",
         type="filepath" if photo_history.enabled() else "pil",

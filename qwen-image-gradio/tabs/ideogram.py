@@ -573,6 +573,12 @@ def build(send_to=None) -> dict:
             ui.bind_settings(panel, toggle, compare_toggle)
             encoder = gr.Dropdown(list(ENCODERS), value=STOCK, label="Text encoder")
             encoder_note = ui.note(_picked(STOCK))
+            ui.note(
+                "1–5 clean head-and-shoulders refs on a plain backdrop work best (app caps at 6). "
+                "Image 1 locks output aspect ratio (min 256 px, max 6:1). "
+                "Keep Snapback ON for targeted edits; end prompt with an explicit keep clause "
+                "(face, hair, glasses). Use Prep & Mask to crop or pad first."
+            )
             refs = gr.Gallery(label="Input images (optional: the first is edited, the others are references)",
                               type="filepath", columns=3, object_fit="contain", interactive=True)
             clear_btn = gr.Button("Clear images", variant="secondary")

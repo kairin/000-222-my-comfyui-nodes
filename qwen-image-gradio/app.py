@@ -26,11 +26,22 @@ import qwen_lora
 import torch
 import ui_style as ui
 from PIL import Image
-from tabs import drive_loras, inference_timing, layout, live_console, lora_inputs
+from tabs import common as tab_common
+from tabs import (
+    drive_loras,
+    inference_timing,
+    layout,
+    live_console,
+    lora_inputs,
+    photo_events,
+    photo_history,
+)
 from tabs import generation as gen
 from tabs import gpu as lab_gpu
-from tabs import photo_events, photo_history
 from tabs.common import save_png
+
+open_rgb = getattr(tab_common, "open_rgb", None)
+path_of = getattr(tab_common, "path_of", None)
 
 _local = os.path.expanduser("~/Apps/Qwen-Image-2.1")
 # Local clone if present, else the Hugging Face repo id (e.g. on Colab).
@@ -413,8 +424,7 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
     seed = int(seed)
     if seed < 0:
         seed = random.randrange(2**31)
-    images = [Image.open(p[0] if isinstance(p, (tuple, list)) else p).convert("RGB")
-              for p in (refs or [])]
+    images = [open_rgb(p) for p in (refs or [])]
     if len(images) > 10:
         raise gr.Error("At most 10 reference images.")
     with _lock:
@@ -637,7 +647,7 @@ def qwen_batch_with_selection(
 # module that cannot be imported is left out, with the reason in the log, so one broken tool does not take the app
 # down.
 GROUPS = [
-    ("g-make", "Generate", ["tabs.ideogram"]),   # the Qwen-Image tab comes first (built in build())
+    ("g-make", "Generate", ["tabs.workbench", "tabs.ideogram"]),   # the Qwen-Image tab comes first (built in build())
     ("g-find", "Detect & segment", ["tabs.yolo26", "tabs.sam3_ultra", "tabs.sam3_concept", "tabs.sam3_multiclass",
                                     "tabs.relate_anything"]),
     ("g-sort", "Sort & check", ["tabs.dino_similarity", "tabs.dino_fewshot", "tabs.photo_cull", "tabs.face_age",
@@ -674,8 +684,8 @@ def _sender(lay: layout.Layout, tab_id: str, as_list: bool, source_scope: str | 
 
 
 def _tool_kwargs(tool) -> dict:
-    """Extra build() arguments: the Ideogram tab gets its own "Send this image to" row."""
-    return {"send_to": send_targets(exclude=tool.TAB_ID)} if tool.TAB_ID == "ideogram" else {}
+    """Extra build() arguments: tabs that include their own "Send this image to" row."""
+    return {"send_to": send_targets(exclude=tool.TAB_ID)} if tool.TAB_ID in ("ideogram", "workbench") else {}
 
 
 def build():
@@ -703,6 +713,8 @@ def build():
                         cfg, negative = ui.guidance_inputs()
                     ui.bind_settings(panel, settings)
                     refs, active_note, second, masking, padding, borders, mask, editor = lora_inputs.controls()
+                    recipe_note = ui.note(lora_inputs.recipe_summary(""))
+                    open_wb_btn = gr.Button("Open in Prep & Mask →", size="sm", variant="secondary")
                     encoder_pick = gr.Dropdown(text_encoder_choices(), value=STOCK_ENCODER,
                                                label="Text encoder (swaps Qwen3-VL-8B weights in place)",
                                                elem_id="qwen-text-encoder")
@@ -733,6 +745,18 @@ def build():
                     def update_inputs(picks):
                         return lora_inputs.updates(selected_picks(picks or {}, LORAS), LORAS)
 
+                    def _has_input(val):
+                        return val is not None and (not isinstance(val, (list, tuple)) or len(val) > 0)
+
+                    def update_recipe(picks, ref_items, second_ref, mask_img):
+                        mode = lora_inputs.profile(selected_picks(picks or {}, LORAS), LORAS)
+                        return lora_inputs.recipe_summary(
+                            mode,
+                            ref_count=len(ref_items or []),
+                            has_second=_has_input(second_ref),
+                            has_mask=_has_input(mask_img),
+                        )
+
                     def set_weight(picks, strength, name):
                         picks = dict(picks or {})
                         if name in picks and strength is not None:
@@ -743,6 +767,15 @@ def build():
                                   concurrency_id="lora-picks", concurrency_limit=1)
                     picks_state.change(update_inputs, picks_state, [refs, active_note, second, masking, padding],
                                        show_progress="hidden", api_visibility="private")
+                    gr.on(
+                        [picks_state.change, refs.change, second.change, mask.change],
+                        update_recipe,
+                        [picks_state, refs, second, mask],
+                        recipe_note,
+                        queue=False,
+                        show_progress="hidden",
+                        api_visibility="private",
+                    )
 
                     @gr.render(inputs=[picker, picks_state], triggers=[demo.load, picker.change])
                     def lora_rows(names, picks):
@@ -799,7 +832,24 @@ def build():
                 [out, status, batch_gallery, selection_state, selection_note],
             )
             generation.success(lora_summary, outputs=scan_note, show_progress="hidden", api_visibility="private")
-            return {"image_in": refs, "image_out": out, "send": qwen_send, "selection": selection_state}
+            return {
+                "image_in": refs,
+                "image_out": out,
+                "second_in": second,
+                "mask_in": mask,
+                "open_wb_btn": open_wb_btn,
+                "send": qwen_send,
+                "selection": selection_state,
+            }
+
+        try:
+            from tabs import photo_tray
+
+            tray = photo_tray.build_tray(send_targets())
+        except ImportError as exc:
+            print(f"[tabs] tabs.photo_tray left out: {exc!r}", flush=True)
+            photo_tray = None
+            tray = None
 
         first_tool = len(demo.fns)
         lay = layout.build(TOOL_GROUPS, inline={"g-make": [(*QWEN_TAB, qwen_tab)]}, build_kwargs=_tool_kwargs)
@@ -807,6 +857,8 @@ def build():
         photo_events.bind(tool_events)
         for event in tool_events:
             if event.fn and any(trigger == "click" for _, trigger in event.targets):
+                if getattr(event, "api_visibility", None) == "private":
+                    continue
                 label = event.fn.__name__.strip("_").replace("_", " ")
                 if event.fn.__name__ in (
                     "do_rescan",
@@ -823,6 +875,233 @@ def build():
                     "Qwen-Image" if event.fn in (qwen_batch, qwen_batch_with_selection) else label,
                 )
         list_input = {QWEN_TAB[0]: True, **{t.TAB_ID: getattr(t, "LIST_INPUT", False) for t in TOOLS}}
+        _route_kw = {"queue": False, "show_progress": "hidden", "api_visibility": "private"}
+        qwen_part = lay.parts.get(QWEN_TAB[0]) or {}
+        wb_part = lay.parts.get("workbench") or {}
+        ideo_part = lay.parts.get("ideogram") or {}
+
+        # Qwen -> Workbench ("Open in Prep & Mask →")
+        if qwen_part.get("open_wb_btn") is not None and wb_part.get("image_in") is not None:
+            def _open_qwen_ref_in_wb(ref_items):
+                items = ref_items if isinstance(ref_items, list) else ([ref_items] if ref_items else [])
+                chosen = path_of(items[0]) if items else None
+                if not chosen:
+                    raise gr.Error("Add a reference image first.")
+                return chosen, *lay.select("workbench")
+
+            qwen_part["open_wb_btn"].click(
+                _open_qwen_ref_in_wb,
+                inputs=[qwen_part["image_in"]],
+                outputs=[wb_part["image_in"], *lay.tabs_for("workbench")],
+                **_route_kw,
+            )
+
+        # Photo Tray -> tabs
+        if tray and photo_tray is not None:
+            def _tray_selected_path():
+                asset = photo_tray.selected_asset(None)
+                chosen = asset.get("path") if isinstance(asset, dict) else None
+                if not chosen:
+                    raise gr.Error("Select an image in the Photo Tray first.")
+                return chosen
+
+            if tray.get("open_wb_btn") is not None and wb_part.get("image_in") is not None:
+                tray["open_wb_btn"].click(
+                    lambda: (_tray_selected_path(), *lay.select("workbench")),
+                    outputs=[wb_part["image_in"], *lay.tabs_for("workbench")],
+                    **_route_kw,
+                )
+            if tray.get("send_qwen_scene_btn") is not None and qwen_part.get("image_in") is not None:
+                tray["send_qwen_scene_btn"].click(
+                    lambda: ([_tray_selected_path()], *lay.select(QWEN_TAB[0])),
+                    outputs=[qwen_part["image_in"], *lay.tabs_for(QWEN_TAB[0])],
+                    **_route_kw,
+                )
+            if tray.get("send_qwen_second_btn") is not None and qwen_part.get("second_in") is not None:
+                tray["send_qwen_second_btn"].click(
+                    lambda: (_tray_selected_path(), *lay.select(QWEN_TAB[0])),
+                    outputs=[qwen_part["second_in"], *lay.tabs_for(QWEN_TAB[0])],
+                    **_route_kw,
+                )
+            if tray.get("send_ideogram_btn") is not None and ideo_part.get("image_in") is not None:
+                tray["send_ideogram_btn"].click(
+                    lambda: ([_tray_selected_path()], *lay.select("ideogram")),
+                    outputs=[ideo_part["image_in"], *lay.tabs_for("ideogram")],
+                    **_route_kw,
+                )
+            tray_target_ids = [
+                tid for tid, _ in send_targets() if lay.parts.get(tid, {}).get("image_in") is not None
+            ]
+            if (
+                tray.get("send_target_btn") is not None
+                and tray.get("target_dd") is not None
+                and tray_target_ids
+            ):
+                inner_groups = list(lay.inner.items())
+
+                def _send_tray_target(target_id):
+                    if not target_id or target_id not in tray_target_ids:
+                        raise gr.Error("Choose a destination tool first.")
+                    chosen = _tray_selected_path()
+                    value = [chosen] if list_input.get(target_id, False) else chosen
+                    comp_updates = [value if tid == target_id else gr.update() for tid in tray_target_ids]
+                    group_id = lay.group_of[target_id]
+                    inner_updates = [
+                        gr.Tabs(selected=target_id) if gid == group_id else gr.update()
+                        for gid, _ in inner_groups
+                    ]
+                    return [*comp_updates, gr.Tabs(selected=group_id), *inner_updates]
+
+                tray["send_target_btn"].click(
+                    _send_tray_target,
+                    inputs=[tray["target_dd"]],
+                    outputs=[
+                        *[lay.parts[tid]["image_in"] for tid in tray_target_ids],
+                        lay.outer,
+                        *[comp for _, comp in inner_groups],
+                    ],
+                    **_route_kw,
+                )
+
+        # Workbench action buttons -> Qwen / Ideogram / Photo Tray
+        wb_actions = wb_part.get("wb_actions") or {}
+        if wb_actions:
+            wb_img_out = wb_part.get("image_out")
+            wb_mask_out = wb_part.get("mask_out")
+            wb_state = wb_part.get("wb_state")
+
+            def _wb_prepared(img_val, state_val=None):
+                chosen = path_of(img_val)
+                if not chosen and isinstance(state_val, dict):
+                    chosen = state_val.get("prepared") or state_val.get("source")
+                if not chosen:
+                    raise gr.Error("Prepare an image in Prep & Mask first.")
+                return chosen
+
+            def _wb_mask(mask_val, state_val=None):
+                chosen = path_of(mask_val)
+                if not chosen and isinstance(state_val, dict):
+                    chosen = state_val.get("mask")
+                return chosen or None
+
+            wb_img_inputs = [wb_img_out, wb_state] if wb_state is not None else [wb_img_out]
+
+            if (
+                wb_actions.get("send_qwen_scene_mask") is not None
+                and wb_img_out is not None
+                and qwen_part.get("image_in") is not None
+                and qwen_part.get("mask_in") is not None
+            ):
+                sm_inputs = [wb_img_out]
+                if wb_mask_out is not None:
+                    sm_inputs.append(wb_mask_out)
+                if wb_state is not None:
+                    sm_inputs.append(wb_state)
+
+                def _wb_to_qwen_scene_mask(*vals):
+                    img_val = vals[0]
+                    mask_val = vals[1] if wb_mask_out is not None else None
+                    state_val = vals[-1] if wb_state is not None else None
+                    prepared = _wb_prepared(img_val, state_val)
+                    mask_path = _wb_mask(mask_val, state_val)
+                    return [prepared], (mask_path if mask_path is not None else gr.update()), *lay.select(QWEN_TAB[0])
+
+                wb_actions["send_qwen_scene_mask"].click(
+                    _wb_to_qwen_scene_mask,
+                    inputs=sm_inputs,
+                    outputs=[qwen_part["image_in"], qwen_part["mask_in"], *lay.tabs_for(QWEN_TAB[0])],
+                    **_route_kw,
+                )
+
+            if (
+                wb_actions.get("send_qwen_second") is not None
+                and wb_img_out is not None
+                and qwen_part.get("second_in") is not None
+            ):
+                def _wb_to_qwen_second(*vals):
+                    img_val = vals[0]
+                    state_val = vals[1] if wb_state is not None else None
+                    return _wb_prepared(img_val, state_val), *lay.select(QWEN_TAB[0])
+
+                wb_actions["send_qwen_second"].click(
+                    _wb_to_qwen_second,
+                    inputs=wb_img_inputs,
+                    outputs=[qwen_part["second_in"], *lay.tabs_for(QWEN_TAB[0])],
+                    **_route_kw,
+                )
+
+            if (
+                wb_actions.get("send_ideogram_base") is not None
+                and wb_img_out is not None
+                and ideo_part.get("image_in") is not None
+            ):
+                def _wb_to_ideogram_base(*vals):
+                    img_val = vals[0]
+                    state_val = vals[1] if wb_state is not None else None
+                    return [_wb_prepared(img_val, state_val)], *lay.select("ideogram")
+
+                wb_actions["send_ideogram_base"].click(
+                    _wb_to_ideogram_base,
+                    inputs=wb_img_inputs,
+                    outputs=[ideo_part["image_in"], *lay.tabs_for("ideogram")],
+                    **_route_kw,
+                )
+
+            if (
+                wb_actions.get("add_ideogram_ref") is not None
+                and wb_img_out is not None
+                and ideo_part.get("image_in") is not None
+            ):
+                ideo_tool = next((t for t in TOOLS if t.TAB_ID == "ideogram"), None)
+                max_refs = int(getattr(ideo_tool, "MAX_REFS", 6))
+
+                def _wb_add_ideogram_ref(*vals):
+                    img_val = vals[0]
+                    current_refs = vals[-1]
+                    state_val = vals[1] if wb_state is not None else None
+                    prepared = _wb_prepared(img_val, state_val)
+                    existing = [path_of(item) for item in (current_refs or []) if path_of(item)]
+                    if len(existing) >= max_refs:
+                        raise gr.Error(f"Ideogram accepts at most {max_refs} reference images.")
+                    return [*existing, prepared], *lay.select("ideogram")
+
+                wb_actions["add_ideogram_ref"].click(
+                    _wb_add_ideogram_ref,
+                    inputs=[*wb_img_inputs, ideo_part["image_in"]],
+                    outputs=[ideo_part["image_in"], *lay.tabs_for("ideogram")],
+                    **_route_kw,
+                )
+
+            if (
+                wb_actions.get("save_tray") is not None
+                and wb_img_out is not None
+                and tray
+                and photo_tray is not None
+            ):
+                save_inputs = [wb_img_out]
+                if wb_mask_out is not None:
+                    save_inputs.append(wb_mask_out)
+                if wb_state is not None:
+                    save_inputs.append(wb_state)
+
+                def _wb_save_to_tray(*vals):
+                    img_val = vals[0]
+                    mask_val = vals[1] if wb_mask_out is not None else None
+                    state_val = vals[-1] if wb_state is not None else None
+                    prepared = _wb_prepared(img_val, state_val)
+                    mask_path = _wb_mask(mask_val, state_val)
+                    photo_tray.ingest_files(None, [prepared], kind="crop")
+                    if mask_path is not None:
+                        photo_tray.ingest_files(None, [mask_path], kind="mask")
+                    return photo_tray.snapshot(None)
+
+                wb_actions["save_tray"].click(
+                    _wb_save_to_tray,
+                    inputs=save_inputs,
+                    outputs=[tray["gallery"], tray["status"]],
+                    **_route_kw,
+                )
+
         # "Send this image to": every button goes to the image input of its tab, then opens that tab (and its group)
         for source_tab_id, part in lay.parts.items():
             source = part.get("image_out")
