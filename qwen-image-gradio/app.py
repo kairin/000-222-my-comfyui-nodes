@@ -135,7 +135,11 @@ def _load(path: str):
     if OFFLOAD:
         pipe.enable_model_cpu_offload()
     else:
-        pipe.to("cuda")
+        try:
+            pipe.to("cuda")
+        except Exception:
+            pipe = None
+            raise
     return pipe
 
 
@@ -235,6 +239,21 @@ def unload_pipe() -> None:
         torch.cuda.empty_cache()
 
 
+def _cleanup_after_oom() -> None:
+    try:
+        lab_gpu.unclaim_heavy(HEAVY_NAME)
+    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+        print(f"[{HEAVY_NAME}] unclaim_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+    try:
+        unload_pipe()
+    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+        print(f"[{HEAVY_NAME}] unload_pipe after OOM failed: {cleanup_exc!r}", flush=True)
+    try:
+        lab_gpu.release_all_heavy()
+    except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original OOM error
+        print(f"[{HEAVY_NAME}] release_all_heavy after OOM failed: {cleanup_exc!r}", flush=True)
+
+
 def get_pipe(model: str = STANDARD):
     """The pipeline of `model`: the standard model, or a variant from MODEL_VARIANTS (an unknown name = the standard).
 
@@ -246,9 +265,19 @@ def get_pipe(model: str = STANDARD):
         unload_pipe()
     if _pipe is None:
         lab_gpu.claim_heavy(HEAVY_NAME, unload_pipe)   # frees Ideogram (or another big model) first
-        pipe = _load(model_dir(model))
-        _tkeys = set(pipe.transformer.state_dict().keys())
-        _pipe, _pipe_model = pipe, model
+        try:
+            pipe = _load(model_dir(model))
+            _tkeys = set(pipe.transformer.state_dict().keys())
+            _pipe, _pipe_model = pipe, model
+        except Exception as exc:
+            if lab_gpu.is_oom_error(exc):
+                _cleanup_after_oom()
+            else:
+                try:
+                    lab_gpu.unclaim_heavy(HEAVY_NAME)
+                except Exception as cleanup_exc:  # noqa: BLE001 - preserve the original error
+                    print(f"[{HEAVY_NAME}] unclaim_heavy after load failure failed: {cleanup_exc!r}", flush=True)
+            raise
     return _pipe
 
 
@@ -401,60 +430,65 @@ def generate(prompt, negative, refs, width, height, steps, cfg, seed, lora_state
         origin = live_console.model_source(source)
         live_console.log(f"{origin} · BF16 · {'CPU offload' if OFFLOAD else 'CUDA'}")
         reused = _pipe is not None and _pipe_model == model
-        with timing.stage("Model reuse" if reused else "Model loading"):
-            pipe = get_pipe(model)
-        runtime = inference_timing.runtime_info(pipe)
-        live_console.log(f"Attention · Auto · PyTorch Flash SDP built: {runtime['flash_sdp_built']}, "
-                         f"enabled: {runtime['flash_sdp_enabled']} · kernel not traced")
-        live_console.log(f"Compiled transformer: {runtime['compiled_transformer']}")
-        live_console.log(f"Pipeline ready · {len(picks)} LoRAs")
-        encoder_name = text_encoder if text_encoder in TEXT_ENCODERS else STOCK_ENCODER
-        with timing.stage("Text encoder"):
-            te_copy = apply_text_encoder(pipe, encoder_name, source)
-        if te_copy:
-            live_console.log(f"Text encoder · switched to {encoder_name} in {te_copy:.1f}s")
-        with timing.stage("LoRA setup"):
-            lora_note = apply_loras(pipe, picks)
-        steps = denoise_steps(pipe, steps)
+        try:
+            with timing.stage("Model reuse" if reused else "Model loading"):
+                pipe = get_pipe(model)
+            runtime = inference_timing.runtime_info(pipe)
+            live_console.log(f"Attention · Auto · PyTorch Flash SDP built: {runtime['flash_sdp_built']}, "
+                             f"enabled: {runtime['flash_sdp_enabled']} · kernel not traced")
+            live_console.log(f"Compiled transformer: {runtime['compiled_transformer']}")
+            live_console.log(f"Pipeline ready · {len(picks)} LoRAs")
+            encoder_name = text_encoder if text_encoder in TEXT_ENCODERS else STOCK_ENCODER
+            with timing.stage("Text encoder"):
+                te_copy = apply_text_encoder(pipe, encoder_name, source)
+            if te_copy:
+                live_console.log(f"Text encoder · switched to {encoder_name} in {te_copy:.1f}s")
+            with timing.stage("LoRA setup"):
+                lora_note = apply_loras(pipe, picks)
+            steps = denoise_steps(pipe, steps)
 
-        def on_step(_p, i, _t, kw):
-            timing.step(i + 1, steps)
-            live_console.log(f"Sampling · step {i + 1}/{steps}")
-            progress((i + 1) / steps, desc=f"Step {i + 1}/{steps}")
-            return kw
+            def on_step(_p, i, _t, kw):
+                timing.step(i + 1, steps)
+                live_console.log(f"Sampling · step {i + 1}/{steps}")
+                progress((i + 1) / steps, desc=f"Step {i + 1}/{steps}")
+                return kw
 
-        kwargs = {
-            "prompt": prompt,
-            "num_inference_steps": steps,
-            "true_cfg_scale": float(cfg),
-            "generator": torch.Generator("cuda").manual_seed(seed),
-            "callback_on_step_end": on_step,
-        }
-        if negative and negative.strip() and float(cfg) > 1:
-            kwargs["negative_prompt"] = negative
-        if images:
-            kwargs["image"] = images if len(images) > 1 else images[0]
-            if mode == "outpaint":
-                kwargs["output_resolution"] = round(math.sqrt(images[0].width * images[0].height))
-            elif int(width) > 0 and int(height) > 0:
+            kwargs = {
+                "prompt": prompt,
+                "num_inference_steps": steps,
+                "true_cfg_scale": float(cfg),
+                "generator": torch.Generator("cuda").manual_seed(seed),
+                "callback_on_step_end": on_step,
+            }
+            if negative and negative.strip() and float(cfg) > 1:
+                kwargs["negative_prompt"] = negative
+            if images:
+                kwargs["image"] = images if len(images) > 1 else images[0]
+                if mode == "outpaint":
+                    kwargs["output_resolution"] = round(math.sqrt(images[0].width * images[0].height))
+                elif int(width) > 0 and int(height) > 0:
+                    kwargs["width"], kwargs["height"] = int(width), int(height)
+            else:
                 kwargs["width"], kwargs["height"] = int(width), int(height)
-        else:
-            kwargs["width"], kwargs["height"] = int(width), int(height)
-        vae = vae_choice if vae_choice in EXTRA_VAES else ORIGINAL
-        original_img, diff = None, None
-        if vae == ORIGINAL:
-            with timing.observe(pipe):
-                img = pipe(**kwargs).images[0]
-        else:  # one denoising run; both VAEs decode the same latents, so any difference comes from the VAE alone
-            with capture_decode(pipe.vae) as cap, timing.observe(pipe):
-                original_img = pipe(**kwargs).images[0]
-            live_console.log("Decoding with alternate VAE")
-            progress(1, desc=f"Decoding with VAE {vae}...")
-            with timing.stage("Alternate VAE load and decode"):
-                img = decode_with(pipe, get_vae(vae), cap.z)
-            diff = image_diff(img, original_img)
-        timings = timing.finish()
-        dt = timings["Generation total"]
+            vae = vae_choice if vae_choice in EXTRA_VAES else ORIGINAL
+            original_img, diff = None, None
+            if vae == ORIGINAL:
+                with timing.observe(pipe):
+                    img = pipe(**kwargs).images[0]
+            else:  # one denoising run; both VAEs decode the same latents, so any difference comes from the VAE alone
+                with capture_decode(pipe.vae) as cap, timing.observe(pipe):
+                    original_img = pipe(**kwargs).images[0]
+                live_console.log("Decoding with alternate VAE")
+                progress(1, desc=f"Decoding with VAE {vae}...")
+                with timing.stage("Alternate VAE load and decode"):
+                    img = decode_with(pipe, get_vae(vae), cap.z)
+                diff = image_diff(img, original_img)
+            timings = timing.finish()
+            dt = timings["Generation total"]
+        except Exception as exc:
+            if lab_gpu.is_oom_error(exc):
+                _cleanup_after_oom()
+            raise
     stamp = time.strftime("%Y%m%d-%H%M%S")
     path = (target or OUT_DIR) / f"{stamp}-{time.time_ns()}-s{seed}.png"
     img.save(path)
