@@ -46,8 +46,8 @@ class SessionLogError(RuntimeError):
 def detect_short_secrets(secrets: Iterable[str]) -> bool:
     """Return True if any non-empty secret is shorter than four characters."""
 
-    for secret in secrets:
-        if isinstance(secret, str) and 0 < len(secret) < MIN_LITERAL_SECRET_LEN:
+    for item in secrets:
+        if isinstance(item, str) and 0 < len(item) < MIN_LITERAL_SECRET_LEN:
             return True
     return False
 
@@ -85,9 +85,9 @@ def sanitize_text(text: str, secrets: Iterable[str] = ()) -> str:
 
     literal_terms = sorted(
         {
-            secret
-            for secret in secrets
-            if isinstance(secret, str) and len(secret) >= MIN_LITERAL_SECRET_LEN
+            item
+            for item in secrets
+            if isinstance(item, str) and len(item) >= MIN_LITERAL_SECRET_LEN
         },
         key=len,
         reverse=True,
@@ -177,7 +177,7 @@ class SessionLogger:
             raise SessionLogError(f"Invalid mode {mode!r}; expected 'cpu' or 'gpu'.")
 
         self._redaction_terms: tuple[str, ...] = tuple(
-            secret for secret in secrets if isinstance(secret, str) and secret
+            item for item in secrets if isinstance(item, str) and item
         )
         self._now_fn = now_fn
         self.local_dir = Path(local_dir)

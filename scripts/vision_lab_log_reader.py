@@ -319,7 +319,7 @@ def analyze_session(
     else:
         verdict = "in_progress"
 
-    short_secret_warning = (
+    has_short_term_warning = (
         True if record.get("short_secret_warning") else False  # noqa: SIM210
     )
 
@@ -337,7 +337,7 @@ def analyze_session(
         "gaps": gaps,
         "first_failure": first_failure,
         "log_integrity": log_integrity,
-        "short_secret_warning": short_secret_warning,
+        "short_secret_warning": has_short_term_warning,
     }
 
 

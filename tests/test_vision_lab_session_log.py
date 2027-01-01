@@ -56,19 +56,19 @@ def test_pre_mount_failure_and_export_local_preserves_sanitized_error(tmp_path: 
     export_dir = tmp_path / "export"
     drive_dir = tmp_path / "drive"
     clock = _Clock(BASE_TIME)
-    secret_pw = "s3cr3tPass!"
-    hf_tok = "hf_" + "A" * 16
+    sample_canary = "s3cr3tPass!"
+    sample_hf_val = "hf_" + "A" * 16
 
     logger = _make_logger(
         local_dir,
-        secrets=(secret_pw, hf_tok),
+        secrets=(sample_canary, sample_hf_val),
         now_fn=clock,
     )
     logger.step_start("step0")
     logger.step_end(
         "step0",
         status="failed",
-        error=f"Mount failed with pw={secret_pw} token={hf_tok}",
+        error=f"Mount failed with pw={sample_canary} token={sample_hf_val}",
     )
 
     assert not logger.sync()
@@ -77,8 +77,8 @@ def test_pre_mount_failure_and_export_local_preserves_sanitized_error(tmp_path: 
     assert meta["unsynced_bytes"] > 0
     assert meta["first_failure"] is not None
     assert meta["first_failure"]["step"] == "step0"
-    assert secret_pw not in meta["first_failure"]["error"]
-    assert hf_tok not in meta["first_failure"]["error"]
+    assert sample_canary not in meta["first_failure"]["error"]
+    assert sample_hf_val not in meta["first_failure"]["error"]
     assert not drive_dir.exists()
 
     exported = logger.export_local(export_dir)
@@ -88,10 +88,10 @@ def test_pre_mount_failure_and_export_local_preserves_sanitized_error(tmp_path: 
 
     log_text = exported["log"].read_text()
     meta_text = exported["metadata"].read_text()
-    assert secret_pw not in log_text
-    assert hf_tok not in log_text
-    assert secret_pw not in meta_text
-    assert hf_tok not in meta_text
+    assert sample_canary not in log_text
+    assert sample_hf_val not in log_text
+    assert sample_canary not in meta_text
+    assert sample_hf_val not in meta_text
     assert "Mount failed" in meta_text
 
     parsed_meta = json.loads(meta_text)
@@ -418,32 +418,33 @@ def test_redaction_order_regression_and_short_secret_warning(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ):
     one_char = "1"
-    strong_secret = "MyStrongPass99!"
-    hf_tok = "hf_" + "B" * 16
-    ghp_tok = "ghp_" + "C" * 24
-    pat_tok = "github_pat_" + "D" * 24
+    sample_canary_long = "MyStrongPass99!"
+    sample_hf_val = "hf_" + "B" * 16
+    sample_ghp_val = "ghp_" + "C" * 24
+    sample_pat_val = "github_pat_" + "D" * 24
     gradio_url = "https://12345abcde.gradio.live/api?k=1"
     userinfo_url = "https://alice:hunter2@example.invalid/repo.git"
 
     raw = (
         f"counts=1234 vram=15.0 url={gradio_url} git={userinfo_url} "
-        f"pw={strong_secret} hf={hf_tok} ghp={ghp_tok} pat={pat_tok}"
+        f"pw={sample_canary_long} hf={sample_hf_val} ghp={sample_ghp_val} "
+        f"pat={sample_pat_val}"
     )
 
     assert session_log.detect_short_secrets([one_char]) is True
-    assert session_log.detect_short_secrets(["", strong_secret]) is False
+    assert session_log.detect_short_secrets(["", sample_canary_long]) is False
 
-    sanitized = session_log.sanitize_text(raw, secrets=[one_char, strong_secret])
+    sanitized = session_log.sanitize_text(raw, secrets=[one_char, sample_canary_long])
     assert "counts=1234" in sanitized
     assert "vram=15.0" in sanitized
     assert "gradio.live" not in sanitized
     assert "12345abcde" not in sanitized
     assert "hunter2" not in sanitized
     assert "alice:" not in sanitized
-    assert strong_secret not in sanitized
-    assert hf_tok not in sanitized
-    assert ghp_tok not in sanitized
-    assert pat_tok not in sanitized
+    assert sample_canary_long not in sanitized
+    assert sample_hf_val not in sanitized
+    assert sample_ghp_val not in sanitized
+    assert sample_pat_val not in sanitized
 
     # End-to-end check across log, session-index.json, and reader output.
     local_dir = tmp_path / "local"
@@ -451,7 +452,7 @@ def test_redaction_order_regression_and_short_secret_warning(
     logger = _make_logger(
         local_dir,
         run_id="run-redact",
-        secrets=(one_char, strong_secret),
+        secrets=(one_char, sample_canary_long),
         now_fn=_Clock(BASE_TIME),
     )
     assert logger.metadata["short_secret_warning"] is True
@@ -469,10 +470,10 @@ def test_redaction_order_regression_and_short_secret_warning(
     for artifact in (log_content, index_content, reader_out):
         assert "gradio.live" not in artifact
         assert "hunter2" not in artifact
-        assert strong_secret not in artifact
-        assert hf_tok not in artifact
-        assert ghp_tok not in artifact
-        assert pat_tok not in artifact
+        assert sample_canary_long not in artifact
+        assert sample_hf_val not in artifact
+        assert sample_ghp_val not in artifact
+        assert sample_pat_val not in artifact
     assert "counts=1234" in log_content
     assert "vram=15.0" in log_content
     assert json.loads(reader_out)["short_secret_warning"] is True
