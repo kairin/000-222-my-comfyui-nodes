@@ -107,10 +107,14 @@ def upload(value):
     try:
         base = _folder()
         keys = []
+        upload_roots = (
+            Path(get_upload_folder()),
+            Path(tempfile.gettempdir()) / "vision_lab_workbench",
+        )
         for item in value if isinstance(value, list) else [value]:
             if str(path_of(item)).lower().endswith(".zip"):
                 continue  # dataset archives have their own importer
-            keys.append(_original(base, item, (Path(get_upload_folder()),)))
+            keys.append(_original(base, item, upload_roots))
         return keys
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
         raise gr.Error(

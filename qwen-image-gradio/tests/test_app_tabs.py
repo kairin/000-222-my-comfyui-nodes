@@ -38,7 +38,7 @@ def test_every_listed_tab_loads_and_follows_the_contract():
     ids = [t.TAB_ID for t in app.TOOLS]
     assert len(set(ids)) == len(ids) and "qwen" not in ids
     takes = {t.TAB_ID for t in app.TOOLS if getattr(t, "TAKES_IMAGE", False)}
-    assert takes == {"ideogram", "yolo", "sam3_ultra", "sam3_concept", "sam3_multiclass", "relate_anything",
+    assert takes == {"workbench", "ideogram", "yolo", "sam3_ultra", "sam3_concept", "sam3_multiclass", "relate_anything",
                      "dino_fewshot", "face_age", "nsfw_check", "dataset"}
     assert {tab_id for tab_id, _ in app.send_targets(exclude="qwen")} == takes
 
