@@ -319,7 +319,11 @@ def test_app_groups_preserve_166_tools_and_register_workbench():
         "Dataset & train",
     ]
     by_id = {gid: mods for gid, _, mods in groups}
-    assert by_id["g-make"] == ["tabs.workbench", "tabs.ideogram"]
+    assert by_id["g-make"] == [
+        "tabs.workbench",
+        "tabs.ideogram",
+        "tabs.patient_workflow",
+    ]
     assert by_id["g-find"] == [
         "tabs.yolo26",
         "tabs.sam3_ultra",
