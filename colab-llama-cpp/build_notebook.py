@@ -10,7 +10,11 @@ CODE_CELL_INDEX = 0
 
 
 def markdown(source: str) -> dict:
-    return {"cell_type": "markdown", "metadata": {}, "source": source.splitlines(keepends=True)}
+    return {
+        "cell_type": "markdown",
+        "metadata": {},
+        "source": source.splitlines(keepends=True),
+    }
 
 
 def code(source: str) -> dict:
@@ -25,7 +29,7 @@ def code(source: str) -> dict:
     }
 
 
-setup = f'''# Colab GPU setup. No Drive mount and no model files are written to Drive.
+setup = f"""# Colab GPU setup. No Drive mount and no model files are written to Drive.
 from pathlib import Path
 import os, secrets, shutil, subprocess, sys
 
@@ -94,12 +98,12 @@ else:
     print("Using LLAMA_APP_PASSWORD or QWEN_APP_PASSWORD Colab secret for the Gradio login.")
 os.environ["LLAMA_UI_PASSWORD"] = password
 print("Setup complete. Model files will stay in /content/llama-gguf for this runtime only.")
-'''
+"""
 
-launch = '''# Keep this cell running while the Gradio link is in use.
+launch = """# Keep this cell running while the Gradio link is in use.
 import subprocess, sys, os
 subprocess.run(["/content/llama-colab-env/bin/python", "/content/llama_colab.py"], env=os.environ.copy(), check=True)
-'''
+"""
 
 notebook = {
     "cells": [
@@ -120,11 +124,17 @@ llama.cpp requires **GGUF** weights. A repository containing only `.safetensors`
     ],
     "metadata": {
         "colab": {"name": "llama.cpp on Colab.ipynb", "provenance": []},
-        "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+        "kernelspec": {
+            "display_name": "Python 3",
+            "language": "python",
+            "name": "python3",
+        },
         "language_info": {"name": "python"},
     },
     "nbformat": 4,
     "nbformat_minor": 5,
 }
-OUTPUT.write_text(json.dumps(notebook, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+OUTPUT.write_text(
+    json.dumps(notebook, indent=1, ensure_ascii=False) + "\n", encoding="utf-8"
+)
 print(f"Wrote {OUTPUT}")
