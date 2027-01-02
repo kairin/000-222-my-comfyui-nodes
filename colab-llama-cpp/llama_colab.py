@@ -216,6 +216,7 @@ def _download(state: dict, relative: str, status):
     status(
         f"Downloading {relative} into Colab local storage. The file is not written to Google Drive."
     )
+    # codeql[py/command-line-injection] Repo, revision and file values are allowlisted above; argv is passed without a shell.
     result = subprocess.run(
         command, check=False, env=env, text=True, capture_output=True, timeout=7200
     )
