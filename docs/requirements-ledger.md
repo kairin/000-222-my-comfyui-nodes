@@ -1,7 +1,7 @@
 # Requirements and evidence ledger
 
-Snapshot date: `2027-01-01`
-Baseline `main` commit: `a5af03b`
+Snapshot date: `2027-01-02`
+Baseline `main` commit: `4e88f61`
 
 This page is the single front-door index for owner requests, implementation status, and recorded proof in this repository. Detailed designs and task lists remain in their linked documents.
 
@@ -79,6 +79,7 @@ These rows link to authoritative documents instead of copying their content.
 
 | ID | Request | Status | Evidence | Remaining gap |
 | --- | --- | --- | --- | --- |
+| COLAB-LLAMA | Run llama.cpp on a Colab GPU and generate one prompt per uploaded image. | `Published / Frozen` | Launcher in PR `#190` (`4e88f61`), [batch prompts](../colab-llama-cpp/README.md) in PR `#191` with 105 presets, four formats and automatic Drive saves. | Live vision inference and Drive readback remain unverified. |
 | COLAB-STORAGE | Unified `MyDrive/ComfyUI/` tree and Vision Lab photo history. | `Built (offline verified)` | PR `#171` (`b88322a`), [`docs/colab.md`](colab.md). | Clean Colab and Drive API SHA-256 checks in [`docs/colab.md`](colab.md#acceptance-checks). `#166` Vision Lab retains `My Drive/colab-data` per [`docs/vision-lab.md`](vision-lab.md). |
 | COLAB-DBOS | Consolidated Colab pipeline, 4 DBOS 3.9.0 workflows, Spark `AR-01`/`AR-02`, 117-node catalog. | `Built (offline verified)` | PR `#170` (`b80be26`), [`docs/fleetd-wave-20261231-review.md`](fleetd-wave-20261231-review.md). | Live Colab, Drive migration, ComfyUI window, and Spark benchmark runs remain open. |
 | PLATFORM-011 | Five open platform acceptance decisions (`T005`, `T007`, `T009`, `T011`, `T013`). | `Built (offline verified)` | Authoritative tracker: [`specs/011-comfyui-platform/tasks.md`](../specs/011-comfyui-platform/tasks.md). | Close task-level acceptance gates in `011` directly. |
@@ -97,6 +98,7 @@ These rows link to authoritative documents instead of copying their content.
 
 | Date | Baseline | Summary |
 | --- | --- | --- |
+| 2027-01-02 | `main` `4e88f61` | Added batch image prompting to the Colab launcher. The Gradio app saves each image, prompt and metadata to Vision Lab's output folder. |
 | 2027-01-01 | `main` `ec858fc` | Created ledger with `#166`/`#167` rows, 2027-01-01 Colab CPU pre-Drive check, PR `#176` status, workstream pointers, and Dependabot alert `#1` status. |
 | 2027-01-01 | `main` `624378b` | Recorded live R2 T4/L4 Drive logs and pending negative check. Added `VL-167-R2-FIX` (`app.py` parity, Wave 1 review fixes, `16`/`12` tests passed, open `ClientDisconnect` gap) and `VL-167-R4` (`16` tests passed, hardening notes). |
 | 2027-01-01 | `main` `a5af03b` | Built `VL-167-R5` offline inventory and reconciler (`22` tests passed). Added `VL-168-WORKBENCH` Photo Tray, Prep and Mask Workbench, and face-transfer fixes (`11` and `16` tests passed). |

@@ -13,7 +13,7 @@ Use **My Drive → ComfyUI** for everything this repository persists from Colab.
 
 ### llama.cpp GPU test
 
-Use the separate [llama.cpp on Colab notebook](../colab-llama-cpp/llama-cpp-colab.ipynb) when you want a temporary GPU-backed text model. It compiles upstream llama.cpp with CUDA, installs the Hugging Face CLI and Hub client, and launches a password-protected Gradio prompt editor. Paste a repository, folder or GGUF URL; select one GGUF file; and download it into the current Colab VM. A complete file is reused within that runtime. VM reset removes the downloaded model, so it must be fetched again next time. This notebook does not mount or write model weights to Drive.
+Use the separate [llama.cpp on Colab notebook](../colab-llama-cpp/llama-cpp-colab.ipynb) for a temporary GPU-backed prompt editor and image-to-prompt batch tool. It compiles upstream llama.cpp with CUDA, installs the Hugging Face CLI and Hub client, mounts Drive using the Vision Lab `qwen-models` folder discovery, and launches password-protected Gradio. Paste a repository or folder URL; choose the model GGUF and its matching `mmproj` GGUF for vision. Upload up to 100 images, select prompt approaches or add a free-form instruction, and get one detailed, copy-ready prompt per image. Each image, `.md` prompt, and `.json` record is saved under `MyDrive/colab-data/qwen-models/outputs` in the same dated per-image folder style as Vision Lab. Model weights stay on the current Colab VM and are downloaded again after a runtime reset.
 
 This is a GGUF launcher. A Hugging Face repository containing only `safetensors` is not directly loadable by llama.cpp. Private or gated repositories need the Colab secret `HF_TOKEN`.
 
