@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlparse
 
 import gradio as gr
 import requests
-from huggingface_hub import HfApi
+from huggingface_hub import HfApi, hf_hub_download
 
 MODEL_ROOT = Path(os.environ.get("LLAMA_MODEL_ROOT", "/content/llama-gguf")).resolve()
 SERVER = Path(
@@ -156,15 +156,6 @@ def _safe_model_path(repo: str, revision: str, relative: str) -> Path:
     return MODEL_ROOT / repo_key / revision_key / f"{file_key}.gguf"
 
 
-def _hf_cli() -> str:
-    found = shutil.which("hf") or str(Path.home() / ".local" / "bin" / "hf")
-    if not Path(found).is_file():
-        raise RuntimeError(
-            "Hugging Face CLI is not installed. Rerun the notebook setup cell."
-        )
-    return found
-
-
 def _download(state: dict, relative: str, status):
     if not state or not relative:
         raise ValueError("Inspect a Hugging Face URL and select a GGUF file first.")
@@ -201,28 +192,27 @@ def _download(state: dict, relative: str, status):
     downloaded = download_root.joinpath(*relative.split("/"))
     if not downloaded.resolve().is_relative_to(download_root.resolve()):
         raise ValueError("The GGUF path escapes the temporary download directory.")
-    command = [
-        _hf_cli(),
-        "download",
-        repo,
-        relative,
-        "--revision",
-        revision,
-        "--local-dir",
-        str(download_root),
-    ]
-    env = os.environ.copy()
-    env["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
     status(
         f"Downloading {relative} into Colab local storage. The file is not written to Google Drive."
     )
-    # codeql[py/command-line-injection] Repo, revision and file values are allowlisted above; argv is passed without a shell.
-    result = subprocess.run(
-        command, check=False, env=env, text=True, capture_output=True, timeout=7200
-    )
-    if result.returncode:
+    try:
+        downloaded = Path(
+            hf_hub_download(
+                repo_id=repo,
+                filename=relative,
+                revision=revision,
+                token=os.environ.get("HF_TOKEN") or None,
+                local_dir=str(download_root),
+            )
+        )
+    except Exception as exc:
         raise RuntimeError(
             "Hugging Face download failed. Check the model URL, HF_TOKEN secret, repository access, and Colab disk space."
+        ) from exc
+    downloaded = downloaded.resolve()
+    if not downloaded.is_relative_to(download_root.resolve()):
+        raise RuntimeError(
+            "The Hugging Face client returned a file outside the temporary download directory."
         )
     if not downloaded.is_file() or (expected and downloaded.stat().st_size != expected):
         raise RuntimeError(
