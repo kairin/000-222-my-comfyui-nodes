@@ -11,6 +11,12 @@ Use **My Drive → ComfyUI** for everything this repository persists from Colab.
 3. Keep URL lists private. Use the downloader to populate the LoRA library. Use the Gradio notebook to load the model list, check space and launch the app in step 9. Check the **Drive history on** notice before uploading. Anyone using this notebook's app writes to its owner's Drive. Limit access accordingly.
 4. For the separate character batch, use [the runtime modules](colab-runtime-modules.md) and supply the Drive folder ID of **this** `Ideogram/Results` folder. The verification guard requires a real mount, a direct run directory and an unlinked parent. Never supply a test stub for a live run.
 
+### llama.cpp GPU test
+
+Use the separate [llama.cpp on Colab notebook](../colab-llama-cpp/llama-cpp-colab.ipynb) when you want a temporary GPU-backed text model. It compiles upstream llama.cpp with CUDA, installs the Hugging Face CLI and Hub client, and launches a password-protected Gradio prompt editor. Paste a repository, folder or GGUF URL; select one GGUF file; and download it into the current Colab VM. A complete file is reused within that runtime. VM reset removes the downloaded model, so it must be fetched again next time. This notebook does not mount or write model weights to Drive.
+
+This is a GGUF launcher. A Hugging Face repository containing only `safetensors` is not directly loadable by llama.cpp. Private or gated repositories need the Colab secret `HF_TOKEN`.
+
 ### Folder map
 
 The mounted parent is `/content/drive/MyDrive/ComfyUI`. Subfolders are used as needed. The notebooks do not relocate an existing ComfyUI installation or mix the Qwen library with its native `models/` directory.
