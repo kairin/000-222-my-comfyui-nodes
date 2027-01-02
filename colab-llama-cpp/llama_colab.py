@@ -22,6 +22,7 @@ from urllib.parse import unquote, urlparse
 
 import gradio as gr
 import requests
+from gradio.utils import get_upload_folder
 from huggingface_hub import HfApi, hf_hub_download
 from PIL import Image, ImageOps
 
@@ -425,7 +426,15 @@ def generate(prompt: str, system_prompt: str, temperature: float, max_tokens: in
         ) from exc
 
 
-def _image_data_uri(filename: str) -> str:
+def _uploaded_image(filename: str) -> Path:
+    root = os.path.realpath(get_upload_folder())
+    path = os.path.realpath(filename, strict=True)
+    if not path.startswith(root + os.sep) or not os.path.isfile(path):
+        raise ValueError("Choose an image uploaded through the batch form.")
+    return Path(path)
+
+
+def _image_data_uri(filename: Path) -> str:
     with Image.open(filename) as source:
         image = ImageOps.exif_transpose(source).convert("RGB")
         image.thumbnail((2048, 2048), Image.Resampling.LANCZOS)
@@ -463,7 +472,7 @@ def _normalize_prompt_output(prompt_text: str, output_format: str) -> str:
 
 
 def _save_prompt_output(
-    filename: str,
+    source: Path,
     prompt_text: str,
     *,
     selected_presets: list[str],
@@ -498,7 +507,6 @@ def _save_prompt_output(
             "Could not create a unique prompt output folder in Google Drive."
         )
 
-    source = Path(filename)
     safe_stem = (
         re.sub(r"[^A-Za-z0-9._-]+", "-", source.stem).strip(".-_")[:80] or "image"
     )
@@ -625,7 +633,8 @@ def generate_image_prompts(
                 desc=f"Analyzing {index}/{len(image_files)}: {name}",
             )
             try:
-                image_url = _image_data_uri(filename)
+                source = _uploaded_image(filename)
+                image_url = _image_data_uri(source)
                 response = requests.post(
                     f"{SERVER_URL}/v1/chat/completions",
                     json={
@@ -668,7 +677,7 @@ def generate_image_prompts(
             else:
                 try:
                     saved_folder = _save_prompt_output(
-                        filename,
+                        source,
                         prompt_text,
                         selected_presets=selected_presets,
                         output_format=output_format,
